@@ -1,0 +1,19 @@
+# Methods
+
+Every layer needs a page here before it ships. No exceptions, no "we'll write it
+later." A journalist will not publish off a map they cannot source, and a grant
+reviewer will not fund a dataset without provenance. This directory is the
+credibility layer — it is the product, not documentation of the product.
+
+Each page states, in this order:
+
+1. **The question it answers**, in one sentence a non-specialist understands.
+2. **Source data** — sensor, product, spatial and temporal resolution, licence.
+3. **Processing** — every threshold and parameter, with the number written down.
+4. **Validation** — what it was checked against, and how well it did.
+5. **Known failure modes** — where it is wrong, stated plainly.
+6. **Citation** — DOI of the exact version.
+
+Section 5 is not optional and is not a liability. A layer with honest limits is
+more usable than one that claims to be perfect, because the reader knows which
+claims they can make.

@@ -1,0 +1,20 @@
+Data produced by this project is released under
+Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+You are free to share and adapt the data for any purpose, including
+commercially, provided you give appropriate credit.
+
+Suggested citation is in CITATION.cff and on each dataset's Zenodo record.
+
+UPSTREAM SOURCES retain their own licences. See docs/methods/ for the
+provenance of every layer. In particular:
+  - geoBoundaries (admin boundaries)  — CC BY 4.0
+  - Copernicus Sentinel-1 / Sentinel-2 — Copernicus open licence
+  - Digital Earth Africa WOfS          — CC BY 4.0
+  - WorldPop                           — CC BY 4.0
+  - ESA WorldCover                     — CC BY 4.0
+  - OpenStreetMap                      — ODbL 1.0  (share-alike; keep separate)
+
+OSM-derived layers are ODbL and must be attributed and redistributed under
+ODbL. Do not merge them into the CC BY layers.

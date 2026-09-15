@@ -1,0 +1,147 @@
+{
+  "$comment": "THE CONTRACT. pipeline/publish.py writes this; apps/web reads it. Neither side knows anything else about the other. Bump schemaVersion on breaking changes.",
+  "schemaVersion": 1,
+  "generated": null,
+  "cdn": "https://data.example.org",
+  "basemap": {
+    "url": "sierra-leone-basemap.pmtiles",
+    "attribution": "© OpenStreetMap contributors, Protomaps",
+    "bounds": [
+      -13.4,
+      6.85,
+      -10.25,
+      10.05
+    ],
+    "center": [
+      -11.8,
+      8.45
+    ],
+    "minzoom": 0,
+    "maxzoom": 14
+  },
+  "admin": {
+    "url": "sle-admin.pmtiles",
+    "levels": [
+      {
+        "id": "adm1",
+        "label": "Province",
+        "sourceLayer": "adm1",
+        "count": 4,
+        "expected": 5
+      },
+      {
+        "id": "adm2",
+        "label": "District",
+        "sourceLayer": "adm2",
+        "count": 14,
+        "expected": 16
+      },
+      {
+        "id": "adm3",
+        "label": "Chiefdom",
+        "sourceLayer": "adm3",
+        "count": 165,
+        "expected": 190
+      }
+    ],
+    "source": "geoBoundaries gbOpen SLE",
+    "licence": "CC BY 4.0",
+    "vintage": "pre-2017",
+    "blocker": "Counts do not match the current administrative structure. geoBoundaries gbOpen SLE predates the 2017 reorganisation: it is missing North West Province, the districts of Falaba and Karene, and 25 chiefdoms. Replace with OCHA COD-AB before publishing any per-unit statistic. See docs/methods/admin-boundaries.md",
+    "status": "blocked"
+  },
+  "layers": [
+    {
+      "id": "flood-frequency",
+      "title": {
+        "en": "Flood frequency",
+        "kri": "Aw fɔ wata kin flod"
+      },
+      "blurb": {
+        "en": "How often surface water has been observed here since 2015.",
+        "kri": "Omɔs tɛm wata dɔn tinap na dis ples frɔm 2015."
+      },
+      "kind": "raster",
+      "url": null,
+      "methods": "flood-frequency",
+      "unit": "% of observations",
+      "domain": [
+        0,
+        100
+      ],
+      "palette": "water",
+      "updated": null,
+      "status": "pending",
+      "citation": null
+    },
+    {
+      "id": "terrain-susceptibility",
+      "title": {
+        "en": "Low ground",
+        "kri": "Grɔn we lo"
+      },
+      "blurb": {
+        "en": "Height above the nearest drainage channel. Low ground fills first.",
+        "kri": "Aw i lo pas di wata we de nia am. Lo grɔn kin fʊl fɔs."
+      },
+      "kind": "raster",
+      "url": null,
+      "methods": "terrain-susceptibility",
+      "unit": "metres above drainage",
+      "domain": [
+        0,
+        25
+      ],
+      "palette": "terrain",
+      "updated": null,
+      "status": "pending",
+      "citation": null
+    },
+    {
+      "id": "vegetation-anomaly",
+      "title": {
+        "en": "Vegetation health",
+        "kri": "Aw di bush de du"
+      },
+      "blurb": {
+        "en": "This month's greenness compared with the five-year average for the same month.",
+        "kri": "Aw di grin tem tide vas di fɛv-ia avrej fɔ di sem mɔnt."
+      },
+      "kind": "raster",
+      "url": null,
+      "methods": "vegetation-anomaly",
+      "unit": "NDVI z-score",
+      "domain": [
+        -2,
+        2
+      ],
+      "palette": "diverging",
+      "updated": null,
+      "status": "pending",
+      "citation": null
+    },
+    {
+      "id": "population-exposure",
+      "title": {
+        "en": "People in the flood zone",
+        "kri": "Pipul we de na di flod ples"
+      },
+      "blurb": {
+        "en": "Population living where surface water is observed in more than one year in five.",
+        "kri": "Pipul we de na ples usai wata kin flod pas wan ia pan fɛv."
+      },
+      "kind": "vector",
+      "url": null,
+      "sourceLayer": "exposure",
+      "methods": "population-exposure",
+      "unit": "people",
+      "updated": null,
+      "status": "pending",
+      "citation": null
+    }
+  ],
+  "stats": {
+    "url": null,
+    "$comment": "Precomputed zonal stats per admin unit per month. A flat JSON file — at 190 chiefdoms this is small enough that it IS the database."
+  }
+}

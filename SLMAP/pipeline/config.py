@@ -1,0 +1,49 @@
+"""Shared configuration. Every magic number in the pipeline lives here.
+
+If a threshold appears in a methods doc, it must appear here too, with the
+same value. Divergence between the two is how a dataset quietly becomes a lie.
+"""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "pipeline" / "out"
+DATA = ROOT / "data"
+MANIFEST = DATA / "manifest.json"
+
+# --- Sierra Leone ---------------------------------------------------------
+# west, south, east, north
+BBOX = (-13.40, 6.85, -10.25, 10.05)
+CENTER = (-11.80, 8.45)
+ISO3 = "SLE"
+EPSG = 4326
+# Freetown / Western Area, for the deep-dive tier
+FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
+
+# --- Flood frequency (see docs/methods/flood-frequency.md) ----------------
+FLOOD_START = "2015-01-01"
+# Below this many clear observations a pixel is no-data, NOT zero.
+MIN_CLEAR_OBSERVATIONS = 20
+# Sentinel-1 VV backscatter threshold for open water, dB.
+S1_WATER_THRESHOLD_DB = -16.0
+# Frequency above which a pixel counts as "flood zone" for exposure.
+EXPOSURE_THRESHOLD = 0.20
+# Publish sensitivity at these alternates so readers can weigh the headline.
+EXPOSURE_SENSITIVITY = (0.10, 0.30)
+
+# --- Terrain (see docs/methods/terrain-susceptibility.md) -----------------
+# Flow-accumulation cells required to call a cell a drainage channel.
+# HAND output is highly sensitive to this. Do not change it silently.
+HAND_ACCUMULATION_THRESHOLD = 1000
+
+# --- Vegetation (see docs/methods/vegetation-anomaly.md) ------------------
+NDVI_BASELINE_YEARS = (2019, 2024)
+NDVI_MIN_BASELINE_OBS = 3
+DEKADS_PER_YEAR = 36
+
+# --- Output ---------------------------------------------------------------
+SCHEMA_VERSION = 1
+R2_BUCKET = os.getenv("R2_BUCKET", "salone-watch-data")
+R2_ENDPOINT = os.getenv("R2_ENDPOINT", "")
+CDN_BASE = os.getenv("CDN_BASE", "https://data.example.org")
+GEE_PROJECT = os.getenv("GEE_PROJECT", "")
