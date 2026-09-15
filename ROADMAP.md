@@ -1,0 +1,763 @@
+# SLMAP — everything that needs to be done
+
+This is the full work breakdown, in dependency order. It is deliberately
+exhaustive: every known defect, every unbuilt feature, every operational task
+that stands between this repository and a map a Sierra Leonean journalist can
+publish from.
+
+Paths are relative to `SLMAP/` unless stated otherwise.
+
+**Legend** — ⛔ blocker · ⚠️ correctness risk · 🔧 engineering · 📄 documentation
+· 🌍 operations · 🤝 partnership
+
+---
+
+## Where the project actually stands
+
+Verified by execution on 2026-09-15, not by reading the code.
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | ✅ clean |
+| `npm run dev` | ✅ renders a live map |
+| `npm run build` | ❌ **fails** — JS heap OOM during prerender |
+| `python3 -m compileall pipeline` | ✅ clean |
+| `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
+| `python3 pipeline/boundaries/fetch_admin.py` | ✅ runs; correctly refuses the wrong vintage |
+| Data layers published | **0 of 4** |
+| Tests | none exist |
+| CI | none exists |
+| `.gitignore` | **does not exist** |
+
+The honest summary: the *shell* is built and the *documentation* is unusually
+good, but nothing downstream of the manifest has ever produced a pixel. The
+architecture has not yet been tested by a single end-to-end run.
+
+---
+
+## Phase 0 — Make it build, make it safe
+
+Nothing else matters until this phase is green. These are small, bounded, and
+every one of them is blocking.
+
+### 0.1 ⛔ Fix the `renderMarkdown` infinite loop
+
+**File:** `apps/web/src/lib/markdown.ts`
+
+`next build` dies with `FATAL ERROR: Ineffective mark-compacts near heap limit`
+while prerendering `/methods/admin-boundaries`. It is not a memory-tuning
+problem — raising `--max-old-space-size` to 6GB fails at the identical
+~2,035MB, because the allocation is unbounded.
+
+The paragraph branch is the cause:
+
+```js
+if (line.trim()) {
+  const buf: string[] = [];
+  while (i < lines.length && lines[i].trim() && !/^[#>|`]|^[-*]\s|^\d+\.\s/.test(lines[i])) {
+    buf.push(lines[i]);
+    i++;
+  }
+  out.push(`<p>${inline(buf.join(" "))}</p>`);
+  continue;            // <-- i was never incremented
+}
+```
+
+A line can be non-blank (so it enters the branch) yet match the inner
+exclusion regex (so the inner loop runs zero times). `i` never advances, the
+`continue` re-enters the same branch, and the loop pushes empty `<p></p>`
+strings until the heap is exhausted.
+
+The trigger in this repo is `docs/methods/admin-boundaries.md:7`, which begins
+with a single backtick:
+
+```
+`pipeline/boundaries/fetch_admin.py` pulls geoBoundaries gbOpen SLE, and what
+```
+
+`^[#>|`]` excludes it from the paragraph loop, and the fenced-code branch only
+catches triple backticks, so nothing consumes the line.
+
+**Fix** — guarantee forward progress:
+
+```js
+if (buf.length === 0) {           // nothing consumed; emit the line verbatim
+  out.push(`<p>${inline(lines[i])}</p>`);
+  i++;
+  continue;
+}
+```
+
+Other lines that fall through the same gap and will trigger it again: a heading
+of five or more hashes, `#heading` with no space, and any paragraph line
+starting with `|`, `>` or a single backtick.
+
+**Done when:** `npm run build` completes; a regression test renders every file
+in `docs/methods/` under a timeout (task 0.9).
+
+### 0.2 ⛔ Add `.gitignore` — it does not exist
+
+**File:** `.gitignore` (create)
+
+`pipeline/README.md` states: *"`.gitignore` already covers
+`*-service-account.json` and `gee-key.json`."* **There is no `.gitignore` in
+this repository.** A contributor who follows the Earth Engine setup
+instructions and runs `git add -A` will commit a Google Cloud service-account
+private key.
+
+This is the highest-severity item in the document and takes two minutes.
+
+Minimum contents:
+
+```gitignore
+# secrets — see pipeline/README.md
+*-service-account.json
+gee-key.json
+.env
+.env.local
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# node
+node_modules/
+.next/
+out/
+
+# pipeline outputs — geodata never goes in git
+pipeline/out/
+*.tif
+*.pmtiles
+```
+
+Also enable **GitHub secret scanning with push protection** on the repository
+(free for public repos), so this is enforced rather than merely documented.
+
+**Done when:** the file exists, `git status` is clean after a pipeline run, and
+push protection is on.
+
+### 0.3 ⛔ Add CI — `.github/` does not exist
+
+**Files:** `.github/workflows/ci.yml` (create)
+
+`README.md`, `docs/architecture.md` and `docs/methods/admin-boundaries.md` all
+refer to `.github/workflows/`. The directory has never existed. Nothing is
+checked on any commit.
+
+CI must, at minimum:
+
+- `npm ci && npx tsc --noEmit && npm run lint && npm run build` in `apps/web`
+- `ruff check` and `pytest` over `pipeline/`
+- **assert the boundary counts are 5 / 16 / 190 and fail the build if not** —
+  `docs/methods/admin-boundaries.md` explicitly requires this be a machine
+  check, not a human one
+- assert every `config.py` threshold cited in `docs/methods/` matches the value
+  in the doc (task 0.9)
+- validate `data/manifest.json` against a JSON Schema (task 0.10)
+
+Pin `actions/checkout`, `setup-node` and `setup-python` to commit SHAs, not
+tags.
+
+### 0.4 ⚠️ `publish.py` never uploads anything
+
+**File:** `pipeline/publish.py`
+
+`upload()` is fully implemented — boto3, correct content types, sensible
+`Cache-Control` — and **is never called**. `main()` stamps the manifest, prints
+a summary and exits. There is no code path in the repository that puts a byte
+into object storage.
+
+The architecture's central claim — pipeline writes to R2, app reads the
+manifest — has therefore never executed end to end.
+
+Wire `main()` to walk `pipeline/out/`, upload each artefact, and write the
+returned URL into the corresponding layer's `url` field before the manifest is
+written. Bump `updated`, and set `status: "ready"` only on a successful upload.
+
+**Done when:** a dry run lists what it would upload; a real run uploads, and
+the manifest's `url` fields are populated from the upload results rather than
+hand-edited.
+
+### 0.5 🔧 `next.config.mjs` caches a route that does not exist
+
+**File:** `apps/web/next.config.mjs`
+
+The `headers()` block sets `Cache-Control` for `source: "/api/manifest"`. There
+is no `/api/manifest` route — the only route is `/api/og`. The header is
+inert.
+
+Decide which is intended:
+
+- If the app should serve the manifest over HTTP (so the pipeline can update
+  layers without redeploying the app), **build `/api/manifest`**. This is the
+  better architecture and is what `docs/architecture.md` describes when it says
+  the app "fetches it at build time (ISR) and revalidates hourly."
+- If the manifest stays a build-time import, delete the header block.
+
+Right now it is neither: `lib/manifest.ts` imports the JSON statically, which
+means **every pipeline run requires a Vercel redeploy to surface new data.**
+That contradicts the decoupling the whole design rests on. Prefer building the
+route.
+
+### 0.6 🔧 Resolve the naming and the double nesting
+
+Three separate identities are in play:
+
+| Identity | Where |
+|---|---|
+| `SLMAP` | repo name, root directory |
+| `salone-watch` | `apps/web/package.json`, `CITATION.cff`, `config.py` R2 bucket default |
+| `Salone Watch` | UI wordmark, `lib/i18n.ts`, OG card |
+
+And the project sits at `SLMAP/SLMAP/`, so every path is doubled.
+
+Pick one name and flatten the nesting. This is a mechanical change and gets
+more expensive every week it waits — it touches `package.json`, `CITATION.cff`,
+`i18n.ts`, the R2 bucket name, and the `process.cwd()/../../docs/methods` path
+in `app/methods/[slug]/page.tsx`. Do it before there are deploy URLs, a DOI, or
+external links to break.
+
+### 0.7 🔧 Environment variables are undocumented
+
+**Files:** `apps/web/.env.example`, `pipeline/.env.example` (create)
+
+Referenced across the code, documented nowhere:
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | `app/layout.tsx`, `lib/url-state.ts` | OG `metadataBase`, share URLs |
+| `NEXT_PUBLIC_CDN_BASE` | `lib/manifest.ts` | overrides manifest `cdn` |
+| `NEXT_PUBLIC_BASEMAP_URL` | `lib/manifest.ts` | own basemap vs Protomaps demo |
+| `R2_BUCKET`, `R2_ENDPOINT`, `CDN_BASE` | `pipeline/config.py` | object storage |
+| `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
+| `GEE_SERVICE_ACCOUNT_KEY` | Actions only | EE auth in CI |
+
+### 0.8 🔧 `npm run lint` has no configuration
+
+`package.json` defines `"lint": "next lint"` with no `eslint.config.mjs` and no
+eslint dependency. The code contains `// eslint-disable-next-line` comments
+that currently suppress nothing. Add flat-config ESLint with
+`eslint-config-next`, and fix or justify each existing disable — three of them
+sit on `react-hooks/exhaustive-deps` in `Explorer.tsx` and `MapView.tsx`, which
+is where stale-closure bugs live.
+
+### 0.9 🔧 No tests exist
+
+Start small and cover what has already broken:
+
+**Web (Vitest):**
+- `renderMarkdown` against every file in `docs/methods/`, under a timeout — the
+  regression test for 0.1
+- `parseView` / `serialiseView` round-trip, including malformed query strings
+- `searchPlaces` ranking and empty input
+- manifest schema validation and the `schemaVersion` mismatch path
+
+**Pipeline (pytest):**
+- boundary count assertions
+- **a test asserting every threshold in `config.py` appears with the same value
+  in its methods doc.** `config.py` says divergence "is how a dataset quietly
+  becomes a lie" — make that a machine check.
+
+### 0.10 ⚠️ `manifest.ts` throws at module load
+
+**File:** `apps/web/src/lib/manifest.ts`
+
+A `schemaVersion` mismatch throws at import time, which means it crashes the
+*build*, not a request. Refusing bad data is right; the blast radius is wrong.
+Validate the manifest in CI against a JSON Schema (`data/manifest.schema.json`,
+to be written) so a mismatch fails the pipeline where it is legible, and
+degrade to a visible in-app banner at runtime.
+
+### 0.11 📄 `CITATION.cff` has a placeholder repository URL
+
+`repository-code: "https://github.com/REPLACE-ME/salone-watch"`. Set the real
+URL. Add `version`, `date-released` and the Zenodo DOI once task 8.1 mints one.
+
+### 0.12 📄 No `LICENSE` at the repository root
+
+`LICENSE` and `LICENSE-DATA` are in `SLMAP/`, so GitHub's licence detection
+does not see them. Move or duplicate to the root.
+
+---
+
+## Phase 1 — Boundaries: the join key
+
+⛔ **Everything that produces a per-unit number is blocked on this phase.**
+
+### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB
+
+**Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
+
+The shipped files are the pre-2017 structure. Confirmed by counting features:
+
+| Level | In repo | Sierra Leone has | Missing |
+|---|---|---|---|
+| ADM1 Province | 4 | 5 | North West Province |
+| ADM2 District | 14 | 16 | Falaba, Karene |
+| ADM3 Chiefdom | 165 | 190 | 25 chiefdoms |
+
+Falaba was split from Koinadugu and Karene from Bombali in the 2017
+reorganisation, which also created North West Province.
+
+Why this outranks almost everything else: a boundary error is **silent**. Every
+polygon renders, every statistic computes, and the map looks correct. A
+"worst-affected district" ranking would be wrong in a way no reader could
+detect, two districts of real people would report under their former parents,
+and the dataset would not reconcile with Stats SL or NDMA figures — which means
+no Sierra Leonean institution could use it.
+
+Switch to **OCHA Common Operational Datasets (COD-AB)** on HDX: maintained
+against the current structure, and already the reference set for NDMA and the
+UN clusters, so the join to official data works by construction.
+
+**Do not** hand-patch by splitting existing polygons. Falaba's and Karene's
+boundaries are legally defined; approximating them produces a file that looks
+authoritative and is not.
+
+### 1.2 ⛔ Make the count assertion a CI gate
+Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
+it to CI so no one can publish around it.
+
+### 1.3 ⚠️ `places.ts` districts are also pre-2017
+
+**File:** `apps/web/src/lib/places.ts`
+
+The 27 seed places predate the reorganisation in coverage: **not one of them
+falls in Falaba, Karene or North West Province**, so the two newest districts
+are unsearchable. `district` is also a free-text string that is never joined to
+the boundary data, so nothing detects a mismatch. Re-derive both from COD-AB
+alongside 1.1, and add a test asserting every `district` value exists in the
+ADM2 file.
+
+### 1.4 🔧 Publish admin boundaries as PMTiles
+Convert COD-AB to vector PMTiles with `tippecanoe`, upload, and fill
+`manifest.admin.url` (currently `sle-admin.pmtiles`, which does not exist).
+
+### 1.5 🔧 Clear the manifest blocker
+Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
+`blocker`, set `source` and `vintage` to the COD-AB values.
+
+---
+
+## Phase 2 — The shell: basemap, boundaries, search
+
+Per `docs/architecture.md`: *"Basemap + admin boundaries + search. Proves the
+shell."* Most of this is built; it needs real data underneath it.
+
+### 2.1 🔧 Build a Sierra Leone basemap
+`basemapUrl()` falls back to `https://demo-bucket.protomaps.com/v4.pmtiles` —
+a **whole-planet demo bucket with no availability guarantee**, fine for first
+boot, unacceptable in production. Extract Sierra Leone from an OSM planet
+extract with `planetiler`, producing a PMTiles file of roughly 50–150MB, and
+publish it.
+
+### 2.2 🌍 Stand up Cloudflare R2
+Create the bucket, attach a custom domain so egress stays zero-rated, and
+configure CORS to permit **HTTP range requests** — PMTiles is unusable without
+them. Replace the `https://data.example.org` placeholder in
+`data/manifest.json` and `config.py`. Set a spend cap the same day.
+
+### 2.3 🔧 Point the app at the real basemap
+Set `NEXT_PUBLIC_BASEMAP_URL`, keep the demo fallback for local development
+only, and log a visible warning when the fallback is in use.
+
+### 2.4 🔧 Make admin boundaries interactive
+`MapView.tsx` renders the basemap and one data layer. It never adds the admin
+source at all. Add boundary rendering, hover highlighting via feature state, a
+click-through to per-unit statistics, and a level switcher for
+province/district/chiefdom.
+
+### 2.5 🔧 Replace the seed gazetteer
+`places.ts` documents itself as temporary: 27 hand-typed approximate
+coordinates, *"NOT a data source"*. Build a real gazetteer from OSM plus
+COD-AB in the pipeline and delete the file. Keep the Freetown neighbourhoods —
+they are the places that flood every August and the first thing a journalist
+searches for.
+
+### 2.6 🔧 Accessibility and mobile
+The target user has a phone and patchy 3G, and the current layout is a fixed
+sidebar beside a map. Needs: a mobile layout, keyboard navigation through the
+layer panel, screen-reader descriptions for map state, a contrast audit of the
+three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
+(`MapView` hard-codes a 900ms `flyTo`).
+
+### 2.7 🔧 Offline and low-bandwidth
+`docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
+which is what makes the offline story plausible for a user in Kenema on 3G."
+No service worker exists. Either build it or drop the claim.
+
+---
+
+## Phase 3 — Flood frequency: the headline layer
+
+The layer the project is for. Nothing here ships without validation.
+
+### 3.1 🔧 Start from DE Africa WOfS, not Sentinel-1
+`docs/methods/flood-frequency.md` names **Digital Earth Africa WOfS** as the
+primary source — continental, Landsat-derived, already computed and validated
+by an institution you can cite. `pipeline/flood/wofs.py` is named for it but
+implements only the Sentinel-1 path. Build the WOfS ingest first: it is faster,
+it is citable, and it gives a baseline to validate the S1 work against. Keep S1
+for the July–August cloud season, where the local contribution genuinely lies.
+
+### 3.2 ⚠️ Earth Engine cannot export to R2
+
+**File:** `pipeline/flood/wofs.py`
+
+```python
+task = ee.batch.Export.image.toCloudStorage(
+    bucket=C.R2_BUCKET,       # R2_BUCKET defaults to "salone-watch-data"
+```
+
+`Export.image.toCloudStorage` writes to **Google Cloud Storage**. R2 is
+S3-compatible, not GCS-compatible, and Earth Engine has no R2 target. This call
+will fail against a real R2 bucket.
+
+The export path has to be: Earth Engine → GCS (or Drive) → Actions downloads →
+`rio-cogeo` repackages → `publish.py` uploads to R2. Add a distinct
+`GCS_STAGING_BUCKET` setting rather than overloading `R2_BUCKET`, and document
+whether GCS staging fits the free tier — it is the one place the ~$10/year
+claim in `docs/hosting.md` is untested.
+
+### 3.3 ⚠️ `n_obs` counts images, not valid observations
+
+```python
+water = s1.map(lambda i: i.lt(C.S1_WATER_THRESHOLD_DB).rename("water"))
+n_obs = water.count().rename("n_obs")
+```
+
+`.lt()` yields 0/1 for every pixel with data, so `count()` returns the number of
+overlapping scenes rather than the number of usable observations. The
+`MIN_CLEAR_OBSERVATIONS = 20` mask — the guard that is supposed to stop a
+thinly-observed pixel rendering as "0% flooded" — therefore does not measure
+what its name and its methods doc claim.
+
+Count the valid-data mask before thresholding. Also rename the constant:
+`MIN_CLEAR_OBSERVATIONS` describes cloud screening, and SAR has no clouds.
+
+### 3.4 ⚠️ The slope mask may remove the study area
+
+```python
+steep = slope.gt(5)
+out = out.updateMask(n_obs.gte(...)).updateMask(steep.Not())
+```
+
+Masking everything steeper than 5° is a blunt instrument for radar shadow and
+layover. The Freetown Peninsula is mountainous, and Kroo Bay, Susan's Bay and
+Dworzark sit on or below slopes that will be discarded — the exact settlements
+the project exists to observe. Compute a proper layover/shadow mask from the S1
+viewing geometry instead, and if a slope threshold survives, justify the number
+in the methods doc and record it in `config.py`.
+
+### 3.5 🔧 Remove the hard-coded end date
+`s1_water_frequency(C.FLOOD_START, "2026-01-01")` silently stops including
+data. Derive the end date from the run date.
+
+### 3.6 🔧 COG → raster PMTiles packaging
+`docs/architecture.md` specifies static rasters as raster PMTiles. No packaging
+step exists. Add it to the pipeline and install `tippecanoe` and the PMTiles
+CLI in the workflow (`requirements.txt` notes they are not pip-installable).
+
+### 3.7 ⛔ Validate before publishing
+The bar set by the methods doc: compare against known August inundation in
+**Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017
+and later events. Report agreement *and* disagreement.
+
+This is also the publishable research contribution — validating global flood
+products against local ground truth in a high-rainfall West African coastal
+city is a real and unfilled gap, and Freetown is badly under-studied for its
+rainfall and its exposure.
+
+### 3.8 📄 Complete the methods page
+`## Processing` and `## Validation` both read "TO BE WRITTEN". Every threshold,
+every mask, the minimum-observation rule, and the validation results.
+
+### 3.9 🔧 Flip the manifest to `ready`
+Set `url`, `updated`, `citation`; `status: "ready"`. The panel, legend and map
+already handle a ready raster layer — no component changes, which is the
+architecture working as designed.
+
+---
+
+## Phase 4 — Terrain susceptibility (HAND)
+
+### 4.1 🔧 Acquire FABDEM
+Copernicus GLO-30 with buildings and trees removed. The bare-earth correction
+matters enormously in Freetown, where an uncorrected DEM reads dense roofscape
+as terrain and puts settlements on phantom high ground. **Check the licence** —
+FABDEM is CC BY-NC-SA for non-commercial use, which is compatible with this
+project but *not* with the CC BY 4.0 the repo offers its own data under. Record
+the distinction in `LICENSE-DATA`.
+
+### 4.2 🔧 Implement HAND
+No file exists yet — create `pipeline/terrain/hand.py`. Derive flow
+accumulation, threshold to a channel network, compute height above nearest
+drainage. `HAND_ACCUMULATION_THRESHOLD = 1000` is already in `config.py` with
+the warning that output is highly sensitive to it: publish a sensitivity
+analysis rather than one number.
+
+### 4.3 📄 Fill in the methods page
+Record the flow-accumulation cutoff, the DEM conditioning, and the resolution.
+
+### 4.4 🔧 Keep the label honest
+Manifest title is already "Low ground" / "Grɔn we lo". Never let it become
+"flood risk" anywhere in the UI, the OG card, or a press description.
+
+---
+
+## Phase 5 — Population exposure
+
+⛔ **Blocked on 3.7.** The gate is deliberate and is documented in the code.
+
+### 5.1 ⛔ Do not start before flood validation passes
+`exposure/zonal.py` raises `NotImplementedError` with the reason in the
+docstring: publishing an exposure count on an unvalidated flood layer puts a
+quotable number behind an unchecked one.
+
+### 5.2 🔧 Implement with `exactextract`
+Resample flood frequency to the WorldPop 100m grid, threshold at
+`EXPOSURE_THRESHOLD = 0.20`, sum per admin unit. Requires Phase 1 complete —
+the join key must be right.
+
+### 5.3 ⚠️ Never emit a figure without its range
+`EXPOSURE_SENSITIVITY = (0.10, 0.30)` exists for this. 20% is defensible, not
+derived. Publish how the headline moves at 10% and 30%, or a reader cannot tell
+how much weight the number carries.
+
+### 5.4 🔧 Write `stats.json`
+`manifest.stats.url` is null. At 190 chiefdoms a flat JSON file *is* the
+database. Key by admin code, version it, and make it downloadable.
+
+### 5.5 🔧 Show the uncertainty in the UI
+The interface currently has no way to display a number with an interval. This
+layer is `kind: "vector"` and the map paints it with a hard-coded blue ramp on
+a `value` property. Build a proper readout: the figure, the range, the
+threshold, and a link to the methods page — in the same visual unit, so the
+number cannot be screenshotted away from its caveats.
+
+---
+
+## Phase 6 — Vegetation anomaly
+
+Last, by design: it needs the dekadal cron working reliably before it means
+anything.
+
+### 6.1 ⚠️ The dekad definition drops days
+`doy_start = (dekad - 1) * 10 + 1` with `DEKADS_PER_YEAR = 36` covers days
+1–360. Days 361–365 fall outside every dekad, and leap years shift the whole
+calendar. Standard practice is month-based dekads (1–10, 11–20, 21–end), which
+also makes the output comparable with CHIRPS and FEWS NET products. Pick one,
+write it down, and handle the remainder explicitly.
+
+### 6.2 ⚠️ State the baseline's weakness numerically
+`NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
+observations is a very thin basis for a standard deviation. `sd.max(0.01)`
+floors the divisor to avoid dividing by zero, which is correct as far as it
+goes — but where the baseline standard deviation is genuinely tiny, the floor
+still permits enormous z-scores that look like a dramatic anomaly and are
+really just a thin baseline. Publish the per-pixel baseline count alongside the
+anomaly so a reader can see where the number is soft.
+
+### 6.3 🔧 Build the dekadal cron
+No workflow exists. Also handles 6.4's freshness.
+
+### 6.4 🔧 Serve as COG, not PMTiles
+Per `docs/architecture.md`, rasters that update stay as COGs read directly by
+the client. `MapView.tsx` only knows how to add `pmtiles://` sources — it needs
+a COG path (`maplibre-cog-protocol` or equivalent) before this layer can
+render at all.
+
+---
+
+## Phase 7 — Distribution: the features journalists use
+
+### 7.1 🔧 Before/after slider
+`docs/architecture.md` calls it *"the single most journalist-usable feature
+here."* Not built. Needs a time dimension in the manifest — the architecture
+doc's example URL already anticipates `&t=2025-08`, but `url-state.ts` has no
+`t` parameter.
+
+### 7.2 🔧 Render a real map in the OG card
+`/api/og` produces a handsome typographic card with **no map in it**. A
+static-map thumbnail, generated per place in the pipeline and composited here,
+would be far more clickable. Also wire `openGraph.images` in `layout.tsx` —
+currently the route exists but nothing references it, so shared links do not
+use it.
+
+### 7.3 🔧 Embeddable iframe
+A newsroom will want the map inside its own article. One route, fixed
+dimensions, no chrome, attribution baked in.
+
+### 7.4 🔧 Download buttons
+`i18n.ts` has a `download` string with zero uses in the codebase (so do
+`attribution` and `explore` — three strings translated for a UI that was never
+built). Per-layer GeoTIFF, GeoJSON and CSV, with the licence and citation
+attached to every download.
+
+### 7.5 🌍 Instrument shares
+`url-state.ts` notes that shares are the impact evidence a funder will ask for
+and should be instrumented "from the first commit." Nothing is instrumented.
+Cloudflare Web Analytics is cookieless, so no consent banner.
+
+---
+
+## Phase 8 — Credibility and publication
+
+### 8.1 🤝 Mint a DOI via Zenodo
+Wire Zenodo to GitHub Releases; every release gets a DOI automatically. Update
+`CITATION.cff`. Until this exists, every methods page's `## Citation` section
+reads "Pending first release" and researchers cannot cite the work.
+
+### 8.2 🤝 Publish to Source Cooperative
+Radiant Earth's Source Cooperative is free for open data, geo-native and
+citable — built for exactly this. It also provides an institutional home that
+outlives the project's funding.
+
+### 8.3 🔧 Emit a STAC catalogue
+Makes the data discoverable to the wider EO community at low cost, and is
+increasingly expected of a published EO dataset.
+
+### 8.4 📄 Finish every methods page
+Three of five have "TO BE WRITTEN" sections. `docs/methods/README.md` is
+unambiguous: *"Every layer needs a page here before it ships. No exceptions, no
+'we'll write it later.'"*
+
+### 8.5 📄 Per-layer citations in the manifest
+Every layer's `citation` is `null`. `MapView.tsx` already passes it to MapLibre
+as source attribution, so filling it in propagates to the map automatically.
+
+### 8.6 📄 A sources and licence page
+`i18n.ts` has an `attribution` string — "Sources & licence" / "Usai di data
+kɔmɔt" — that nothing renders. Upstream terms differ per layer (CC BY 4.0,
+Copernicus open, ODbL, FABDEM's non-commercial clause); the user needs one page
+that states them.
+
+---
+
+## Phase 9 — Language and audience
+
+### 9.1 ⛔ Get the Krio reviewed by a native speaker
+Flagged in three places in the codebase, and rightly. Every `kri` string in
+`lib/i18n.ts` and `data/manifest.json` is machine-drafted and unreviewed.
+Shipping broken Krio to a Sierra Leonean audience would undercut the entire
+premise — a public tool that does not speak the language most people actually
+use is just another expat dashboard. **This is a launch blocker, not a polish
+item.** Budget for paid review, credit the reviewer.
+
+### 9.2 🔧 Close the i18n gaps
+`LayerPanel.tsx` falls back to `l.title.en` when a Krio string is missing, but
+`Legend.tsx` renders `layer.unit` — "% of observations", "metres above
+drainage", "NDVI z-score" — untranslated in both languages. Units need Krio
+too, and they are the hardest strings to get right.
+
+### 9.3 🔧 Design for the actual network
+Measure and budget the first-load payload on a throttled 3G connection.
+MapLibre plus the Protomaps basemap style is not small.
+
+---
+
+## Phase 10 — Operations and survival
+
+The stated goal is a map that still works five years after the funding stops.
+That is an operations problem, not an engineering one.
+
+### 10.1 🌍 Defend against the 60-day cron death
+`docs/hosting.md` names the trap: **scheduled GitHub Actions auto-disable after
+60 days of repository inactivity.** For a project explicitly designed to outlive
+its funding, this is *the* failure mode. Add a keepalive job and an alert if a
+scheduled run has not completed in 45 days.
+
+### 10.2 🌍 Set spend caps on day one
+Vercel and Cloudflare both offer spend management. A viral flood story is
+exactly when a bill appears and exactly when you least want the site down.
+
+### 10.3 🌍 Error monitoring and pipeline alerting
+Sentry's free tier covers 5k events/month. Separately, a silent pipeline
+failure is worse than a loud one — if a monthly run fails, someone must find
+out that week, not next quarter.
+
+### 10.4 🌍 Analytics without a consent banner
+Cloudflare Web Analytics is cookieless. Track share events (7.5) and layer
+usage; both are grant evidence.
+
+### 10.5 🌍 Resolve the Vercel licence question early
+Hobby is licensed non-commercial. Once grant money flows this is a grey area —
+move to Pro or apply to the OSS programme. Do not discover this mid-grant.
+
+### 10.6 🤝 Apply to credit programmes
+**Cloudflare Project Galileo** (free enterprise protection for public-interest,
+humanitarian and journalism projects — this plausibly qualifies today),
+**Vercel OSS**, **AWS Open Data Sponsorship** (pays storage *and* egress; high
+bar, apply once there is a track record), **GitHub Education**, and
+**Digital Public Goods Alliance** registration, which is achievable and
+strengthens grant applications.
+
+### 10.7 📄 Write the runbook
+How to rotate the Earth Engine key, re-run a failed month, roll back a bad
+publish, and hand the project over. The bus factor is currently one.
+
+### 10.8 🤝 Talk to NDMA and Statistics Sierra Leone
+Institutional adoption is what turns this from a side project into
+infrastructure — and COD-AB boundaries (1.1) are precisely what makes the data
+joinable to theirs. Approach once one layer is validated and published, not
+before: the conversation goes better with a working map than with a roadmap.
+
+---
+
+## Critical path
+
+```
+0.1 build fix ─┬─ 0.2 gitignore ── 0.3 CI ──┐
+               └─ 0.4 publish upload ───────┤
+                                            ├── 1.1 COD-AB boundaries ──┐
+                                 2.2 R2 bucket ──── 2.1 basemap ────────┤
+                                                                        │
+                        3.1 WOfS ── 3.2 export path ── 3.7 VALIDATION ──┤
+                                                                        │
+                                             5.x exposure ──────────────┤
+                                                                        │
+                                          9.1 Krio review ──────────────┴── LAUNCH
+```
+
+Everything in Phase 0 is small and unblocks everything else. **3.7 and 9.1 are
+the two gates that cannot be rushed** — one is a research task with a real
+validation burden, the other needs a person whose time you must arrange and pay
+for. Start 9.1 now; it has the longest lead time and no engineering dependency.
+
+---
+
+## Risk register
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| Service-account key committed to a public repo | **High** — no `.gitignore` today | Severe | 0.2, plus push protection |
+| Wrong boundaries reach publication | Medium | **Severe** — silent, uncorrectable in downstream reporting | 1.1, 1.2 CI gate |
+| Exposure figure quoted without its interval | Medium | Severe — reputational, and hard to walk back | 5.3, 5.5 |
+| Flood layer under-detects urban flooding | **Certain** — inherent to SAR in built-up areas | High — under-counts exactly the settlements that matter | Publish as a known failure mode; validate against local ground truth |
+| Scheduled Actions silently disable | High over 5 years | High | 10.1 |
+| Krio ships unreviewed | Medium | High — undermines the project's premise | 9.1 |
+| Earth Engine free tier withdrawn or reclassified | Low | Severe | Keep the DE Africa path viable as an alternative |
+| Bus factor of one | **Current state** | Severe | 10.7, 8.2, 10.8 |
+
+---
+
+## Definition of done, per layer
+
+No layer moves to `status: "ready"` until all seven hold:
+
+1. Pipeline runs unattended on a schedule and fails loudly.
+2. Output is a COG or PMTiles file on R2, served through the zero-egress domain.
+3. `data/manifest.json` carries `url`, `updated` and `citation`.
+4. The methods page has all six sections filled, **including known failure
+   modes**.
+5. Every threshold in the doc matches `config.py` exactly — machine-checked.
+6. Validation is documented, with disagreements reported as plainly as
+   agreements.
+7. Titles and blurbs are reviewed in **both** English and Krio.
+
+`docs/architecture.md` closes with the rule this list exists to enforce:
+
+> Resist adding layers six through fourteen. Four layers that are trustworthy
+> and documented beat fourteen that nobody can source.
