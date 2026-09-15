@@ -1,2 +1,190 @@
-# SLMAP
-Sierra Leone Mapping Tools
+# SLMAP — Sierra Leone Mapping Tools
+
+Open environmental evidence for Sierra Leone: where water has actually been
+observed, how vegetation is doing, and who lives in the flood zone — published
+for the public and the press, versioned and citable for research.
+
+> **Status: pre-alpha.** The architecture is real and the documentation is
+> ahead of the code, which is the right way round. But **no data layer has
+> shipped yet** (all four are `pending`), the administrative boundaries are the
+> wrong vintage, and `next build` currently fails. Read
+> [`ROADMAP.md`](ROADMAP.md) before starting work — it lists every known defect
+> and the order to fix them in.
+
+**Not a hydraulic model.** This publishes *observed* flooding — where satellites
+have actually seen water — plus terrain susceptibility and vegetation anomaly.
+It does not model a design flood, and must never be described as if it does.
+
+---
+
+## Repository layout
+
+The working project lives one level down, in [`SLMAP/`](SLMAP/):
+
+| Path | What it is |
+|---|---|
+| [`SLMAP/apps/web/`](SLMAP/apps/web/) | Next.js 15 + MapLibre + PMTiles. Deploys to Vercel. |
+| [`SLMAP/pipeline/`](SLMAP/pipeline/) | Python. Earth Engine + GDAL. Runs on GitHub Actions, never on Vercel. |
+| [`SLMAP/data/manifest.json`](SLMAP/data/manifest.json) | The contract between the two. |
+| [`SLMAP/docs/methods/`](SLMAP/docs/methods/) | Per-layer provenance. The credibility layer — treat as first-class. |
+| [`SLMAP/docs/architecture.md`](SLMAP/docs/architecture.md) | Why the pipeline and the app never touch each other. |
+| [`SLMAP/docs/hosting.md`](SLMAP/docs/hosting.md) | The ~$10/year cost model and its traps. |
+| [`ROADMAP.md`](ROADMAP.md) | Everything that needs doing, in order. |
+
+> The `SLMAP/SLMAP/` nesting is an artefact of the initial upload, and the
+> project is named `salone-watch` inside `package.json` and the UI wordmark.
+> Neither is load-bearing. See ROADMAP task **0.6**.
+
+## Why this exists
+
+The problem in Sierra Leone is not data scarcity. Sentinel-2, CHIRPS, WorldPop
+and Digital Earth Africa all cover Salone today, for free. The problem is the
+last mile: using that data takes QGIS, 20GB downloads and a GIS degree, while
+the people who need it have a phone and patchy 3G. And when a project ends, its
+map dies with it.
+
+So the design goal is not features. It is a map that still works, and still
+updates itself, five years after the funding stops.
+
+## Architecture in one line
+
+The pipeline runs on GitHub Actions, writes tiles to object storage, and
+publishes `manifest.json`. The web app reads `manifest.json` and nothing else.
+
+```
+GitHub Actions (free, unlimited on public repos)
+   └─ Earth Engine / DE Africa  ──▶  COG + PMTiles  ──▶  Cloudflare R2 ($0 egress)
+                                          │
+                                     manifest.json
+                                          │
+                                     Next.js on Vercel  ──▶  browser
+```
+
+That decoupling is the whole design. Heavy compute never touches Vercel, and
+bytes never leave through a metered egress. Adding a layer means adding a
+manifest entry — no component changes. See
+[`SLMAP/docs/architecture.md`](SLMAP/docs/architecture.md).
+
+## Getting it running
+
+Requires **Node 20+** and **Python 3.11+**.
+
+```bash
+git clone https://github.com/moseskolleh/SLMAP.git
+cd SLMAP/SLMAP
+```
+
+### Web app
+
+```bash
+cd apps/web
+npm install
+npm run dev          # http://localhost:3000 — works today
+```
+
+`npm run dev` works and renders a live map of Sierra Leone with no cloud account
+configured: the basemap falls back to the Protomaps public demo bucket until you
+publish your own.
+
+```bash
+npm run build        # ⚠ currently FAILS — see below
+```
+
+> **Known blocker.** `npm run build` exhausts the Node heap while prerendering
+> `/methods/admin-boundaries`. `src/lib/markdown.ts` never advances its cursor
+> on a paragraph line that begins with a single backtick, and
+> `docs/methods/admin-boundaries.md:7` is such a line, so the renderer loops
+> forever. `npm run dev` and `npx tsc --noEmit` are both unaffected. The
+> one-line fix is ROADMAP task **0.1**.
+
+### Pipeline
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r pipeline/requirements.txt
+```
+
+Fetch administrative boundaries — stdlib only, so it runs before you install
+anything:
+
+```bash
+python3 pipeline/boundaries/fetch_admin.py
+```
+
+It will exit non-zero and tell you the boundaries are the wrong vintage. That is
+correct behaviour, not a bug — see below.
+
+Inspect the manifest without writing or uploading anything:
+
+```bash
+python3 pipeline/publish.py --dry-run
+```
+
+## What actually works today
+
+Verified by running it, not by reading it:
+
+| Component | State |
+|---|---|
+| `npm run dev`, `npx tsc --noEmit` | ✅ pass |
+| `npm run build` | ❌ OOM — ROADMAP **0.1** |
+| Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
+| Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
+| `pipeline/boundaries/fetch_admin.py` | ✅ works; correctly refuses the wrong boundary vintage |
+| `pipeline/publish.py --dry-run` | ✅ works; never uploads — ROADMAP **0.4** |
+| `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine |
+| `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
+| Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
+| CI, tests, `.gitignore`, scheduled crons | ❌ do not exist |
+
+### Two blockers you must not work around
+
+**The boundaries are the wrong vintage.** geoBoundaries gbOpen SLE returns the
+*pre-2017* structure: 4 provinces, 14 districts, 165 chiefdoms. Sierra Leone has
+5, 16 and 190. North West Province, Falaba and Karene are simply absent. This is
+the join key for every statistic the project will ever publish, and a boundary
+error is *quiet* — everything renders, every number computes, and the map looks
+completely fine. Replace with OCHA COD-AB before publishing any per-unit
+statistic. See [`SLMAP/docs/methods/admin-boundaries.md`](SLMAP/docs/methods/admin-boundaries.md).
+
+**`exposure/zonal.py` raises `NotImplementedError` deliberately.** It produces
+the number most likely to be quoted in a headline, and it sits on top of a flood
+layer nobody has validated. Wiring it up now would put a quotable figure behind
+an unchecked one. Do not implement it until flood frequency has been validated
+against known inundation in Kroo Bay, Susan's Bay, Culvert and Lumley.
+
+## A warning about the Krio
+
+The Krio strings in `apps/web/src/lib/i18n.ts` and `data/manifest.json` are
+**machine-drafted and unreviewed**. They are placeholders. Get a native speaker
+to correct them before this goes in front of anyone — shipping broken Krio to a
+Sierra Leonean audience would undercut the entire premise of the project.
+
+## Cost
+
+Roughly ten dollars a year, all in — and the ten dollars is the domain. Public
+repo means unlimited Actions minutes, Earth Engine is free for research use, and
+R2 charges nothing for egress. The same 500GB month costs $0 on R2 and about $45
+on S3, which is why tiles never go near S3 and rasters never stream through a
+Vercel function. See [`SLMAP/docs/hosting.md`](SLMAP/docs/hosting.md).
+
+## Contributing
+
+Two rules carry more weight than the rest:
+
+1. **Every threshold lives in `pipeline/config.py`.** If a number appears in
+   `docs/methods/`, it appears in `config.py` with the same value. Divergence
+   between the two is how a dataset quietly becomes a lie.
+2. **No layer ships without a methods page** stating its question, sources,
+   every parameter, its validation, and its known failure modes. Section 5 —
+   where it is wrong — is not optional and is not a liability. A layer with
+   honest limits is more usable than one claiming to be perfect, because the
+   reader knows which claims they can make.
+
+## Licence
+
+Code [MIT](SLMAP/LICENSE). Data CC BY 4.0. Upstream sources keep their own
+terms, and OSM-derived layers are ODbL — see
+[`SLMAP/LICENSE-DATA`](SLMAP/LICENSE-DATA).
+
+Citation metadata is in [`SLMAP/CITATION.cff`](SLMAP/CITATION.cff).
