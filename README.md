@@ -81,8 +81,9 @@ cd slmap
 
 ```bash
 cd apps/web
+cp .env.example .env.local   # every variable in it is optional
 npm install
-npm run dev          # http://localhost:3000 — works today
+npm run dev                  # http://localhost:3000 — works today
 ```
 
 `npm run dev` works and renders a live map of Sierra Leone with no cloud account
@@ -105,7 +106,12 @@ npm run build        # ⚠ currently FAILS — see below
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r pipeline/requirements.txt
+cp pipeline/.env.example pipeline/.env
 ```
+
+Both `.env.example` files document every variable the code reads, what it is
+for, and what happens when it is unset. Nothing in a real `.env` may ever be
+committed.
 
 Fetch administrative boundaries — stdlib only, so it runs before you install
 anything:
