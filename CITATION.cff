@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "Salone Watch (slmap): open environmental evidence for Sierra Leone"
+message: "If you use this data or software, please cite it."
+type: software
+authors:
+  - family-names: Sesay
+    given-names: Moses Kolleh
+abstract: >-
+  An open, versioned dataset and public interface describing observed flooding,
+  vegetation condition and population exposure in Sierra Leone, derived from
+  Copernicus Sentinel, Digital Earth Africa and WorldPop inputs.
+keywords:
+  - Sierra Leone
+  - flood
+  - remote sensing
+  - earth observation
+  - disaster risk
+license: MIT
+repository-code: "https://github.com/moseskolleh/slmap"
+version: "0.1.0"
+# date-released and the Zenodo DOI are added at the first tagged release.
+# Wire Zenodo to GitHub Releases first — ROADMAP task 8.1. Until then, every
+# methods page's Citation section correctly reads "Pending first release".

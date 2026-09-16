@@ -1,0 +1,26 @@
+# Earth Engine — free for research / non-commercial use
+earthengine-api>=1.4.0
+google-auth>=2.35.0
+
+# raster / vector
+rasterio>=1.4.0
+rio-cogeo>=5.4.0
+geopandas>=1.0.0
+shapely>=2.0.0
+numpy>=1.26.0
+
+# zonal stats
+exactextract>=0.2.0
+
+# object storage (S3-compatible — points at Cloudflare R2)
+boto3>=1.35.0
+
+# utilities
+requests>=2.32.0
+python-dotenv>=1.0.0
+
+# NOTE: PMTiles conversion uses `tippecanoe` (vector) and `rio-pmtiles`/`pmtiles`
+# CLI (raster). Both are installed in the Actions workflow, not via pip.
+
+# manifest validation (publish.py refuses to write an invalid manifest)
+jsonschema>=4.23.0

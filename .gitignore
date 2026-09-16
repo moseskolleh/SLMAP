@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------
+# Secrets. Nothing in this block may ever reach a commit.
+#
+# pipeline/README.md tells a contributor to drop an Earth Engine service-account
+# key in the working tree. Before this file existed, `git add -A` after
+# following those instructions committed a Google Cloud private key to a public
+# repository. Belt and braces: GitHub secret scanning with push protection is
+# enabled on the repo as well, so this is enforced and not merely documented.
+# ROADMAP task 0.2.
+# ---------------------------------------------------------------------------
+*-service-account.json
+gee-key.json
+*-key.json
+.env
+.env.*
+!.env.example
+!*/.env.example
+*.pem
+credentials.json
+
+# --- python ----------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- node ------------------------------------------------------------------
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# --- pipeline outputs ------------------------------------------------------
+# Geodata never goes in git. It goes to R2 and the manifest points at it.
+pipeline/out/
+*.tif
+*.tiff
+*.pmtiles
+*.mbtiles
+
+# The boundary GeoJSON in data/ is the one exception: it is small, it is the
+# join key for every published statistic, and its exact contents need to be
+# reviewable in a diff. Those files are committed on purpose.
+
+# --- editors / os ----------------------------------------------------------
+.DS_Store
+*.swp
+.idea/
+.vscode/

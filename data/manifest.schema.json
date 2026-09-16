@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/moseskolleh/slmap/blob/main/data/manifest.schema.json",
+  "title": "SLMAP manifest",
+  "description": "The contract between pipeline/publish.py and apps/web. This schema is the authoritative definition of it. CI validates data/manifest.json against this file (ROADMAP 0.3, 0.10) so a malformed manifest fails the pipeline, where the error is legible, rather than the web build, where it is not.",
+  "type": "object",
+  "required": ["schemaVersion", "cdn", "basemap", "admin", "layers", "stats"],
+  "additionalProperties": false,
+  "properties": {
+    "$comment": { "type": "string" },
+    "schemaVersion": {
+      "description": "Bumped on any breaking change. apps/web refuses a version it does not know.",
+      "type": "integer",
+      "const": 1
+    },
+    "generated": {
+      "description": "ISO 8601 UTC timestamp written by publish.py. null before the first run.",
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "cdn": {
+      "description": "Base URL that relative artefact paths resolve against.",
+      "type": "string",
+      "format": "uri"
+    },
+    "basemap": {
+      "type": "object",
+      "required": ["url", "attribution", "bounds", "center", "minzoom", "maxzoom"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "attribution": { "type": "string", "minLength": 1 },
+        "bounds": {
+          "description": "[west, south, east, north]",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "center": {
+          "description": "[lng, lat]",
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "minzoom": { "type": "integer", "minimum": 0, "maximum": 24 },
+        "maxzoom": { "type": "integer", "minimum": 0, "maximum": 24 }
+      }
+    },
+    "admin": {
+      "description": "Administrative boundaries: the join key for every per-unit statistic the project will ever publish.",
+      "type": "object",
+      "required": ["url", "levels", "source", "licence"],
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "licence": { "type": "string", "minLength": 1 },
+        "vintage": { "type": "string" },
+        "blocker": {
+          "description": "Present only when status is \"blocked\". Explains, in prose a human can act on, why per-unit statistics must not be published.",
+          "type": "string",
+          "minLength": 1
+        },
+        "status": { "enum": ["ok", "blocked"] },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "sourceLayer", "count", "expected"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^adm[1-9]$" },
+              "label": { "type": "string", "minLength": 1 },
+              "sourceLayer": { "type": "string", "minLength": 1 },
+              "count": {
+                "description": "What the boundary file actually contains.",
+                "type": "integer",
+                "minimum": 0
+              },
+              "expected": {
+                "description": "What Sierra Leone actually has, post-2017. If count != expected the file is the wrong vintage.",
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "status \"blocked\" must carry a reason. A blocker with no explanation is not actionable.",
+          "if": { "properties": { "status": { "const": "blocked" } }, "required": ["status"] },
+          "then": { "required": ["blocker"] }
+        }
+      ]
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layer" }
+    },
+    "stats": {
+      "description": "Precomputed zonal stats per admin unit. At 190 chiefdoms a flat JSON file IS the database.",
+      "type": "object",
+      "required": ["url"],
+      "additionalProperties": false,
+      "properties": {
+        "$comment": { "type": "string" },
+        "url": { "type": ["string", "null"] }
+      }
+    }
+  },
+  "$defs": {
+    "localised": {
+      "description": "Every reader-facing string carries both languages. The Krio is machine-drafted and unreviewed until ROADMAP 9.1 closes.",
+      "type": "object",
+      "required": ["en", "kri"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "kri": { "type": "string", "minLength": 1 }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "title", "blurb", "kind", "url", "methods", "unit", "updated", "status", "citation"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "title": { "$ref": "#/$defs/localised" },
+        "blurb": { "$ref": "#/$defs/localised" },
+        "kind": { "enum": ["raster", "vector"] },
+        "url": { "type": ["string", "null"] },
+        "sourceLayer": { "type": "string", "minLength": 1 },
+        "methods": {
+          "description": "Slug of the docs/methods/ page. No layer ships without one.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "unit": { "type": "string", "minLength": 1 },
+        "domain": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "palette": { "enum": ["water", "terrain", "diverging"] },
+        "updated": { "type": ["string", "null"], "format": "date-time" },
+        "status": { "enum": ["ready", "pending", "retired"] },
+        "citation": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "$comment": "The definition-of-done gate, as a machine check. A layer is only \"ready\" if it has somewhere to read bytes from, a date, and a citation. See ROADMAP, 'Definition of done, per layer'.",
+          "if": { "properties": { "status": { "const": "ready" } }, "required": ["status"] },
+          "then": {
+            "properties": {
+              "url": { "type": "string", "minLength": 1 },
+              "updated": { "type": "string", "minLength": 1 },
+              "citation": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "$comment": "A vector layer needs a source-layer name for MapLibre to paint it.",
+          "if": {
+            "allOf": [
+              { "properties": { "kind": { "const": "vector" } }, "required": ["kind"] },
+              { "properties": { "status": { "const": "ready" } }, "required": ["status"] }
+            ]
+          },
+          "then": { "required": ["sourceLayer"] }
+        }
+      ]
+    }
+  }
+}

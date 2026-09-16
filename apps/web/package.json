@@ -1,0 +1,34 @@
+{
+  "name": "slmap",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open environmental evidence for Sierra Leone",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@protomaps/basemaps": "^5.0.0",
+    "ajv": "^8.20.0",
+    "maplibre-gl": "^5.0.0",
+    "next": "^15.1.0",
+    "pmtiles": "^4.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.25",
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.1"
+  }
+}

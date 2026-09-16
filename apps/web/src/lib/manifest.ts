@@ -1,0 +1,163 @@
+/**
+ * The contract. `pipeline/publish.py` writes it, this reads it, and neither
+ * side knows anything else about the other. Adding a layer means adding a
+ * manifest entry — no component changes.
+ *
+ * `data/manifest.schema.json` is the authoritative definition of the shape.
+ * CI validates against it (ROADMAP 0.3); `manifest-validate.ts` validates a
+ * manifest fetched at runtime against the same file, so there is one schema
+ * and no chance of the two drifting apart.
+ *
+ * This module is imported by client components, so it stays dependency-free
+ * and, crucially, it does NOT throw. An earlier version threw on a
+ * schemaVersion mismatch at module load, which meant a bad manifest crashed
+ * the *build* rather than a request. Refusing bad data is right; that blast
+ * radius was wrong. Problems are now returned as data, the app degrades to a
+ * visible banner, and the hard failure happens in CI where it is legible.
+ * ROADMAP 0.10.
+ */
+import manifestJson from "../../../../data/manifest.json";
+
+export const SCHEMA_VERSION = 1;
+
+export type Lang = "en" | "kri";
+export type Localised = Record<Lang, string>;
+
+export interface Layer {
+  id: string;
+  title: Localised;
+  blurb: Localised;
+  kind: "raster" | "vector";
+  url: string | null;
+  sourceLayer?: string;
+  methods: string;
+  unit: string;
+  domain?: [number, number];
+  palette?: string;
+  updated: string | null;
+  /** `pending` layers render greyed out with a live methods link. The site is
+   *  honest about what isn't built instead of hiding it. */
+  status: "ready" | "pending" | "retired";
+  citation: string | null;
+}
+
+export interface AdminLevel {
+  id: string;
+  label: string;
+  sourceLayer: string;
+  /** What the current boundary file actually contains. */
+  count: number;
+  /** What Sierra Leone actually has, post-2017. If these differ, the boundary
+   *  file is the wrong vintage — see docs/methods/admin-boundaries.md */
+  expected: number;
+}
+
+export interface Manifest {
+  schemaVersion: number;
+  generated: string | null;
+  cdn: string;
+  basemap: {
+    url: string;
+    attribution: string;
+    bounds: [number, number, number, number];
+    center: [number, number];
+    minzoom: number;
+    maxzoom: number;
+  };
+  admin: {
+    url: string;
+    levels: AdminLevel[];
+    source: string;
+    licence: string;
+    vintage?: string;
+    blocker?: string;
+    status?: "ok" | "blocked";
+  };
+  layers: Layer[];
+  stats: { url: string | null };
+}
+
+/** Where a resolved manifest came from. Surfaced in the UI so nobody has to
+ *  guess whether they are looking at live data or the committed fallback. */
+export type ManifestSource = "cdn" | "bundled";
+
+export interface ResolvedManifest {
+  manifest: Manifest;
+  source: ManifestSource;
+  /** Empty when everything is fine. Non-empty renders a banner. */
+  problems: string[];
+}
+
+/** The copy committed to the repo. Always present, so a fresh clone with no
+ *  cloud account still renders, and a CDN outage degrades instead of blanking. */
+export const bundledManifest = manifestJson as unknown as Manifest;
+
+/**
+ * The checks the *interface* needs in order to render safely. Deliberately
+ * narrow: this is not a schema validator, it is the list of conditions under
+ * which the UI must warn the reader rather than quietly draw something wrong.
+ * The exhaustive structural check lives in `manifest-validate.ts` against
+ * `data/manifest.schema.json`.
+ */
+export function manifestProblems(m: Manifest): string[] {
+  const problems: string[] = [];
+
+  if (m.schemaVersion !== SCHEMA_VERSION) {
+    problems.push(
+      `Manifest schemaVersion ${m.schemaVersion} is not the ${SCHEMA_VERSION} this app understands. ` +
+        `Layers may be missing or drawn wrongly. Update apps/web or regenerate the manifest.`,
+    );
+  }
+
+  if (adminBlocked(m)) {
+    problems.push(
+      m.admin.blocker ??
+        "The administrative boundary file does not match Sierra Leone's current structure. " +
+          "No per-unit statistic on this map can be trusted.",
+    );
+  }
+
+  for (const l of m.layers) {
+    if (l.status === "ready" && !l.url) {
+      problems.push(`Layer "${l.id}" is marked ready but has no URL, so it cannot be drawn.`);
+    }
+  }
+
+  return problems;
+}
+
+/** Resolve a manifest-relative path against the CDN. */
+export function cdnUrl(m: Manifest, path: string | null): string | null {
+  if (!path) return null;
+  if (path.startsWith("http")) return path;
+  const base = process.env.NEXT_PUBLIC_CDN_BASE ?? m.cdn;
+  return `${base.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
+}
+
+/** The Protomaps public demo bucket: a whole-planet file with no availability
+ *  guarantee. Fine for a first boot, unacceptable in production — ROADMAP 2.1. */
+export const DEMO_BASEMAP = "https://demo-bucket.protomaps.com/v4.pmtiles";
+
+/**
+ * Basemap source. Falls back to the demo bucket so a fresh clone shows a live
+ * map of Sierra Leone with no cloud account configured.
+ */
+export function basemapUrl(m: Manifest): string {
+  const configured = process.env.NEXT_PUBLIC_BASEMAP_URL;
+  if (configured) return configured;
+  const published = cdnUrl(m, m.basemap.url);
+  if (published && !published.startsWith("https://data.example.org")) return published;
+  return DEMO_BASEMAP;
+}
+
+/** True when the app is drawing the Protomaps demo planet rather than our own
+ *  Sierra Leone extract. Callers log this loudly — ROADMAP 2.3. */
+export const usingDemoBasemap = (m: Manifest) => basemapUrl(m) === DEMO_BASEMAP;
+
+/** True when the boundary file's vintage doesn't match the current structure.
+ *  Every per-unit statistic is unsafe to publish while this is true. */
+export const adminBlocked = (m: Manifest) =>
+  m.admin.status === "blocked" || m.admin.levels.some((l) => l.count !== l.expected);
+
+export const readyLayers = (m: Manifest) => m.layers.filter((l) => l.status === "ready");
+export const getLayer = (m: Manifest, id: string) => m.layers.find((l) => l.id === id);

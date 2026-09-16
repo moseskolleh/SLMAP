@@ -1,0 +1,53 @@
+/**
+ * Serves the committed boundary GeoJSON. ROADMAP 2.4.
+ *
+ * This is the *fallback* path. Once the pipeline publishes vector PMTiles
+ * (ROADMAP 1.4), `manifest.admin.url` points at them and the map reads those
+ * instead: one file on object storage, HTTP range requests, no whole-country
+ * download. Until then a reader still needs to see district lines, and the
+ * files in data/ are the only boundaries that exist.
+ *
+ * Why a route rather than an import: importing the GeoJSON would bundle a
+ * megabyte of chiefdom geometry into the JavaScript every visitor downloads,
+ * whether or not they ever switch the level on. Behind a route it is a
+ * separate, cacheable request the browser can skip.
+ */
+import fs from "node:fs/promises";
+import path from "node:path";
+import { NextResponse } from "next/server";
+
+const LEVELS = new Set(["adm1", "adm2", "adm3"]);
+const DATA = path.join(process.cwd(), "..", "..", "data");
+
+/** Boundaries change when someone lands a new vintage, which is a deploy. */
+export const revalidate = 86400;
+
+export function generateStaticParams() {
+  return [...LEVELS].map((level) => ({ level }));
+}
+
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ level: string }> },
+) {
+  const { level } = await params;
+  // The level comes from the URL. Reject anything that is not one of the three
+  // rather than letting it near a path join.
+  if (!LEVELS.has(level)) {
+    return NextResponse.json({ error: `unknown admin level "${level}"` }, { status: 404 });
+  }
+
+  let body: string;
+  try {
+    body = await fs.readFile(path.join(DATA, `sle-${level}.geojson`), "utf8");
+  } catch {
+    return NextResponse.json({ error: `no boundary file for ${level}` }, { status: 404 });
+  }
+
+  return new NextResponse(body, {
+    headers: {
+      "Content-Type": "application/geo+json",
+      "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+    },
+  });
+}

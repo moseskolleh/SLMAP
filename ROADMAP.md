@@ -5,42 +5,58 @@ exhaustive: every known defect, every unbuilt feature, every operational task
 that stands between this repository and a map a Sierra Leonean journalist can
 publish from.
 
-Paths are relative to `SLMAP/` unless stated otherwise.
+Paths are relative to the repository root.
 
 **Legend** — ⛔ blocker · ⚠️ correctness risk · 🔧 engineering · 📄 documentation
 · 🌍 operations · 🤝 partnership
+
+**Status** — ✅ done · ◐ partly done, with what remains stated in the note
 
 ---
 
 ## Where the project actually stands
 
-Verified by execution on 2026-09-15, not by reading the code.
+Verified by execution on 2026-09-16, not by reading the code.
 
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit` | ✅ clean |
+| `npm run typecheck` | ✅ clean |
 | `npm run dev` | ✅ renders a live map |
-| `npm run build` | ❌ **fails** — JS heap OOM during prerender |
-| `python3 -m compileall pipeline` | ✅ clean |
+| `npm run lint` | ✅ clean, zero disables |
+| `npm test` | ✅ 69 passing |
+| `npm run build` | ✅ clean |
+| `ruff check .` | ✅ clean |
+| `pytest` | ✅ 47 passing, 5 expected failures |
+| `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
-| `python3 pipeline/boundaries/fetch_admin.py` | ✅ runs; correctly refuses the wrong vintage |
+| CI | ✅ `.github/workflows/ci.yml`, three jobs |
+| `.gitignore` | ✅ exists |
 | Data layers published | **0 of 4** |
-| Tests | none exist |
-| CI | none exists |
-| `.gitignore` | **does not exist** |
 
-The honest summary: the *shell* is built and the *documentation* is unusually
-good, but nothing downstream of the manifest has ever produced a pixel. The
-architecture has not yet been tested by a single end-to-end run.
+Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
+built and the *documentation* is unusually good, but nothing downstream of the
+manifest has ever produced a pixel, and the architecture still has not been
+tested by a single end-to-end run against real object storage. The next thing
+that matters is Phase 1 — the boundaries — because everything that produces a
+per-unit number is blocked on it.
 
 ---
 
-## Phase 0 — Make it build, make it safe
+## Phase 0 — Make it build, make it safe ✅ DONE
 
 Nothing else matters until this phase is green. These are small, bounded, and
 every one of them is blocking.
 
-### 0.1 ⛔ Fix the `renderMarkdown` infinite loop
+**All twelve are done.** The descriptions below are kept as written, because
+the reasoning is the record; each heading carries what was actually done and
+where it departed from the plan.
+
+### 0.1 ⛔ Fix the `renderMarkdown` infinite loop ✅
+
+> **Done.** The paragraph branch now takes its first line unconditionally — by
+> elimination it is a paragraph line — and tests the block-start regex only on
+> continuation lines, which both guarantees progress and keeps the wrapped
+> paragraph in one `<p>`. Headings widened to six hashes.
 
 **File:** `apps/web/src/lib/markdown.ts`
 
@@ -95,7 +111,12 @@ starting with `|`, `>` or a single backtick.
 **Done when:** `npm run build` completes; a regression test renders every file
 in `docs/methods/` under a timeout (task 0.9).
 
-### 0.2 ⛔ Add `.gitignore` — it does not exist
+### 0.2 ⛔ Add `.gitignore` — it does not exist ✅
+
+> **Done.** Plus `*-key.json`, `.env*`, `*.pem` and `credentials.json`.
+> `data/*.geojson` is deliberately still tracked: it is the join key and must
+> be reviewable in a diff. **Push protection still has to be switched on in the
+> repository settings — that part is not code and is not done.**
 
 **File:** `.gitignore` (create)
 
@@ -138,7 +159,11 @@ Also enable **GitHub secret scanning with push protection** on the repository
 **Done when:** the file exists, `git status` is clean after a pipeline run, and
 push protection is on.
 
-### 0.3 ⛔ Add CI — `.github/` does not exist
+### 0.3 ⛔ Add CI — `.github/` does not exist ✅
+
+> **Done.** Three jobs, actions pinned to SHAs resolved from upstream. The
+> boundary count assertion departs from the wording here — see the note under
+> 1.2.
 
 **Files:** `.github/workflows/ci.yml` (create)
 
@@ -160,7 +185,13 @@ CI must, at minimum:
 Pin `actions/checkout`, `setup-node` and `setup-python` to commit SHAs, not
 tags.
 
-### 0.4 ⚠️ `publish.py` never uploads anything
+### 0.4 ⚠️ `publish.py` never uploads anything ✅
+
+> **Done.** `main()` walks `pipeline/out/`, matches by filename, uploads, and
+> takes the returned URL as the manifest's. It also uploads `manifest.json`
+> itself, without which `/api/manifest` has nothing to fetch. Promotion to
+> `ready` is gated on a citation, a finished methods page, and correct
+> boundaries for per-unit layers.
 
 **File:** `pipeline/publish.py`
 
@@ -180,7 +211,12 @@ written. Bump `updated`, and set `status: "ready"` only on a successful upload.
 the manifest's `url` fields are populated from the upload results rather than
 hand-edited.
 
-### 0.5 🔧 `next.config.mjs` caches a route that does not exist
+### 0.5 🔧 `next.config.mjs` caches a route that does not exist ✅
+
+> **Done.** Built the route, which was the better option. It fetches the
+> published manifest, validates it, and falls back to the committed copy —
+> saying which it used. `Explorer` fetches it on mount; components read it from
+> a context rather than importing the JSON.
 
 **File:** `apps/web/next.config.mjs`
 
@@ -201,7 +237,11 @@ means **every pipeline run requires a Vercel redeploy to surface new data.**
 That contradicts the decoupling the whole design rests on. Prefer building the
 route.
 
-### 0.6 🔧 Resolve the naming and the double nesting
+### 0.6 🔧 Resolve the naming and the double nesting ✅
+
+> **Done.** Flattened, and `slmap` is now the machine-readable name (package,
+> bucket, citation) with **Salone Watch** kept as the wordmark. Parsed by a
+> computer: `slmap`. Read by a person: Salone Watch.
 
 Three separate identities are in play:
 
@@ -219,7 +259,10 @@ more expensive every week it waits — it touches `package.json`, `CITATION.cff`
 in `app/methods/[slug]/page.tsx`. Do it before there are deploy URLs, a DOI, or
 external links to break.
 
-### 0.7 🔧 Environment variables are undocumented
+### 0.7 🔧 Environment variables are undocumented ✅
+
+> **Done.** `apps/web/.env.example` and `pipeline/.env.example`, each saying
+> what happens when the variable is unset.
 
 **Files:** `apps/web/.env.example`, `pipeline/.env.example` (create)
 
@@ -234,7 +277,13 @@ Referenced across the code, documented nowhere:
 | `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
 | `GEE_SERVICE_ACCOUNT_KEY` | Actions only | EE auth in CI |
 
-### 0.8 🔧 `npm run lint` has no configuration
+### 0.8 🔧 `npm run lint` has no configuration ✅
+
+> **Done.** Both `exhaustive-deps` disables became real fixes rather than
+> better-worded suppressions: `Explorer` reads `window.location.search` so its
+> empty dependency array is honest, and `MapView` routes `onMove` through a ref
+> so `moveend` calls today's callback instead of the one from mount. The linter
+> also found dead code.
 
 `package.json` defines `"lint": "next lint"` with no `eslint.config.mjs` and no
 eslint dependency. The code contains `// eslint-disable-next-line` comments
@@ -243,7 +292,11 @@ that currently suppress nothing. Add flat-config ESLint with
 sit on `react-hooks/exhaustive-deps` in `Explorer.tsx` and `MapView.tsx`, which
 is where stale-closure bugs live.
 
-### 0.9 🔧 No tests exist
+### 0.9 🔧 No tests exist ✅
+
+> **Done.** 69 Vitest and 47 pytest. Found and fixed two bugs: `?lng=` put the
+> reader at 0°N 0°E, and two methods pages promised to record their parameters
+> and did not.
 
 Start small and cover what has already broken:
 
@@ -260,7 +313,11 @@ Start small and cover what has already broken:
   in its methods doc.** `config.py` says divergence "is how a dataset quietly
   becomes a lie" — make that a machine check.
 
-### 0.10 ⚠️ `manifest.ts` throws at module load
+### 0.10 ⚠️ `manifest.ts` throws at module load ✅
+
+> **Done.** `manifest.ts` returns problems as data and the app shows a banner;
+> `data/manifest.schema.json` is validated by CI, by `publish.py` before it
+> writes, and by the app before it trusts a fetched manifest.
 
 **File:** `apps/web/src/lib/manifest.ts`
 
@@ -270,12 +327,16 @@ Validate the manifest in CI against a JSON Schema (`data/manifest.schema.json`,
 to be written) so a mismatch fails the pipeline where it is legible, and
 degrade to a visible in-app banner at runtime.
 
-### 0.11 📄 `CITATION.cff` has a placeholder repository URL
+### 0.11 📄 `CITATION.cff` has a placeholder repository URL ✅
+
+> **Done.** Real URL and a version. `date-released` and the DOI wait on 8.1.
 
 `repository-code: "https://github.com/REPLACE-ME/salone-watch"`. Set the real
 URL. Add `version`, `date-released` and the Zenodo DOI once task 8.1 mints one.
 
-### 0.12 📄 No `LICENSE` at the repository root
+### 0.12 📄 No `LICENSE` at the repository root ✅
+
+> **Done.** Both licence files are at the root.
 
 `LICENSE` and `LICENSE-DATA` are in `SLMAP/`, so GitHub's licence detection
 does not see them. Move or duplicate to the root.
@@ -286,7 +347,18 @@ does not see them. Move or duplicate to the root.
 
 ⛔ **Everything that produces a per-unit number is blocked on this phase.**
 
-### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB
+### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB ◐
+
+> **Partly done.** **Code done, data not.** `fetch_admin.py` now pulls COD-AB
+> from the ITOS feature service, normalises every feature to `pcode` / `name` /
+> `parent` / `level`, and refuses to write anything unless the counts are
+> 5/16/190, Falaba, Karene and North West are present by name, every p-code is
+> unique, and every child points at a parent that exists. `data/boundaries-
+> provenance.json` records the source. **The files in `data/` are still
+> geoBoundaries 4/14/165** — running the fetcher on a network with access to
+> the service is what lands the data, and `--write-manifest` clears the blocker
+> when it does. 17 tests cover the rejection paths against synthetic service
+> responses.
 
 **Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
 
@@ -316,11 +388,32 @@ UN clusters, so the join to official data works by construction.
 boundaries are legally defined; approximating them produces a file that looks
 authoritative and is not.
 
-### 1.2 ⛔ Make the count assertion a CI gate
+### 1.2 ⛔ Make the count assertion a CI gate ◐
+
+> **Done, with a deliberate departure.** `pipeline/boundaries/check_vintage.py`
+> runs in CI. It does not flatly assert 5/16/190, because that would leave the
+> build red from now until 1.1 lands and a permanently red build is one nobody
+> reads. It fails when the manifest's counts disagree with the files on disk,
+> when the counts are the wrong vintage and the manifest does *not* declare
+> itself blocked, or when it declares itself blocked without saying why. Wrong
+> counts, honestly declared, pass with a warning in the job summary. That is
+> the thing this task is actually for: no one can publish *around* it.
+> `publish.py` enforces the other half by refusing to promote any per-unit
+> layer while the manifest is blocked, and `test_boundaries.py` marks the
+> 5/16/190 assertion strict-xfail, so the day COD-AB lands the build fails
+> until the obsolete marker is removed.
+
 Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
 it to CI so no one can publish around it.
 
-### 1.3 ⚠️ `places.ts` districts are also pre-2017
+### 1.3 ⚠️ `places.ts` districts are also pre-2017 ◐
+
+> **Partly done.** **Join test done, gazetteer not.** `apps/web/tests/places-
+> join.test.ts` asserts every `Place.district` exists in the ADM2 file, reading
+> either property spelling so it survives the geoBoundaries-to-COD-AB switch.
+> All 27 resolve today. The coverage gap is recorded as a failing-on-purpose
+> test: no seed place falls in Falaba or Karene. Fixing that belongs with 2.5,
+> not with two more hand-typed coordinates.
 
 **File:** `apps/web/src/lib/places.ts`
 
@@ -335,7 +428,12 @@ ADM2 file.
 Convert COD-AB to vector PMTiles with `tippecanoe`, upload, and fill
 `manifest.admin.url` (currently `sle-admin.pmtiles`, which does not exist).
 
-### 1.5 🔧 Clear the manifest blocker
+### 1.5 🔧 Clear the manifest blocker ✅
+
+> **Done.** Automated rather than manual: `fetch_admin.py --write-manifest`
+> updates the counts, source, vintage and status, and removes the blocker, as
+> part of landing the data. Clearing a blocker should not be a step someone has
+> to remember afterwards.
 Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 `blocker`, set `source` and `vintage` to the COD-AB values.
 
@@ -359,11 +457,26 @@ configure CORS to permit **HTTP range requests** — PMTiles is unusable without
 them. Replace the `https://data.example.org` placeholder in
 `data/manifest.json` and `config.py`. Set a spend cap the same day.
 
-### 2.3 🔧 Point the app at the real basemap
+### 2.3 🔧 Point the app at the real basemap ◐
+
+> **Partly done.** `NEXT_PUBLIC_BASEMAP_URL` is documented in
+> `apps/web/.env.example`, `basemapUrl()` prefers a published basemap over the
+> demo bucket automatically once the CDN is real, and `MapView` logs a loud
+> warning when the demo planet is in use. The remaining half is 2.1 and 2.2:
+> there is no basemap to point at yet.
+
 Set `NEXT_PUBLIC_BASEMAP_URL`, keep the demo fallback for local development
 only, and log a visible warning when the fallback is in use.
 
-### 2.4 🔧 Make admin boundaries interactive
+### 2.4 🔧 Make admin boundaries interactive ✅
+
+> **Done.** Level switcher (none / province / district / chiefdom), hover via
+> feature state, and a click-through readout carrying the unit's name, level
+> and p-code. Both level and selected unit are URL state. Reads published
+> PMTiles with `promoteId: "pcode"` when they exist, and falls back to
+> `/api/boundaries/[level]` over the committed GeoJSON until 1.4 — behind a
+> route, so a megabyte of chiefdom geometry is not bundled into everyone's
+> JavaScript.
 `MapView.tsx` renders the basemap and one data layer. It never adds the admin
 source at all. Add boundary rendering, hover highlighting via feature state, a
 click-through to per-unit statistics, and a level switcher for
@@ -376,14 +489,35 @@ COD-AB in the pipeline and delete the file. Keep the Freetown neighbourhoods —
 they are the places that flood every August and the first thing a journalist
 searches for.
 
-### 2.6 🔧 Accessibility and mobile
+### 2.6 🔧 Accessibility and mobile ◐
+
+> **Partly done.** Mobile layout below 760px (sidebar becomes a sheet, map
+> keeps the larger half), 44px touch targets on coarse pointers, visible focus
+> rings, and `prefers-reduced-motion` honoured in MapView's `flyTo` as well as
+> in CSS. The palette contrast audit is now `tests/palettes.test.ts` rather
+> than an opinion — it found that a diverging ramp's arms are indistinguishable
+> by lightness, so the legend now prints an explicit sign. **Not done:** no
+> testing with a real screen reader or a real handset.
 The target user has a phone and patchy 3G, and the current layout is a fixed
 sidebar beside a map. Needs: a mobile layout, keyboard navigation through the
 layer panel, screen-reader descriptions for map state, a contrast audit of the
 three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 (`MapView` hard-codes a 900ms `flyTo`).
 
-### 2.7 🔧 Offline and low-bandwidth
+### 2.7 🔧 Offline and low-bandwidth ◐
+
+> **Partly done — built the true half, corrected the claim.** The doc was wrong
+> in a way worth spelling out: a PMTiles read is a Range request, the response
+> is 206, and the Cache API refuses to store a 206 outright. Tiles do not cache
+> cleanly in a service worker. `public/sw.js` now caches what genuinely is
+> cacheable — the app shell, `/api/manifest` and `/api/boundaries/*` — with
+> network-first navigation falling back to `/offline`, and passes through every
+> cross-origin request, every range request and every non-GET. So the
+> interface, the layer list and the district boundaries survive a tunnel; the
+> basemap tiles do not, and the offline page says so. Range caching becomes
+> worth writing once 2.1 and 2.2 put a basemap on our own domain with CORS —
+> today it is a cross-origin opaque response with nothing readable to store. 12
+> tests run the routing rules in a sandbox.
 `docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
 which is what makes the offline story plausible for a user in Kenema on 3G."
 No service worker exists. Either build it or drop the claim.

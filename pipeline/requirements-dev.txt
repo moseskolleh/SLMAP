@@ -1,0 +1,13 @@
+# What the checks need — and deliberately NOT `-r requirements.txt`.
+#
+# The pipeline's runtime dependencies are the heavy geospatial stack: rasterio,
+# geopandas, exactextract, earthengine-api. None of it is needed to lint the
+# code or run the tests, all of it is slow to install, and exactextract in
+# particular has no wheel on every platform. Installing it in the lint-and-test
+# job would make CI slow and give it a way to go red for reasons that have
+# nothing to do with the change under review.
+#
+# The workflow that actually runs the pipeline installs requirements.txt.
+pytest>=8.3.0
+ruff>=0.8.0
+jsonschema>=4.23.0

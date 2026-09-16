@@ -1,0 +1,148 @@
+"""Every threshold in config.py must appear, with the same value, in its
+methods doc. ROADMAP 0.9.
+
+config.py states the rule and the reason: "If a threshold appears in a methods
+doc, it must appear here too, with the same value. Divergence between the two
+is how a dataset quietly becomes a lie." This file is that rule as a machine
+check, because a rule nothing enforces is a wish.
+
+How it works. Each threshold declares how it is written in prose — 0.20 is
+"20%" to a reader, not "0.2" — so changing the constant changes what the test
+looks for, and the doc has to be updated with it.
+
+Where a doc section is still "TO BE WRITTEN", the threshold is recorded as
+pending rather than skipped silently: the test asserts the marker is still
+there, so the moment someone finishes the section without writing the numbers
+down, this fails.
+"""
+from dataclasses import dataclass
+from pathlib import Path
+
+import config as C
+import pytest
+
+DOCS = Path(__file__).resolve().parents[2] / "docs" / "methods"
+
+TO_BE_WRITTEN = "TO BE WRITTEN"
+
+
+@dataclass(frozen=True)
+class Threshold:
+    """A constant in config.py and how it must read in its methods page."""
+
+    name: str
+    doc: str
+    #: How the value is written in prose. Derived from the constant, so the
+    #: doc cannot silently fall out of step with the code.
+    render: object
+    #: True while the doc section that should carry it is still unwritten.
+    pending: bool = False
+    note: str = ""
+
+    @property
+    def value(self):
+        return getattr(C, self.name)
+
+    @property
+    def expected_strings(self) -> list[str]:
+        out = self.render(self.value)  # type: ignore[operator]
+        return [out] if isinstance(out, str) else list(out)
+
+
+THRESHOLDS: list[Threshold] = [
+    # --- flood frequency ---------------------------------------------------
+    Threshold("FLOOD_START", "flood-frequency", lambda v: v[:4]),
+    Threshold(
+        "MIN_CLEAR_OBSERVATIONS",
+        "flood-frequency",
+        lambda v: str(v),
+        pending=True,
+        note="ROADMAP 3.3 — also due a rename; SAR has no clouds to be clear of.",
+    ),
+    Threshold(
+        "S1_WATER_THRESHOLD_DB",
+        "flood-frequency",
+        lambda v: [f"{v:g} dB", f"{v:g}dB"],
+        pending=True,
+    ),
+    # --- population exposure -----------------------------------------------
+    Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
+    Threshold(
+        "EXPOSURE_SENSITIVITY",
+        "population-exposure",
+        lambda v: [f"{x:.0%}" for x in v],
+    ),
+    # --- terrain -----------------------------------------------------------
+    Threshold("HAND_ACCUMULATION_THRESHOLD", "terrain-susceptibility", lambda v: f"{v:,}"),
+    # --- vegetation --------------------------------------------------------
+    Threshold("NDVI_BASELINE_YEARS", "vegetation-anomaly", lambda v: [str(x) for x in v]),
+    Threshold("NDVI_MIN_BASELINE_OBS", "vegetation-anomaly", lambda v: str(v)),
+    Threshold("DEKADS_PER_YEAR", "vegetation-anomaly", lambda v: str(v)),
+]
+
+IDS = [t.name for t in THRESHOLDS]
+
+
+def read_doc(slug: str) -> str:
+    path = DOCS / f"{slug}.md"
+    assert path.exists(), f"docs/methods/{slug}.md does not exist"
+    return path.read_text()
+
+
+@pytest.mark.parametrize("t", THRESHOLDS, ids=IDS)
+def test_threshold_is_written_down(t: Threshold):
+    doc = read_doc(t.doc)
+    missing = [s for s in t.expected_strings if s not in doc]
+
+    if t.pending:
+        # Not yet due — but only because the section that owes it is still
+        # explicitly unfinished. Lose the marker without writing the numbers
+        # and this stops being a free pass.
+        assert TO_BE_WRITTEN in doc, (
+            f"docs/methods/{t.doc}.md no longer says {TO_BE_WRITTEN!r}, so "
+            f"{t.name} = {t.value!r} must now appear in it "
+            f"(looked for {t.expected_strings!r}). {t.note}"
+        )
+        pytest.xfail(f"{t.doc}.md section still {TO_BE_WRITTEN}. {t.note}".strip())
+
+    assert not missing, (
+        f"{t.name} = {t.value!r} does not appear in docs/methods/{t.doc}.md "
+        f"(looked for {missing!r}). config.py: divergence between the two is "
+        f"how a dataset quietly becomes a lie."
+    )
+
+
+def test_every_config_threshold_is_registered():
+    """A new threshold in config.py must be added to THRESHOLDS above.
+
+    Otherwise the check quietly stops covering the thing it was written for.
+    """
+    documented = {t.name for t in THRESHOLDS}
+    # Constants that are not thresholds: geography, output plumbing, and
+    # anything read from the environment.
+    not_a_threshold = {
+        "BBOX", "CENTER", "ISO3", "EPSG", "FREETOWN_BBOX",
+        "SCHEMA_VERSION", "R2_BUCKET", "R2_ENDPOINT", "CDN_BASE", "GEE_PROJECT",
+        "ROOT", "OUT", "DATA", "MANIFEST",
+    }
+    actual = {
+        n for n in dir(C)
+        if n.isupper() and not n.startswith("_")
+    }
+    unregistered = actual - documented - not_a_threshold
+    assert not unregistered, (
+        f"new constants in config.py are not covered by the doc check: "
+        f"{sorted(unregistered)}. Add them to THRESHOLDS, or to not_a_threshold "
+        f"if they are not a published parameter."
+    )
+
+
+@pytest.mark.parametrize("slug", sorted({t.doc for t in THRESHOLDS}))
+def test_methods_page_has_the_required_sections(slug: str):
+    """docs/methods/README.md lists six sections every page must have. Three of
+    the five pages are still incomplete (ROADMAP 8.4), so this checks the two
+    that are structural rather than editorial."""
+    doc = read_doc(slug)
+    assert doc.startswith("# "), f"{slug}.md has no title"
+    for section in ("## The question", "## Source", "## Known failure modes"):
+        assert section in doc, f"docs/methods/{slug}.md is missing '{section}'"
