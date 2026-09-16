@@ -5,11 +5,12 @@ observed, how vegetation is doing, and who lives in the flood zone — published
 for the public and the press, versioned and citable for research.
 
 > **Status: pre-alpha.** The architecture is real and the documentation is
-> ahead of the code, which is the right way round. But **no data layer has
-> shipped yet** (all four are `pending`), the administrative boundaries are the
-> wrong vintage, and `next build` currently fails. Read
-> [`ROADMAP.md`](ROADMAP.md) before starting work — it lists every known defect
-> and the order to fix them in.
+> ahead of the code, which is the right way round. Phase 0 of the roadmap is
+> done — the build works, CI runs on every commit, and there are tests — but
+> **no data layer has shipped yet** (all four are `pending`) and the
+> administrative boundaries are still the wrong vintage, which blocks every
+> per-unit statistic. Read [`ROADMAP.md`](ROADMAP.md) before starting work — it
+> lists every known defect and the order to fix them in.
 
 **Not a hydraulic model.** This publishes *observed* flooding — where satellites
 have actually seen water — plus terrain susceptibility and vegetation anomaly.
@@ -91,15 +92,11 @@ configured: the basemap falls back to the Protomaps public demo bucket until you
 publish your own.
 
 ```bash
-npm run build        # ⚠ currently FAILS — see below
+npm run typecheck    # tsc --noEmit
+npm run lint         # eslint, flat config
+npm test             # vitest
+npm run build        # prerenders every methods page
 ```
-
-> **Known blocker.** `npm run build` exhausts the Node heap while prerendering
-> `/methods/admin-boundaries`. `src/lib/markdown.ts` never advances its cursor
-> on a paragraph line that begins with a single backtick, and
-> `docs/methods/admin-boundaries.md:7` is such a line, so the renderer loops
-> forever. `npm run dev` and `npx tsc --noEmit` are both unaffected. The
-> one-line fix is ROADMAP task **0.1**.
 
 ### Pipeline
 
@@ -123,11 +120,18 @@ python3 pipeline/boundaries/fetch_admin.py
 It will exit non-zero and tell you the boundaries are the wrong vintage. That is
 correct behaviour, not a bug — see below.
 
-Inspect the manifest without writing or uploading anything:
+Run the checks, and inspect the manifest without writing or uploading anything:
 
 ```bash
+pip install -r pipeline/requirements-dev.txt
+ruff check .
+pytest
+python3 pipeline/boundaries/check_vintage.py   # the boundary gate
 python3 pipeline/publish.py --dry-run
 ```
+
+All of the above runs in CI on every push and pull request — see
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## What actually works today
 
@@ -135,16 +139,21 @@ Verified by running it, not by reading it:
 
 | Component | State |
 |---|---|
-| `npm run dev`, `npx tsc --noEmit` | ✅ pass |
-| `npm run build` | ❌ OOM — ROADMAP **0.1** |
+| `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
+| CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
+| Tests | ✅ 69 web (Vitest), 47 pipeline (pytest) |
+| `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
+| `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
 | `pipeline/boundaries/fetch_admin.py` | ✅ works; correctly refuses the wrong boundary vintage |
-| `pipeline/publish.py --dry-run` | ✅ works; never uploads — ROADMAP **0.4** |
+| `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
+| Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
+| Admin boundaries | ⛔ pre-2017 vintage — ROADMAP **1.1** |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
-| CI, tests, `.gitignore`, scheduled crons | ❌ do not exist |
+| Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
 
 ### Two blockers you must not work around
 
