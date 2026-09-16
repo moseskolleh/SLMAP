@@ -10,6 +10,8 @@ import Legend from "./Legend";
 import { getPlace, type Place } from "@/lib/places";
 import { parseView, serialiseView, DEFAULT_VIEW, type ViewState } from "@/lib/url-state";
 import { tr, LANGS, type Lang } from "@/lib/i18n";
+import { BUNDLED, ManifestProvider } from "@/lib/manifest-context";
+import type { ResolvedManifest } from "@/lib/manifest";
 
 // MapLibre touches window on import — keep it off the server.
 const MapView = dynamic(() => import("./MapView"), {
@@ -22,6 +24,10 @@ export default function Explorer() {
   const sp = useSearchParams();
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
   const [copied, setCopied] = useState(false);
+  // Start from the copy committed to the repo so the first paint is instant and
+  // a fresh clone works offline, then swap in whatever the pipeline last
+  // published. ROADMAP 0.5.
+  const [resolved, setResolved] = useState<ResolvedManifest>(BUNDLED);
 
   // Hydrate from the URL once, then treat local state as the source of truth.
   useEffect(() => {
@@ -29,6 +35,32 @@ export default function Explorer() {
     const place = v.place ? getPlace(v.place) : null;
     setView(place ? { ...v, lng: place.lng, lat: place.lat, zoom: place.zoom } : v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The manifest is fetched, not bundled, so a pipeline run reaches readers
+  // without a redeploy. If the fetch fails we keep the bundled copy — a stale
+  // map beats a blank one — and the banner below says which one is on screen.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/manifest")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((m: ResolvedManifest) => {
+        if (live) setResolved(m);
+      })
+      .catch((e: unknown) => {
+        if (!live) return;
+        setResolved({
+          ...BUNDLED,
+          problems: [
+            ...BUNDLED.problems,
+            `Could not load the live manifest (${e instanceof Error ? e.message : String(e)}). ` +
+              `Showing the version built into this page.`,
+          ],
+        });
+      });
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Mirror state back to the URL without adding history entries on every pan.
@@ -64,7 +96,26 @@ export default function Explorer() {
   const lang: Lang = view.lang;
 
   return (
+    <ManifestProvider value={resolved}>
     <div className="shell">
+      {resolved.problems.length > 0 && (
+        // A manifest problem used to throw at module load, which killed the
+        // build instead of degrading a request. Now the reader is told, in the
+        // interface, what is wrong with what they are looking at. ROADMAP 0.10.
+        <div className="manifest-banner" role="status">
+          <strong>Heads up</strong>
+          <ul>
+            {resolved.problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          {resolved.source === "bundled" && (
+            <p className="banner-source">
+              Showing the manifest committed to the repository, not the published one.
+            </p>
+          )}
+        </div>
+      )}
       <header className="topbar">
         <div className="brand">
           <span className="wordmark">{tr("wordmark", lang)}</span>
@@ -108,5 +159,6 @@ export default function Explorer() {
         </div>
       </main>
     </div>
+    </ManifestProvider>
   );
 }

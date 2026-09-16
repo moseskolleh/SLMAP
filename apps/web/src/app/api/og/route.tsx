@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getPlace } from "@/lib/places";
-import { getLayer } from "@/lib/manifest";
+import { bundledManifest, getLayer } from "@/lib/manifest";
 
 export const runtime = "edge";
 
@@ -14,7 +14,7 @@ export const runtime = "edge";
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const place = sp.get("place") ? getPlace(sp.get("place")!) : null;
-  const layer = sp.get("layer") ? getLayer(sp.get("layer")!) : null;
+  const layer = sp.get("layer") ? getLayer(bundledManifest, sp.get("layer")!) : null;
 
   const heading = place?.name ?? "Sierra Leone";
   const sub = place ? place.district : "Open environmental evidence";

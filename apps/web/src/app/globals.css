@@ -45,6 +45,26 @@ html, body {
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--accent); }
 
+/* ---------- manifest banner ---------- */
+/* Shown when the manifest the app is drawing from has something wrong with it:
+   an unknown schemaVersion, boundaries of the wrong vintage, a "ready" layer
+   with nowhere to read bytes from, or a failed fetch of the published copy.
+   This is the visible degradation that replaced a throw at module load, which
+   used to take out the whole build. ROADMAP 0.10. */
+.manifest-banner {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--line);
+}
+.manifest-banner strong { display: block; margin-bottom: 2px; }
+.manifest-banner ul { margin: 0; padding-left: 18px; }
+.manifest-banner li + li { margin-top: 4px; }
+.manifest-banner .banner-source { margin: 6px 0 0; opacity: 0.85; }
+
 /* ---------- shell ---------- */
 .shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 

@@ -6,7 +6,8 @@ import { Protocol } from "pmtiles";
 import { layers as pmLayers, namedFlavor } from "@protomaps/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { manifest, basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
+import { basemapUrl, cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
+import { useManifest } from "@/lib/manifest-context";
 import type { ViewState } from "@/lib/url-state";
 
 interface Props {
@@ -14,16 +15,34 @@ interface Props {
   onMove: (v: Partial<ViewState>) => void;
 }
 
-const SL_BOUNDS: [number, number, number, number] = manifest.basemap.bounds;
-
 export default function MapView({ view, onMove }: Props) {
+  const manifest = useManifest();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
 
+  // The manifest can arrive after mount (it is fetched from /api/manifest), and
+  // the init effect below runs once. Read it through a ref so the layer effect
+  // always sees the current one without tearing the map down and rebuilding it.
+  const manifestRef = useRef(manifest);
+  manifestRef.current = manifest;
+
   // --- init ---------------------------------------------------------------
   useEffect(() => {
     if (map.current || !container.current) return;
+    const m0 = manifestRef.current;
+    const bounds = m0.basemap.bounds;
+
+    if (usingDemoBasemap(m0)) {
+      // ROADMAP 2.3: the fallback is a whole-planet demo bucket with no
+      // availability guarantee. Acceptable for local development, never in
+      // production. Say so where a developer will actually see it.
+      console.warn(
+        "[slmap] No Sierra Leone basemap published — falling back to the " +
+          "Protomaps public demo bucket. Set NEXT_PUBLIC_BASEMAP_URL or publish " +
+          "one (ROADMAP 2.1). Do not ship this.",
+      );
+    }
 
     // PMTiles: one file on object storage, read with HTTP range requests.
     // No tile server to run, patch, or pay for.
@@ -41,8 +60,8 @@ export default function MapView({ view, onMove }: Props) {
         sources: {
           protomaps: {
             type: "vector",
-            url: `pmtiles://${basemapUrl()}`,
-            attribution: manifest.basemap.attribution,
+            url: `pmtiles://${basemapUrl(m0)}`,
+            attribution: m0.basemap.attribution,
           },
         },
         layers: pmLayers("protomaps", namedFlavor("light"), { lang: "en" }),
@@ -51,8 +70,8 @@ export default function MapView({ view, onMove }: Props) {
       zoom: view.zoom,
       // Sierra Leone only. Don't let people wander into an empty world.
       maxBounds: [
-        [SL_BOUNDS[0] - 1.5, SL_BOUNDS[1] - 1.5],
-        [SL_BOUNDS[2] + 1.5, SL_BOUNDS[3] + 1.5],
+        [bounds[0] - 1.5, bounds[1] - 1.5],
+        [bounds[2] + 1.5, bounds[3] + 1.5],
       ],
       minZoom: 6,
       maxZoom: 17,
@@ -110,12 +129,12 @@ export default function MapView({ view, onMove }: Props) {
     }
 
     if (!view.layer) return;
-    const layer = getLayer(view.layer);
+    const layer = getLayer(manifest, view.layer);
     // A pending layer has no URL yet — the panel greys it out and says so.
     if (!layer || layer.status !== "ready" || !layer.url) return;
 
     const id = `data-${layer.id}`;
-    const url = cdnUrl(layer.url)!;
+    const url = cdnUrl(manifest, layer.url)!;
 
     if (layer.kind === "raster") {
       m.addSource(id, {
@@ -143,7 +162,7 @@ export default function MapView({ view, onMove }: Props) {
         },
       });
     }
-  }, [view.layer, ready]);
+  }, [view.layer, ready, manifest]);
 
   return <div ref={container} className="map" aria-label="Map of Sierra Leone" />;
 }

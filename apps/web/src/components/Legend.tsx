@@ -1,6 +1,7 @@
 "use client";
 
 import { getLayer } from "@/lib/manifest";
+import { useManifest } from "@/lib/manifest-context";
 import { tr, type Lang } from "@/lib/i18n";
 
 const RAMPS: Record<string, string[]> = {
@@ -10,8 +11,9 @@ const RAMPS: Record<string, string[]> = {
 };
 
 export default function Legend({ layerId, lang }: { layerId: string | null; lang: Lang }) {
+  const manifest = useManifest();
   if (!layerId) return null;
-  const layer = getLayer(layerId);
+  const layer = getLayer(manifest, layerId);
   if (!layer || layer.status !== "ready") return null;
 
   const ramp = RAMPS[layer.palette ?? "water"] ?? RAMPS.water;

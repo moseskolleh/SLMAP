@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { manifest } from "@/lib/manifest";
+import { useManifest } from "@/lib/manifest-context";
 import { tr, type Lang } from "@/lib/i18n";
 
 export default function LayerPanel({
@@ -13,6 +13,7 @@ export default function LayerPanel({
   active: string | null;
   onSelect: (id: string | null) => void;
 }) {
+  const manifest = useManifest();
   return (
     <section className="panel" aria-label={tr("layers", lang)}>
       <h2>{tr("layers", lang)}</h2>
