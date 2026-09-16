@@ -5,7 +5,7 @@ exhaustive: every known defect, every unbuilt feature, every operational task
 that stands between this repository and a map a Sierra Leonean journalist can
 publish from.
 
-Paths are relative to `SLMAP/` unless stated otherwise.
+Paths are relative to the repository root.
 
 **Legend** — ⛔ blocker · ⚠️ correctness risk · 🔧 engineering · 📄 documentation
 · 🌍 operations · 🤝 partnership
@@ -14,33 +14,47 @@ Paths are relative to `SLMAP/` unless stated otherwise.
 
 ## Where the project actually stands
 
-Verified by execution on 2026-09-15, not by reading the code.
+Verified by execution on 2026-09-16, not by reading the code.
 
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit` | ✅ clean |
+| `npm run typecheck` | ✅ clean |
 | `npm run dev` | ✅ renders a live map |
-| `npm run build` | ❌ **fails** — JS heap OOM during prerender |
-| `python3 -m compileall pipeline` | ✅ clean |
+| `npm run lint` | ✅ clean, zero disables |
+| `npm test` | ✅ 69 passing |
+| `npm run build` | ✅ clean |
+| `ruff check .` | ✅ clean |
+| `pytest` | ✅ 47 passing, 5 expected failures |
+| `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
-| `python3 pipeline/boundaries/fetch_admin.py` | ✅ runs; correctly refuses the wrong vintage |
+| CI | ✅ `.github/workflows/ci.yml`, three jobs |
+| `.gitignore` | ✅ exists |
 | Data layers published | **0 of 4** |
-| Tests | none exist |
-| CI | none exists |
-| `.gitignore` | **does not exist** |
 
-The honest summary: the *shell* is built and the *documentation* is unusually
-good, but nothing downstream of the manifest has ever produced a pixel. The
-architecture has not yet been tested by a single end-to-end run.
+Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
+built and the *documentation* is unusually good, but nothing downstream of the
+manifest has ever produced a pixel, and the architecture still has not been
+tested by a single end-to-end run against real object storage. The next thing
+that matters is Phase 1 — the boundaries — because everything that produces a
+per-unit number is blocked on it.
 
 ---
 
-## Phase 0 — Make it build, make it safe
+## Phase 0 — Make it build, make it safe ✅ DONE
 
 Nothing else matters until this phase is green. These are small, bounded, and
 every one of them is blocking.
 
-### 0.1 ⛔ Fix the `renderMarkdown` infinite loop
+**All twelve are done.** The descriptions below are kept as written, because
+the reasoning is the record; each heading carries what was actually done and
+where it departed from the plan.
+
+### 0.1 ⛔ Fix the `renderMarkdown` infinite loop ✅
+
+> **Done.** The paragraph branch now takes its first line unconditionally — by
+> elimination it is a paragraph line — and tests the block-start regex only on
+> continuation lines, which both guarantees progress and keeps the wrapped
+> paragraph in one `<p>`. Headings widened to six hashes.
 
 **File:** `apps/web/src/lib/markdown.ts`
 
@@ -95,7 +109,12 @@ starting with `|`, `>` or a single backtick.
 **Done when:** `npm run build` completes; a regression test renders every file
 in `docs/methods/` under a timeout (task 0.9).
 
-### 0.2 ⛔ Add `.gitignore` — it does not exist
+### 0.2 ⛔ Add `.gitignore` — it does not exist ✅
+
+> **Done.** Plus `*-key.json`, `.env*`, `*.pem` and `credentials.json`.
+> `data/*.geojson` is deliberately still tracked: it is the join key and must
+> be reviewable in a diff. **Push protection still has to be switched on in the
+> repository settings — that part is not code and is not done.**
 
 **File:** `.gitignore` (create)
 
@@ -138,7 +157,11 @@ Also enable **GitHub secret scanning with push protection** on the repository
 **Done when:** the file exists, `git status` is clean after a pipeline run, and
 push protection is on.
 
-### 0.3 ⛔ Add CI — `.github/` does not exist
+### 0.3 ⛔ Add CI — `.github/` does not exist ✅
+
+> **Done.** Three jobs, actions pinned to SHAs resolved from upstream. The
+> boundary count assertion departs from the wording here — see the note under
+> 1.2.
 
 **Files:** `.github/workflows/ci.yml` (create)
 
@@ -160,7 +183,13 @@ CI must, at minimum:
 Pin `actions/checkout`, `setup-node` and `setup-python` to commit SHAs, not
 tags.
 
-### 0.4 ⚠️ `publish.py` never uploads anything
+### 0.4 ⚠️ `publish.py` never uploads anything ✅
+
+> **Done.** `main()` walks `pipeline/out/`, matches by filename, uploads, and
+> takes the returned URL as the manifest's. It also uploads `manifest.json`
+> itself, without which `/api/manifest` has nothing to fetch. Promotion to
+> `ready` is gated on a citation, a finished methods page, and correct
+> boundaries for per-unit layers.
 
 **File:** `pipeline/publish.py`
 
@@ -180,7 +209,12 @@ written. Bump `updated`, and set `status: "ready"` only on a successful upload.
 the manifest's `url` fields are populated from the upload results rather than
 hand-edited.
 
-### 0.5 🔧 `next.config.mjs` caches a route that does not exist
+### 0.5 🔧 `next.config.mjs` caches a route that does not exist ✅
+
+> **Done.** Built the route, which was the better option. It fetches the
+> published manifest, validates it, and falls back to the committed copy —
+> saying which it used. `Explorer` fetches it on mount; components read it from
+> a context rather than importing the JSON.
 
 **File:** `apps/web/next.config.mjs`
 
@@ -201,7 +235,11 @@ means **every pipeline run requires a Vercel redeploy to surface new data.**
 That contradicts the decoupling the whole design rests on. Prefer building the
 route.
 
-### 0.6 🔧 Resolve the naming and the double nesting
+### 0.6 🔧 Resolve the naming and the double nesting ✅
+
+> **Done.** Flattened, and `slmap` is now the machine-readable name (package,
+> bucket, citation) with **Salone Watch** kept as the wordmark. Parsed by a
+> computer: `slmap`. Read by a person: Salone Watch.
 
 Three separate identities are in play:
 
@@ -219,7 +257,10 @@ more expensive every week it waits — it touches `package.json`, `CITATION.cff`
 in `app/methods/[slug]/page.tsx`. Do it before there are deploy URLs, a DOI, or
 external links to break.
 
-### 0.7 🔧 Environment variables are undocumented
+### 0.7 🔧 Environment variables are undocumented ✅
+
+> **Done.** `apps/web/.env.example` and `pipeline/.env.example`, each saying
+> what happens when the variable is unset.
 
 **Files:** `apps/web/.env.example`, `pipeline/.env.example` (create)
 
@@ -234,7 +275,13 @@ Referenced across the code, documented nowhere:
 | `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
 | `GEE_SERVICE_ACCOUNT_KEY` | Actions only | EE auth in CI |
 
-### 0.8 🔧 `npm run lint` has no configuration
+### 0.8 🔧 `npm run lint` has no configuration ✅
+
+> **Done.** Both `exhaustive-deps` disables became real fixes rather than
+> better-worded suppressions: `Explorer` reads `window.location.search` so its
+> empty dependency array is honest, and `MapView` routes `onMove` through a ref
+> so `moveend` calls today's callback instead of the one from mount. The linter
+> also found dead code.
 
 `package.json` defines `"lint": "next lint"` with no `eslint.config.mjs` and no
 eslint dependency. The code contains `// eslint-disable-next-line` comments
@@ -243,7 +290,11 @@ that currently suppress nothing. Add flat-config ESLint with
 sit on `react-hooks/exhaustive-deps` in `Explorer.tsx` and `MapView.tsx`, which
 is where stale-closure bugs live.
 
-### 0.9 🔧 No tests exist
+### 0.9 🔧 No tests exist ✅
+
+> **Done.** 69 Vitest and 47 pytest. Found and fixed two bugs: `?lng=` put the
+> reader at 0°N 0°E, and two methods pages promised to record their parameters
+> and did not.
 
 Start small and cover what has already broken:
 
@@ -260,7 +311,11 @@ Start small and cover what has already broken:
   in its methods doc.** `config.py` says divergence "is how a dataset quietly
   becomes a lie" — make that a machine check.
 
-### 0.10 ⚠️ `manifest.ts` throws at module load
+### 0.10 ⚠️ `manifest.ts` throws at module load ✅
+
+> **Done.** `manifest.ts` returns problems as data and the app shows a banner;
+> `data/manifest.schema.json` is validated by CI, by `publish.py` before it
+> writes, and by the app before it trusts a fetched manifest.
 
 **File:** `apps/web/src/lib/manifest.ts`
 
@@ -270,12 +325,16 @@ Validate the manifest in CI against a JSON Schema (`data/manifest.schema.json`,
 to be written) so a mismatch fails the pipeline where it is legible, and
 degrade to a visible in-app banner at runtime.
 
-### 0.11 📄 `CITATION.cff` has a placeholder repository URL
+### 0.11 📄 `CITATION.cff` has a placeholder repository URL ✅
+
+> **Done.** Real URL and a version. `date-released` and the DOI wait on 8.1.
 
 `repository-code: "https://github.com/REPLACE-ME/salone-watch"`. Set the real
 URL. Add `version`, `date-released` and the Zenodo DOI once task 8.1 mints one.
 
-### 0.12 📄 No `LICENSE` at the repository root
+### 0.12 📄 No `LICENSE` at the repository root ✅
+
+> **Done.** Both licence files are at the root.
 
 `LICENSE` and `LICENSE-DATA` are in `SLMAP/`, so GitHub's licence detection
 does not see them. Move or duplicate to the root.
@@ -316,7 +375,21 @@ UN clusters, so the join to official data works by construction.
 boundaries are legally defined; approximating them produces a file that looks
 authoritative and is not.
 
-### 1.2 ⛔ Make the count assertion a CI gate
+### 1.2 ⛔ Make the count assertion a CI gate — *partly done*
+
+> **Done, with a deliberate departure.** `pipeline/boundaries/check_vintage.py`
+> runs in CI. It does not flatly assert 5/16/190, because that would leave the
+> build red from now until 1.1 lands and a permanently red build is one nobody
+> reads. It fails when the manifest's counts disagree with the files on disk,
+> when the counts are the wrong vintage and the manifest does *not* declare
+> itself blocked, or when it declares itself blocked without saying why. Wrong
+> counts, honestly declared, pass with a warning in the job summary. That is
+> the thing this task is actually for: no one can publish *around* it.
+> `publish.py` enforces the other half by refusing to promote any per-unit
+> layer while the manifest is blocked, and `test_boundaries.py` marks the
+> 5/16/190 assertion strict-xfail, so the day COD-AB lands the build fails
+> until the obsolete marker is removed.
+
 Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
 it to CI so no one can publish around it.
 
