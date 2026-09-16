@@ -141,11 +141,12 @@ Verified by running it, not by reading it:
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 125 web (Vitest), 64 pipeline (pytest) |
+| Tests | ✅ 137 web (Vitest), 64 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
 | Mobile layout, touch targets, reduced motion | ✅ — not yet tested on a real handset |
+| Offline | ✅ shell, manifest and boundaries cached; basemap tiles are not, and the app says so |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
 | `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB with p-codes; refuses anything that fails validation |

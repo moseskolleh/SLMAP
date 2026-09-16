@@ -35,8 +35,40 @@ instead of hiding it.
 ## Why PMTiles
 
 A single file on object storage, read with HTTP range requests. No tile server to
-run, patch, or pay for. It also caches cleanly in a service worker, which is what
-makes the offline story plausible for a user in Kenema on 3G.
+run, patch, or pay for.
+
+### What the offline story actually is
+
+This section used to claim PMTiles "caches cleanly in a service worker, which is
+what makes the offline story plausible for a user in Kenema on 3G." There was no
+service worker, and the claim was wrong in a way worth spelling out, because it
+is the sort of thing that gets repeated in a grant application.
+
+A PMTiles read is an HTTP Range request, and the response is `206 Partial
+Content`. **The Cache API refuses to store a 206** — `Cache.put` rejects it
+outright. Tiles do not cache cleanly in a service worker; they need a byte-range
+key and a reconstructed 200, which is possible but is not what "cleanly" means.
+On top of that, the basemap is currently a cross-origin public demo bucket, so
+the response is opaque: its status cannot be read and caching it can pin a
+failure in place with nothing able to detect it.
+
+`apps/web/public/sw.js` therefore caches the half that is genuinely cacheable,
+and says so:
+
+| What | Strategy |
+|---|---|
+| App shell — HTML, JS, CSS, fonts | stale-while-revalidate |
+| `/api/manifest` | stale-while-revalidate |
+| `/api/boundaries/*` | stale-while-revalidate; they change on a deploy |
+| Page navigations | network-first, falling back to `/offline` |
+| Anything cross-origin, any range request, anything not a GET | passed straight through |
+
+So the interface, the layer list and the district boundaries survive a tunnel.
+The basemap tiles do not, and `/offline` tells the reader that rather than
+leaving them to work it out from a blank map. Revisit range caching once ROADMAP
+2.1 and 2.2 put a Sierra Leone basemap on our own domain with CORS configured —
+at that point the response is readable and a range-keyed cache becomes worth
+writing.
 
 Rasters that never change (terrain, historical flood frequency) get pre-rendered
 to raster PMTiles. Rasters that update (vegetation anomaly) stay as COGs and are

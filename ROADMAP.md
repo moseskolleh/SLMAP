@@ -504,7 +504,20 @@ layer panel, screen-reader descriptions for map state, a contrast audit of the
 three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 (`MapView` hard-codes a 900ms `flyTo`).
 
-### 2.7 🔧 Offline and low-bandwidth
+### 2.7 🔧 Offline and low-bandwidth ◐
+
+> **Partly done — built the true half, corrected the claim.** The doc was wrong
+> in a way worth spelling out: a PMTiles read is a Range request, the response
+> is 206, and the Cache API refuses to store a 206 outright. Tiles do not cache
+> cleanly in a service worker. `public/sw.js` now caches what genuinely is
+> cacheable — the app shell, `/api/manifest` and `/api/boundaries/*` — with
+> network-first navigation falling back to `/offline`, and passes through every
+> cross-origin request, every range request and every non-GET. So the
+> interface, the layer list and the district boundaries survive a tunnel; the
+> basemap tiles do not, and the offline page says so. Range caching becomes
+> worth writing once 2.1 and 2.2 put a basemap on our own domain with CORS —
+> today it is a cross-origin opaque response with nothing readable to store. 12
+> tests run the routing rules in a sandbox.
 `docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
 which is what makes the offline story plausible for a user in Kenema on 3G."
 No service worker exists. Either build it or drop the claim.
