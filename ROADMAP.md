@@ -10,6 +10,8 @@ Paths are relative to the repository root.
 **Legend** — ⛔ blocker · ⚠️ correctness risk · 🔧 engineering · 📄 documentation
 · 🌍 operations · 🤝 partnership
 
+**Status** — ✅ done · ◐ partly done, with what remains stated in the note
+
 ---
 
 ## Where the project actually stands
@@ -345,7 +347,18 @@ does not see them. Move or duplicate to the root.
 
 ⛔ **Everything that produces a per-unit number is blocked on this phase.**
 
-### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB
+### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB ◐
+
+> **Partly done.** **Code done, data not.** `fetch_admin.py` now pulls COD-AB
+> from the ITOS feature service, normalises every feature to `pcode` / `name` /
+> `parent` / `level`, and refuses to write anything unless the counts are
+> 5/16/190, Falaba, Karene and North West are present by name, every p-code is
+> unique, and every child points at a parent that exists. `data/boundaries-
+> provenance.json` records the source. **The files in `data/` are still
+> geoBoundaries 4/14/165** — running the fetcher on a network with access to
+> the service is what lands the data, and `--write-manifest` clears the blocker
+> when it does. 17 tests cover the rejection paths against synthetic service
+> responses.
 
 **Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
 
@@ -375,7 +388,7 @@ UN clusters, so the join to official data works by construction.
 boundaries are legally defined; approximating them produces a file that looks
 authoritative and is not.
 
-### 1.2 ⛔ Make the count assertion a CI gate — *partly done*
+### 1.2 ⛔ Make the count assertion a CI gate ◐
 
 > **Done, with a deliberate departure.** `pipeline/boundaries/check_vintage.py`
 > runs in CI. It does not flatly assert 5/16/190, because that would leave the
@@ -393,7 +406,14 @@ authoritative and is not.
 Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
 it to CI so no one can publish around it.
 
-### 1.3 ⚠️ `places.ts` districts are also pre-2017
+### 1.3 ⚠️ `places.ts` districts are also pre-2017 ◐
+
+> **Partly done.** **Join test done, gazetteer not.** `apps/web/tests/places-
+> join.test.ts` asserts every `Place.district` exists in the ADM2 file, reading
+> either property spelling so it survives the geoBoundaries-to-COD-AB switch.
+> All 27 resolve today. The coverage gap is recorded as a failing-on-purpose
+> test: no seed place falls in Falaba or Karene. Fixing that belongs with 2.5,
+> not with two more hand-typed coordinates.
 
 **File:** `apps/web/src/lib/places.ts`
 
@@ -408,7 +428,12 @@ ADM2 file.
 Convert COD-AB to vector PMTiles with `tippecanoe`, upload, and fill
 `manifest.admin.url` (currently `sle-admin.pmtiles`, which does not exist).
 
-### 1.5 🔧 Clear the manifest blocker
+### 1.5 🔧 Clear the manifest blocker ✅
+
+> **Done.** Automated rather than manual: `fetch_admin.py --write-manifest`
+> updates the counts, source, vintage and status, and removes the blocker, as
+> part of landing the data. Clearing a blocker should not be a step someone has
+> to remember afterwards.
 Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 `blocker`, set `source` and `vintage` to the COD-AB values.
 
@@ -432,11 +457,26 @@ configure CORS to permit **HTTP range requests** — PMTiles is unusable without
 them. Replace the `https://data.example.org` placeholder in
 `data/manifest.json` and `config.py`. Set a spend cap the same day.
 
-### 2.3 🔧 Point the app at the real basemap
+### 2.3 🔧 Point the app at the real basemap ◐
+
+> **Partly done.** `NEXT_PUBLIC_BASEMAP_URL` is documented in
+> `apps/web/.env.example`, `basemapUrl()` prefers a published basemap over the
+> demo bucket automatically once the CDN is real, and `MapView` logs a loud
+> warning when the demo planet is in use. The remaining half is 2.1 and 2.2:
+> there is no basemap to point at yet.
+
 Set `NEXT_PUBLIC_BASEMAP_URL`, keep the demo fallback for local development
 only, and log a visible warning when the fallback is in use.
 
-### 2.4 🔧 Make admin boundaries interactive
+### 2.4 🔧 Make admin boundaries interactive ✅
+
+> **Done.** Level switcher (none / province / district / chiefdom), hover via
+> feature state, and a click-through readout carrying the unit's name, level
+> and p-code. Both level and selected unit are URL state. Reads published
+> PMTiles with `promoteId: "pcode"` when they exist, and falls back to
+> `/api/boundaries/[level]` over the committed GeoJSON until 1.4 — behind a
+> route, so a megabyte of chiefdom geometry is not bundled into everyone's
+> JavaScript.
 `MapView.tsx` renders the basemap and one data layer. It never adds the admin
 source at all. Add boundary rendering, hover highlighting via feature state, a
 click-through to per-unit statistics, and a level switcher for
@@ -449,7 +489,15 @@ COD-AB in the pipeline and delete the file. Keep the Freetown neighbourhoods —
 they are the places that flood every August and the first thing a journalist
 searches for.
 
-### 2.6 🔧 Accessibility and mobile
+### 2.6 🔧 Accessibility and mobile ◐
+
+> **Partly done.** Mobile layout below 760px (sidebar becomes a sheet, map
+> keeps the larger half), 44px touch targets on coarse pointers, visible focus
+> rings, and `prefers-reduced-motion` honoured in MapView's `flyTo` as well as
+> in CSS. The palette contrast audit is now `tests/palettes.test.ts` rather
+> than an opinion — it found that a diverging ramp's arms are indistinguishable
+> by lightness, so the legend now prints an explicit sign. **Not done:** no
+> testing with a real screen reader or a real handset.
 The target user has a phone and patchy 3G, and the current layout is a fixed
 sidebar beside a map. Needs: a mobile layout, keyboard navigation through the
 layer panel, screen-reader descriptions for map state, a contrast audit of the

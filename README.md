@@ -141,17 +141,19 @@ Verified by running it, not by reading it:
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 69 web (Vitest), 47 pipeline (pytest) |
+| Tests | ✅ 125 web (Vitest), 64 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
+| Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
+| Mobile layout, touch targets, reduced motion | ✅ — not yet tested on a real handset |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
-| `pipeline/boundaries/fetch_admin.py` | ✅ works; correctly refuses the wrong boundary vintage |
+| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB with p-codes; refuses anything that fails validation |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
-| Admin boundaries | ⛔ pre-2017 vintage — ROADMAP **1.1** |
+| Boundary **data** in `data/` | ⛔ still pre-2017 — run the fetcher where COD-AB is reachable, ROADMAP **1.1** |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
 | Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
 
