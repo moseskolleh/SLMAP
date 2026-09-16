@@ -19,21 +19,24 @@ It does not model a design flood, and must never be described as if it does.
 
 ## Repository layout
 
-The working project lives one level down, in [`SLMAP/`](SLMAP/):
-
 | Path | What it is |
 |---|---|
-| [`SLMAP/apps/web/`](SLMAP/apps/web/) | Next.js 15 + MapLibre + PMTiles. Deploys to Vercel. |
-| [`SLMAP/pipeline/`](SLMAP/pipeline/) | Python. Earth Engine + GDAL. Runs on GitHub Actions, never on Vercel. |
-| [`SLMAP/data/manifest.json`](SLMAP/data/manifest.json) | The contract between the two. |
-| [`SLMAP/docs/methods/`](SLMAP/docs/methods/) | Per-layer provenance. The credibility layer — treat as first-class. |
-| [`SLMAP/docs/architecture.md`](SLMAP/docs/architecture.md) | Why the pipeline and the app never touch each other. |
-| [`SLMAP/docs/hosting.md`](SLMAP/docs/hosting.md) | The ~$10/year cost model and its traps. |
+| [`apps/web/`](apps/web/) | Next.js 15 + MapLibre + PMTiles. Deploys to Vercel. |
+| [`pipeline/`](pipeline/) | Python. Earth Engine + GDAL. Runs on GitHub Actions, never on Vercel. |
+| [`data/manifest.json`](data/manifest.json) | The contract between the two. |
+| [`data/manifest.schema.json`](data/manifest.schema.json) | The schema that contract is checked against, in CI. |
+| [`docs/methods/`](docs/methods/) | Per-layer provenance. The credibility layer — treat as first-class. |
+| [`docs/architecture.md`](docs/architecture.md) | Why the pipeline and the app never touch each other. |
+| [`docs/hosting.md`](docs/hosting.md) | The ~$10/year cost model and its traps. |
 | [`ROADMAP.md`](ROADMAP.md) | Everything that needs doing, in order. |
 
-> The `SLMAP/SLMAP/` nesting is an artefact of the initial upload, and the
-> project is named `salone-watch` inside `package.json` and the UI wordmark.
-> Neither is load-bearing. See ROADMAP task **0.6**.
+### On the two names
+
+`slmap` is the machine-readable name: the repository, the npm package, the R2
+bucket, the citation. **Salone Watch** is the wordmark — what a reader sees in
+the interface and in a byline. The split is deliberate and the rule is simple:
+if a computer parses it, it is `slmap`; if a person reads it, it is Salone
+Watch. ROADMAP task **0.6**.
 
 ## Why this exists
 
@@ -63,15 +66,15 @@ GitHub Actions (free, unlimited on public repos)
 That decoupling is the whole design. Heavy compute never touches Vercel, and
 bytes never leave through a metered egress. Adding a layer means adding a
 manifest entry — no component changes. See
-[`SLMAP/docs/architecture.md`](SLMAP/docs/architecture.md).
+[`docs/architecture.md`](docs/architecture.md).
 
 ## Getting it running
 
 Requires **Node 20+** and **Python 3.11+**.
 
 ```bash
-git clone https://github.com/moseskolleh/SLMAP.git
-cd SLMAP/SLMAP
+git clone https://github.com/moseskolleh/slmap.git
+cd slmap
 ```
 
 ### Web app
@@ -145,7 +148,7 @@ Verified by running it, not by reading it:
 the join key for every statistic the project will ever publish, and a boundary
 error is *quiet* — everything renders, every number computes, and the map looks
 completely fine. Replace with OCHA COD-AB before publishing any per-unit
-statistic. See [`SLMAP/docs/methods/admin-boundaries.md`](SLMAP/docs/methods/admin-boundaries.md).
+statistic. See [`docs/methods/admin-boundaries.md`](docs/methods/admin-boundaries.md).
 
 **`exposure/zonal.py` raises `NotImplementedError` deliberately.** It produces
 the number most likely to be quoted in a headline, and it sits on top of a flood
@@ -166,7 +169,7 @@ Roughly ten dollars a year, all in — and the ten dollars is the domain. Public
 repo means unlimited Actions minutes, Earth Engine is free for research use, and
 R2 charges nothing for egress. The same 500GB month costs $0 on R2 and about $45
 on S3, which is why tiles never go near S3 and rasters never stream through a
-Vercel function. See [`SLMAP/docs/hosting.md`](SLMAP/docs/hosting.md).
+Vercel function. See [`docs/hosting.md`](docs/hosting.md).
 
 ## Contributing
 
@@ -183,8 +186,8 @@ Two rules carry more weight than the rest:
 
 ## Licence
 
-Code [MIT](SLMAP/LICENSE). Data CC BY 4.0. Upstream sources keep their own
+Code [MIT](LICENSE). Data CC BY 4.0. Upstream sources keep their own
 terms, and OSM-derived layers are ODbL — see
-[`SLMAP/LICENSE-DATA`](SLMAP/LICENSE-DATA).
+[`LICENSE-DATA`](LICENSE-DATA).
 
-Citation metadata is in [`SLMAP/CITATION.cff`](SLMAP/CITATION.cff).
+Citation metadata is in [`CITATION.cff`](CITATION.cff).

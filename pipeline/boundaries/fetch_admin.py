@@ -32,7 +32,7 @@ def fetch(level: str) -> bool:
     dest = DATA / f"sle-{level.lower()}.geojson"
     print(f"  {level} ({LEVELS[level]}) ... ", end="", flush=True)
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "salone-watch/0.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": "slmap/0.1"})
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             raw = r.read()
     except (urllib.error.URLError, TimeoutError, OSError) as e:

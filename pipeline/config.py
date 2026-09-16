@@ -43,7 +43,7 @@ DEKADS_PER_YEAR = 36
 
 # --- Output ---------------------------------------------------------------
 SCHEMA_VERSION = 1
-R2_BUCKET = os.getenv("R2_BUCKET", "salone-watch-data")
+R2_BUCKET = os.getenv("R2_BUCKET", "slmap-data")
 R2_ENDPOINT = os.getenv("R2_ENDPOINT", "")
 CDN_BASE = os.getenv("CDN_BASE", "https://data.example.org")
 GEE_PROJECT = os.getenv("GEE_PROJECT", "")
