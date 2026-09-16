@@ -18,8 +18,27 @@ Height Above Nearest Drainage. Derive a flow-accumulation network, threshold it
 to a drainage channel network, then compute each pixel's elevation above the
 channel it drains into. Low HAND means it fills first.
 
-Every threshold — the flow-accumulation cutoff especially — must be recorded here
-with its actual value, because HAND output is sensitive to it.
+### Parameters
+
+| Parameter | Value | In code |
+|---|---|---|
+| Flow-accumulation cutoff | **1,000 cells** | `HAND_ACCUMULATION_THRESHOLD` in `pipeline/config.py` |
+| Source DEM | FABDEM (Copernicus GLO-30, bare earth) | ROADMAP 4.1 |
+
+The flow-accumulation cutoff is the number of upslope cells that must drain
+through a cell before it is called a drainage channel. It is the parameter HAND
+is most sensitive to: raise it and the channel network thins, every pixel's
+nearest drainage moves further away, and the whole surface reads as higher
+ground. 1,000 is a starting value, not a derived one.
+
+**This layer does not ship on one number.** ROADMAP 4.2 requires a sensitivity
+analysis — the same terrain processed at a range of cutoffs, published
+alongside the headline — so a reader can see how much of the map is an artefact
+of the choice. Until that is written, this page is not complete and the layer
+stays `pending`.
+
+The DEM resolution and the conditioning steps (pit filling, stream burning if
+any) go here too, with their actual values, when the implementation exists.
 
 ## Why this and not a flood model
 

@@ -1,0 +1,20 @@
+# Tooling config for the Python pipeline. There is no package to build here —
+# the pipeline is a set of scripts run by GitHub Actions.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = [".venv", "pipeline/out"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+  # `l` for a layer dict reads fine in a loop over manifest layers and is used
+  # consistently across publish.py.
+  "E741",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["pipeline/tests"]
+pythonpath = ["pipeline"]
+addopts = "-q --strict-markers"

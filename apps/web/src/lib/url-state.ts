@@ -29,8 +29,13 @@ export const DEFAULT_VIEW: ViewState = {
 
 export function parseView(sp: URLSearchParams): ViewState {
   const num = (k: string, d: number) => {
-    const v = Number(sp.get(k));
-    return Number.isFinite(v) && sp.has(k) ? v : d;
+    const raw = sp.get(k);
+    // `Number("")` is 0, and 0 is finite — so `?lng=` used to put the reader at
+    // 0°N 0°E, in the Gulf of Guinea, several hundred kilometres outside the
+    // map's own bounds. An empty or blank value is a missing value.
+    if (raw === null || raw.trim() === "") return d;
+    const v = Number(raw);
+    return Number.isFinite(v) ? v : d;
   };
   const lang = sp.get("lang");
   return {

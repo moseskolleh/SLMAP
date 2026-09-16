@@ -7,7 +7,6 @@ the sensitivity range.
 
 See docs/methods/population-exposure.md.
 """
-import json
 import sys
 from pathlib import Path
 

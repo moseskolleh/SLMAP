@@ -57,7 +57,7 @@ def load() -> dict:
 
 
 def now() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    return dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
 
 
 def stamp(m: dict) -> dict:
@@ -170,7 +170,11 @@ def validate(m: dict) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dry-run", action="store_true", help="print what would happen; write and upload nothing")
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print what would happen; write and upload nothing",
+    )
     a = ap.parse_args()
     dry = a.dry_run
 
