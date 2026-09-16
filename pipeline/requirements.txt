@@ -21,3 +21,6 @@ python-dotenv>=1.0.0
 
 # NOTE: PMTiles conversion uses `tippecanoe` (vector) and `rio-pmtiles`/`pmtiles`
 # CLI (raster). Both are installed in the Actions workflow, not via pip.
+
+# manifest validation (publish.py refuses to write an invalid manifest)
+jsonschema>=4.23.0
