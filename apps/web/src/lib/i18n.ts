@@ -1,7 +1,8 @@
 /**
  * English and Krio.
  *
- * ⚠️  THE KRIO IS MACHINE-DRAFTED AND UNREVIEWED. It is placeholder text.
+ * ⚠️  EVERY KRIO STRING BELOW IS MACHINE-DRAFTED AND UNREVIEWED, including the
+ *     ones added since. It is placeholder text.
  * Get a native speaker to correct every string below before this goes in front
  * of anyone. Shipping broken Krio to a Sierra Leonean audience would undercut
  * the entire premise of the project — a public tool that doesn't speak the
@@ -41,6 +42,26 @@ export const t = {
   },
   attribution: { en: "Sources & licence", kri: "Usai di data kɔmɔt" },
   explore: { en: "Explore the data", kri: "Luk di data" },
+
+  // --- administrative boundaries (ROADMAP 2.4) ---------------------------
+  boundaries: { en: "Boundaries", kri: "Di badas dɛn" },
+  boundariesOff: { en: "None", kri: "Nɔn" },
+  adm1: { en: "Province", kri: "Provins" },
+  adm2: { en: "District", kri: "Distrikt" },
+  adm3: { en: "Chiefdom", kri: "Chifdɔm" },
+  selectPrompt: {
+    en: "Tap an area on the map to see what is published for it.",
+    kri: "Tɔch wan ples na di map fɔ si wetin de fɔ am.",
+  },
+  noStats: {
+    en: "No figure is published for this area yet. Every layer is still being built.",
+    kri: "Wi nɔ pul no nɔmba yet fɔ dis ples. Wi de bil ɔl di map dɛn stil.",
+  },
+  boundaryWarning: {
+    en: "These boundaries are the wrong vintage and are shown for orientation only. No figure may be reported against them.",
+    kri: "Dɛn badas ya nɔ rayt igen. Dɛn de ya jɔs fɔ ɛp yu si usai yu de. Nɔ rɛpɔt no nɔmba pan dɛn.",
+  },
+  close: { en: "Close", kri: "Klos" },
 } as const;
 
 export type Key = keyof typeof t;

@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 
 import LayerPanel from "./LayerPanel";
+import AdminSwitcher from "./AdminSwitcher";
+import UnitReadout from "./UnitReadout";
 import SearchBox from "./SearchBox";
 import Legend from "./Legend";
+import type { AdminUnit } from "./MapView";
 import { getPlace, type Place } from "@/lib/places";
 import { parseView, serialiseView, DEFAULT_VIEW, type ViewState } from "@/lib/url-state";
 import { tr, LANGS, type Lang } from "@/lib/i18n";
@@ -25,6 +28,10 @@ export default function Explorer() {
   // a fresh clone works offline, then swap in whatever the pipeline last
   // published. ROADMAP 0.5.
   const [resolved, setResolved] = useState<ResolvedManifest>(BUNDLED);
+  // The unit the reader tapped. `view.unit` carries its p-code so the
+  // selection survives a shared link; this carries the name and level so the
+  // readout can render without waiting for a boundary lookup.
+  const [unit, setUnit] = useState<AdminUnit | null>(null);
 
   // Hydrate from the URL once, then treat local state as the source of truth —
   // pans write back to the URL with replaceState, so re-reading it would fight
@@ -84,6 +91,25 @@ export default function Explorer() {
 
   const pickPlace = useCallback(
     (p: Place) => update({ lng: p.lng, lat: p.lat, zoom: p.zoom, place: p.id }),
+    [update],
+  );
+
+  const pickUnit = useCallback(
+    (u: AdminUnit | null) => {
+      setUnit(u);
+      // Only a p-code can be put in a URL and mean the same thing tomorrow.
+      // On the geoBoundaries fallback there is none, so the selection is
+      // local to this session and the link does not pretend otherwise.
+      update({ unit: u?.pcode ?? null });
+    },
+    [update],
+  );
+
+  const pickLevel = useCallback(
+    (level: ViewState["admin"]) => {
+      setUnit(null);
+      update({ admin: level, unit: null });
+    },
     [update],
   );
 
@@ -151,11 +177,13 @@ export default function Explorer() {
             active={view.layer}
             onSelect={(id) => update({ layer: id })}
           />
+          <AdminSwitcher lang={lang} level={view.admin} onChange={pickLevel} />
         </aside>
 
         <div className="map-wrap">
-          <MapView view={view} onMove={(p) => update(p)} />
+          <MapView view={view} onMove={(p) => update(p)} onSelectUnit={pickUnit} />
           <Legend layerId={view.layer} lang={lang} />
+          <UnitReadout unit={unit} lang={lang} onClose={() => pickUnit(null)} />
         </div>
       </main>
     </div>

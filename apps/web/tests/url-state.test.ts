@@ -14,12 +14,16 @@ describe("parseView", () => {
   });
 
   it("reads every parameter", () => {
-    expect(parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&place=kroo-bay&lang=kri")).toEqual({
+    expect(
+      parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&place=kroo-bay&adm=adm3&unit=SL0101&lang=kri"),
+    ).toEqual({
       lng: -13.239,
       lat: 8.487,
       zoom: 15,
       layer: "flood-frequency",
       place: "kroo-bay",
+      admin: "adm3",
+      unit: "SL0101",
       lang: "kri",
     });
   });
@@ -52,8 +56,8 @@ describe("parseView", () => {
 describe("round trip", () => {
   const views: ViewState[] = [
     DEFAULT_VIEW,
-    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", place: "kroo-bay", lang: "kri" },
-    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, place: null, lang: "en" },
+    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", place: "kroo-bay", admin: "adm3", unit: "SL0101", lang: "kri" },
+    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, place: null, admin: null, unit: null, lang: "en" },
   ];
 
   it.each(views)("survives serialise -> parse ($place)", (v) => {
@@ -65,6 +69,8 @@ describe("round trip", () => {
     expect(back.zoom).toBeCloseTo(v.zoom, 1);
     expect(back.layer).toBe(v.layer);
     expect(back.place).toBe(v.place);
+    expect(back.admin).toBe(v.admin);
+    expect(back.unit).toBe(v.unit);
     expect(back.lang).toBe(v.lang);
   });
 
@@ -78,6 +84,33 @@ describe("round trip", () => {
   it("omits lang when it is English, so the common URL stays short", () => {
     expect(serialiseView(DEFAULT_VIEW)).not.toContain("lang=");
     expect(serialiseView({ ...DEFAULT_VIEW, lang: "kri" })).toContain("lang=kri");
+  });
+});
+
+describe("the admin level parameter", () => {
+  it("defaults to district when the parameter is absent", () => {
+    expect(parse("").admin).toBe("adm2");
+  });
+
+  it("round-trips an explicit 'off'", () => {
+    // Absent means "use the default"; "none" means "I turned them off". A
+    // share has to be able to say the second thing.
+    const qs = serialiseView({ ...DEFAULT_VIEW, admin: null });
+    expect(qs).toContain("adm=none");
+    expect(parse(qs).admin).toBeNull();
+  });
+
+  it("omits the parameter when the level is the default", () => {
+    expect(serialiseView(DEFAULT_VIEW)).not.toContain("adm=");
+  });
+
+  it("treats an unknown level as off rather than guessing", () => {
+    expect(parse("adm=adm9").admin).toBeNull();
+    expect(parse("adm=district").admin).toBeNull();
+  });
+
+  it.each(["adm1", "adm2", "adm3"])("accepts %s", (level) => {
+    expect(parse(`adm=${level}`).admin).toBe(level);
   });
 });
 

@@ -9,12 +9,23 @@
  */
 import type { Lang } from "./i18n";
 
+/** The three levels of Sierra Leone's administrative structure, or none. */
+export type AdminLevelId = "adm1" | "adm2" | "adm3";
+export const ADMIN_LEVELS: AdminLevelId[] = ["adm1", "adm2", "adm3"];
+const isAdminLevel = (v: string | null): v is AdminLevelId =>
+  v !== null && (ADMIN_LEVELS as string[]).includes(v);
+
 export interface ViewState {
   lng: number;
   lat: number;
   zoom: number;
   layer: string | null;
   place: string | null;
+  /** Which boundary level is drawn, or null for none. */
+  admin: AdminLevelId | null;
+  /** p-code of the selected unit, or null. Shareable: a link to a district is
+   *  a link to the thing a reporter is writing about. */
+  unit: string | null;
   lang: Lang;
 }
 
@@ -24,6 +35,11 @@ export const DEFAULT_VIEW: ViewState = {
   zoom: 7.2,
   layer: null,
   place: null,
+  // District is the level Sierra Leonean reporting is done at, and it is the
+  // middle of the three by weight. Chiefdom is roughly three times the bytes,
+  // which matters on the connection this is built for — so it is opt-in.
+  admin: "adm2",
+  unit: null,
   lang: "en",
 };
 
@@ -38,12 +54,17 @@ export function parseView(sp: URLSearchParams): ViewState {
     return Number.isFinite(v) ? v : d;
   };
   const lang = sp.get("lang");
+  const admin = sp.get("adm");
   return {
     lng: num("lng", DEFAULT_VIEW.lng),
     lat: num("lat", DEFAULT_VIEW.lat),
     zoom: num("z", DEFAULT_VIEW.zoom),
     layer: sp.get("layer"),
     place: sp.get("place"),
+    // "none" is how a share says "I turned the boundaries off" — distinct from
+    // the parameter being absent, which means "use the default".
+    admin: admin === null ? DEFAULT_VIEW.admin : isAdminLevel(admin) ? admin : null,
+    unit: sp.get("unit"),
     lang: lang === "kri" ? "kri" : "en",
   };
 }
@@ -55,6 +76,8 @@ export function serialiseView(v: ViewState): string {
   sp.set("z", v.zoom.toFixed(1));
   if (v.layer) sp.set("layer", v.layer);
   if (v.place) sp.set("place", v.place);
+  if (v.admin !== DEFAULT_VIEW.admin) sp.set("adm", v.admin ?? "none");
+  if (v.unit) sp.set("unit", v.unit);
   if (v.lang !== "en") sp.set("lang", v.lang);
   return sp.toString();
 }

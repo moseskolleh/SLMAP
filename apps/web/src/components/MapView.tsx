@@ -6,16 +6,33 @@ import { Protocol } from "pmtiles";
 import { layers as pmLayers, namedFlavor } from "@protomaps/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { basemapUrl, cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
+import { adminBlocked, basemapUrl, cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
-import type { ViewState } from "@/lib/url-state";
+import type { AdminLevelId, ViewState } from "@/lib/url-state";
+
+/** What a click on a boundary hands back. `pcode` is null on the
+ *  geoBoundaries fallback, which has no p-codes — see ROADMAP 1.1. */
+export interface AdminUnit {
+  pcode: string | null;
+  name: string;
+  level: AdminLevelId;
+}
 
 interface Props {
   view: ViewState;
   onMove: (v: Partial<ViewState>) => void;
+  onSelectUnit: (unit: AdminUnit | null) => void;
 }
 
-export default function MapView({ view, onMove }: Props) {
+const ADMIN_SOURCE = "admin";
+const ADMIN_FILL = "admin-fill";
+const ADMIN_LINE = "admin-line";
+const ADMIN_SELECTED = "admin-selected";
+
+/** Line weight by level: provinces read as structure, chiefdoms as texture. */
+const LINE_WIDTH: Record<AdminLevelId, number> = { adm1: 1.6, adm2: 1.1, adm3: 0.6 };
+
+export default function MapView({ view, onMove, onSelectUnit }: Props) {
   const manifest = useManifest();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -34,6 +51,11 @@ export default function MapView({ view, onMove }: Props) {
   manifestRef.current = manifest;
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
+  const onSelectUnitRef = useRef(onSelectUnit);
+  onSelectUnitRef.current = onSelectUnit;
+  /** The feature currently under the cursor, so its highlight can be cleared
+   *  when the cursor moves on. MapLibre has no "clear all feature state". */
+  const hovered = useRef<string | number | undefined>(undefined);
   // The view at mount — a deep link or a shared URL. Later changes are handled
   // by the flyTo effect, not by rebuilding the map.
   const initialView = useRef(view);
@@ -123,9 +145,163 @@ export default function MapView({ view, onMove }: Props) {
       Math.abs(c.lat - view.lat) > 1e-4 ||
       Math.abs(m.getZoom() - view.zoom) > 0.05;
     if (moved) {
-      m.flyTo({ center: [view.lng, view.lat], zoom: view.zoom, duration: 900 });
+      // ROADMAP 2.6. A 900ms camera flight is exactly the kind of motion
+      // `prefers-reduced-motion` exists to stop, and honouring it in CSS alone
+      // would not touch it. Reading the query at the moment of the move rather
+      // than at mount means a reader who changes the setting is respected
+      // without a reload.
+      const still =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      m.flyTo({
+        center: [view.lng, view.lat],
+        zoom: view.zoom,
+        duration: still ? 0 : 900,
+      });
     }
   }, [view.lng, view.lat, view.zoom, ready]);
+
+  // --- administrative boundaries ------------------------------------------
+  // MapView never added this source at all before ROADMAP 2.4: it drew a
+  // basemap and one data layer, and the boundaries — the join key for every
+  // number this project will ever publish — were invisible.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+
+    for (const id of [ADMIN_SELECTED, ADMIN_LINE, ADMIN_FILL]) {
+      if (m.getLayer(id)) m.removeLayer(id);
+    }
+    if (m.getSource(ADMIN_SOURCE)) m.removeSource(ADMIN_SOURCE);
+    hovered.current = undefined;
+
+    const level = view.admin;
+    if (!level) return;
+
+    const published = cdnUrl(manifest, manifest.admin.url);
+    const isPublished = Boolean(published && !published.startsWith("https://data.example.org"));
+
+    if (isPublished) {
+      // The real path: one PMTiles file on object storage, read with range
+      // requests. `promoteId` makes the p-code the feature id, so feature
+      // state is keyed on the same thing every statistic is keyed on.
+      m.addSource(ADMIN_SOURCE, {
+        type: "vector",
+        url: `pmtiles://${published}`,
+        promoteId: "pcode",
+        attribution: manifest.admin.source,
+      });
+    } else {
+      // The fallback: the GeoJSON committed to the repo, behind a route so it
+      // is not bundled into everyone's JavaScript. ROADMAP 1.4 replaces this.
+      m.addSource(ADMIN_SOURCE, {
+        type: "geojson",
+        data: `/api/boundaries/${level}`,
+        // The fallback file may have no p-codes to promote, so let MapLibre
+        // assign ids. Feature state needs an id; it does not need a good one.
+        generateId: true,
+        attribution: manifest.admin.source,
+      });
+    }
+
+    const sourceLayer = isPublished
+      ? { "source-layer": manifest.admin.levels.find((l) => l.id === level)?.sourceLayer ?? level }
+      : {};
+
+    // An invisible fill is what makes a polygon clickable and hoverable. Its
+    // opacity rises only under the cursor.
+    m.addLayer({
+      id: ADMIN_FILL,
+      type: "fill",
+      source: ADMIN_SOURCE,
+      ...sourceLayer,
+      paint: {
+        "fill-color": "#0369a1",
+        "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.18, 0],
+      },
+    });
+
+    m.addLayer({
+      id: ADMIN_LINE,
+      type: "line",
+      source: ADMIN_SOURCE,
+      ...sourceLayer,
+      paint: {
+        "line-color": "#1f2937",
+        "line-width": LINE_WIDTH[level],
+        "line-opacity": 0.55,
+      },
+    });
+
+    m.addLayer({
+      id: ADMIN_SELECTED,
+      type: "line",
+      source: ADMIN_SOURCE,
+      ...sourceLayer,
+      paint: {
+        "line-color": "#0369a1",
+        "line-width": LINE_WIDTH[level] + 1.8,
+        "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
+      },
+    });
+  }, [view.admin, ready, manifest]);
+
+  // --- hover and click on a boundary --------------------------------------
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+
+    const setHover = (id: string | number | undefined, on: boolean) => {
+      if (id === undefined || !m.getSource(ADMIN_SOURCE)) return;
+      m.setFeatureState({ source: ADMIN_SOURCE, id }, { hover: on });
+    };
+
+    const onMouseMove = (e: maplibregl.MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f || f.id === hovered.current) return;
+      setHover(hovered.current, false);
+      hovered.current = f.id;
+      setHover(f.id, true);
+      m.getCanvas().style.cursor = "pointer";
+    };
+
+    const onMouseLeave = () => {
+      setHover(hovered.current, false);
+      hovered.current = undefined;
+      m.getCanvas().style.cursor = "";
+    };
+
+    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const props = e.features?.[0]?.properties;
+      if (!props) return;
+      onSelectUnitRef.current({
+        // geoBoundaries writes shapeName and has no p-code; the COD-AB fetcher
+        // normalises to name/pcode. Read either — ROADMAP 1.1.
+        pcode: (props.pcode as string) ?? null,
+        name: (props.name as string) ?? (props.shapeName as string) ?? "",
+        level: (props.level as AdminLevelId) ?? view.admin ?? "adm2",
+      });
+    };
+
+    m.on("mousemove", ADMIN_FILL, onMouseMove);
+    m.on("mouseleave", ADMIN_FILL, onMouseLeave);
+    m.on("click", ADMIN_FILL, onClick);
+    return () => {
+      m.off("mousemove", ADMIN_FILL, onMouseMove);
+      m.off("mouseleave", ADMIN_FILL, onMouseLeave);
+      m.off("click", ADMIN_FILL, onClick);
+    };
+  }, [ready, view.admin]);
+
+  // --- paint the selected unit --------------------------------------------
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !m.getSource(ADMIN_SOURCE)) return;
+    m.removeFeatureState({ source: ADMIN_SOURCE });
+    if (view.unit) {
+      m.setFeatureState({ source: ADMIN_SOURCE, id: view.unit }, { selected: true });
+    }
+  }, [view.unit, view.admin, ready]);
 
   // --- swap the active data layer -----------------------------------------
   useEffect(() => {
@@ -174,5 +350,17 @@ export default function MapView({ view, onMove }: Props) {
     }
   }, [view.layer, ready, manifest]);
 
-  return <div ref={container} className="map" aria-label="Map of Sierra Leone" />;
+  return (
+    <div
+      ref={container}
+      className="map"
+      role="application"
+      aria-label={
+        view.admin
+          ? `Map of Sierra Leone showing ${view.admin} boundaries` +
+            (adminBlocked(manifest) ? " (wrong vintage — for orientation only)" : "")
+          : "Map of Sierra Leone"
+      }
+    />
+  );
 }
