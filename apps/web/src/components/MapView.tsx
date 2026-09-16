@@ -21,11 +21,22 @@ export default function MapView({ view, onMove }: Props) {
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
 
-  // The manifest can arrive after mount (it is fetched from /api/manifest), and
-  // the init effect below runs once. Read it through a ref so the layer effect
-  // always sees the current one without tearing the map down and rebuilding it.
+  // Everything the once-only init effect below needs, held in refs.
+  //
+  // The manifest can arrive after mount (it is fetched from /api/manifest) and
+  // `onMove` is redefined whenever Explorer re-renders, but the map must be
+  // built exactly once — rebuilding it would throw away the user's position and
+  // reload every tile. Refs let the effect read the current value without
+  // listing either as a dependency, which is a real fix rather than a
+  // suppressed warning: the `moveend` handler now calls today's onMove instead
+  // of the one that existed at mount. ROADMAP 0.8.
   const manifestRef = useRef(manifest);
   manifestRef.current = manifest;
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+  // The view at mount — a deep link or a shared URL. Later changes are handled
+  // by the flyTo effect, not by rebuilding the map.
+  const initialView = useRef(view);
 
   // --- init ---------------------------------------------------------------
   useEffect(() => {
@@ -66,8 +77,8 @@ export default function MapView({ view, onMove }: Props) {
         },
         layers: pmLayers("protomaps", namedFlavor("light"), { lang: "en" }),
       },
-      center: [view.lng, view.lat],
-      zoom: view.zoom,
+      center: [initialView.current.lng, initialView.current.lat],
+      zoom: initialView.current.zoom,
       // Sierra Leone only. Don't let people wander into an empty world.
       maxBounds: [
         [bounds[0] - 1.5, bounds[1] - 1.5],
@@ -91,7 +102,7 @@ export default function MapView({ view, onMove }: Props) {
     m.on("load", () => setReady(true));
     m.on("moveend", () => {
       const c = m.getCenter();
-      onMove({ lng: c.lng, lat: c.lat, zoom: m.getZoom() });
+      onMoveRef.current({ lng: c.lng, lat: c.lat, zoom: m.getZoom() });
     });
 
     map.current = m;
@@ -100,7 +111,6 @@ export default function MapView({ view, onMove }: Props) {
       map.current = null;
       maplibregl.removeProtocol("pmtiles");
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // --- fly to view changes coming from outside (search, deep link) ---------

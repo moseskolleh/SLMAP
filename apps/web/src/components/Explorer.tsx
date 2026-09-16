@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter, useSearchParams } from "next/navigation";
 
 import LayerPanel from "./LayerPanel";
 import SearchBox from "./SearchBox";
@@ -20,8 +19,6 @@ const MapView = dynamic(() => import("./MapView"), {
 });
 
 export default function Explorer() {
-  const router = useRouter();
-  const sp = useSearchParams();
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
   const [copied, setCopied] = useState(false);
   // Start from the copy committed to the repo so the first paint is instant and
@@ -29,12 +26,15 @@ export default function Explorer() {
   // published. ROADMAP 0.5.
   const [resolved, setResolved] = useState<ResolvedManifest>(BUNDLED);
 
-  // Hydrate from the URL once, then treat local state as the source of truth.
+  // Hydrate from the URL once, then treat local state as the source of truth —
+  // pans write back to the URL with replaceState, so re-reading it would fight
+  // the map. Reading window.location here rather than useSearchParams is what
+  // makes the empty dependency array honest: nothing reactive is read, so
+  // there is nothing to suppress. This effect only ever runs in the browser.
   useEffect(() => {
-    const v = parseView(new URLSearchParams(sp.toString()));
+    const v = parseView(new URLSearchParams(window.location.search));
     const place = v.place ? getPlace(v.place) : null;
     setView(place ? { ...v, lng: place.lng, lat: place.lat, zoom: place.zoom } : v);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The manifest is fetched, not bundled, so a pipeline run reaches readers
