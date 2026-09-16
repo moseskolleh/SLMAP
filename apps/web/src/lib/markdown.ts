@@ -17,6 +17,13 @@ function inline(s: string): string {
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
 }
 
+/**
+ * Lines that end a paragraph because they open a block of their own: a heading,
+ * a blockquote, a table row, a fence or code span, a bullet or a numbered item.
+ * Only ever applied to CONTINUATION lines — see the paragraph branch below.
+ */
+const BLOCK_START = /^[#>|`]|^[-*]\s|^\d+\.\s/;
+
 export function renderMarkdown(md: string): string {
   const out: string[] = [];
   const lines = md.split("\n");
@@ -47,7 +54,7 @@ export function renderMarkdown(md: string): string {
     }
 
     // heading
-    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       const n = h[1].length;
       out.push(`<h${n}>${inline(h[2])}</h${n}>`);
@@ -103,8 +110,20 @@ export function renderMarkdown(md: string): string {
 
     // paragraph
     if (line.trim()) {
-      const buf: string[] = [];
-      while (i < lines.length && lines[i].trim() && !/^[#>|`]|^[-*]\s|^\d+\.\s/.test(lines[i])) {
+      // Take the first line unconditionally. By elimination it IS a paragraph
+      // line: every block branch above has already declined it. Only
+      // continuation lines are tested against BLOCK_START.
+      //
+      // Consuming that first line before the inner loop is also what makes this
+      // function terminate. The previous version tested the first line too, so
+      // a non-blank line that matched BLOCK_START — `docs/methods/
+      // admin-boundaries.md:7` opens with a single backtick — entered the
+      // branch, consumed nothing, and `continue`d back into it forever, pushing
+      // empty <p></p> strings until the heap died. That is what broke
+      // `next build`. See ROADMAP task 0.1.
+      const buf: string[] = [lines[i]];
+      i++;
+      while (i < lines.length && lines[i].trim() && !BLOCK_START.test(lines[i])) {
         buf.push(lines[i]);
         i++;
       }
