@@ -141,7 +141,7 @@ Verified by running it, not by reading it:
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 137 web (Vitest), 64 pipeline (pytest) |
+| Tests | ✅ 137 web (Vitest), 93 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
@@ -152,7 +152,7 @@ Verified by running it, not by reading it:
 | `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB with p-codes; refuses anything that fails validation |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
-| `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine |
+| `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ⛔ still pre-2017 — run the fetcher where COD-AB is reachable, ROADMAP **1.1** |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |

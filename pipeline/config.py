@@ -22,8 +22,12 @@ FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
 
 # --- Flood frequency (see docs/methods/flood-frequency.md) ----------------
 FLOOD_START = "2015-01-01"
-# Below this many clear observations a pixel is no-data, NOT zero.
-MIN_CLEAR_OBSERVATIONS = 20
+# Below this many valid observations a pixel is no-data, NOT zero. A valid
+# observation is one Sentinel-1 pass that has data over the pixel AND sees the
+# ground from its viewing geometry — not in radar layover or shadow for that
+# pass. Named for validity rather than for cloud: SAR has no cloud to be clear
+# of. ROADMAP 3.3.
+MIN_VALID_OBSERVATIONS = 20
 # Sentinel-1 VV backscatter threshold for open water, dB.
 S1_WATER_THRESHOLD_DB = -16.0
 # Frequency above which a pixel counts as "flood zone" for exposure.
@@ -47,3 +51,8 @@ R2_BUCKET = os.getenv("R2_BUCKET", "slmap-data")
 R2_ENDPOINT = os.getenv("R2_ENDPOINT", "")
 CDN_BASE = os.getenv("CDN_BASE", "https://data.example.org")
 GEE_PROJECT = os.getenv("GEE_PROJECT", "")
+# Earth Engine can only export to Google Cloud Storage or Drive, never to R2.
+# Exports land here, are pulled down by the workflow, repackaged, and only then
+# uploaded to R2 by publish.py. Deliberately a separate setting from R2_BUCKET:
+# the two are different services and one name cannot mean both. ROADMAP 3.2.
+GCS_STAGING_BUCKET = os.getenv("GCS_STAGING_BUCKET", "")
