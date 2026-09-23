@@ -98,9 +98,11 @@ def with_look_direction(img):
     The incidence angle grows with distance from the sensor, so the downslope
     direction of that surface — its aspect — points back at it. The mean is
     taken at 1 km over the scene. A short end-of-datatake slice can leave no
-    unmasked 1 km pixel, and the mean is then null; the property is left
-    null and `s1_water_frequency` drops the scene, rather than letting one
-    sliver fail an eleven-year computation or guessing a direction for it.
+    unmasked 1 km pixel, and the mean is then null. combine() ignores a null
+    value and supplies -1 in its place — or when reduceRegion omitted the key
+    altogether — and `s1_water_frequency` drops the scene with its gte(0)
+    filter, rather than letting one sliver fail an eleven-year computation or
+    guessing a direction for it.
     """
     import ee
 
@@ -109,7 +111,7 @@ def with_look_direction(img):
             ee.Reducer.mean(), img.geometry(), 1000
         )
     )
-    # combine() supplies the key if reduceRegion omitted it; -1 is filtered out.
+    # combine() drops a null mean and fills the missing value with -1.
     return img.set("toward_sensor", stats.combine({"aspect": -1}, False).get("aspect"))
 
 
@@ -140,10 +142,12 @@ def geometry_valid(alpha_r, theta):
     shadow depend on which way a slope faces relative to each pass, so a slope
     hidden from one orbit direction is often outside both on the other.
 
-    Covers active layover and shadow only. Passive shadow — gentle ground
-    behind a ridge that blocks the beam — is not detected; Vollrath et al.
-    handle it with an optional buffer, not applied here. It is listed with the
-    layer's known failure modes.
+    Covers active layover and shadow only. Passive layover — ground that
+    shares its slant range with a layover slope, typically just in front of
+    its foot — and passive shadow — gentle ground behind a ridge that blocks
+    the beam — are not detected; Vollrath et al. handle both with an optional
+    buffer, not applied here. Both are listed with the layer's known failure
+    modes.
     """
     import ee
 
@@ -214,7 +218,13 @@ def s1_water_frequency(start: str, end: str):
         valid = geometry_valid(alpha_r, theta).And(img.select("VV").mask()).And(off_edge)
         # Speckle is the whole game with SAR. A focal median at ~50m suppresses
         # it without smearing the water edge past usefulness at 10m native.
-        vv = flatten_vv(img, alpha_r, theta).focal_median(50, "circle", "meters")
+        # Mask first: the slope-correction factor is negative in layover and
+        # shadow, so the flattened value there is NaN, and an unmasked NaN
+        # would enter the median of every valid neighbour within 50m. Mask
+        # again after, because a focal filter can fill a masked centre from
+        # its neighbours.
+        flat = flatten_vv(img, alpha_r, theta).updateMask(valid)
+        vv = flat.focal_median(50, "circle", "meters")
         water = vv.lt(C.S1_WATER_THRESHOLD_DB).updateMask(valid).rename("water")
         return water.copyProperties(img, ["system:time_start"])
 
@@ -262,7 +272,12 @@ def export_to_staging(image, name: str, scale: int = 30):
         # Every band of an exported GeoTIFF must share one data type, and a
         # mean is floating point while a count is an integer. Float32 holds
         # any realistic observation count exactly.
-        image=image.toFloat(),
+        #
+        # Masked pixels must be written as no-data, not left to Earth
+        # Engine's default of 0: a pixel masked for too few observations
+        # would otherwise land in the file as frequency 0.0 — "never flooded"
+        # — which is exactly the lie of omission the mask exists to prevent.
+        image=image.toFloat().unmask(C.EXPORT_NODATA),
         description=name,
         bucket=C.GCS_STAGING_BUCKET,
         fileNamePrefix=f"flood/{name}",
@@ -271,7 +286,7 @@ def export_to_staging(image, name: str, scale: int = 30):
         crs="EPSG:4326",
         maxPixels=1e10,
         fileFormat="GeoTIFF",
-        formatOptions={"cloudOptimized": True},
+        formatOptions={"cloudOptimized": True, "noData": C.EXPORT_NODATA},
     )
     task.start()
     return task

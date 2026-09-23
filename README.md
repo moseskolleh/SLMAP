@@ -141,7 +141,7 @@ Verified by running it, not by reading it:
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 137 web (Vitest), 100 pipeline (pytest) |
+| Tests | ✅ 137 web (Vitest), 103 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |

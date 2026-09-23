@@ -31,7 +31,8 @@ export GCS_STAGING_BUCKET=your-staging-bucket  # a GCS bucket in the same projec
 ```
 
 Earth Engine has no R2 target, so exports land in that Google Cloud Storage
-bucket before being repackaged and uploaded to R2. See `docs/hosting.md`, "The
+bucket. The step that pulls them down, repackages them and hands them to
+`publish.py` for R2 is not built yet (ROADMAP 3.2). See `docs/hosting.md`, "The
 staging hop".
 
 For Actions, use a service account key in `GEE_SERVICE_ACCOUNT_KEY` — never

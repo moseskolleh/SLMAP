@@ -29,7 +29,7 @@ domain in front of the R2 bucket so egress stays zero-rated.
 
 ## The staging hop
 
-Earth Engine has no R2 target: its batch exports out of Earth Engine go to
+Earth Engine has no R2 target: its image exports out of Earth Engine go to
 Google Cloud Storage or Drive, and direct pixel download is size-limited. So
 every raster goes Earth Engine → a GCS staging bucket (`GCS_STAGING_BUCKET`) → downloaded by the
 Actions job → repackaged → uploaded to R2 by `publish.py`. It is the one hop in

@@ -27,7 +27,7 @@ updated 2026-09-23.
 | `npm test` | ✅ 69 passing |
 | `npm run build` | ✅ clean |
 | `ruff check .` | ✅ clean |
-| `pytest` | ✅ 100 passing, 7 expected failures |
+| `pytest` | ✅ 103 passing, 7 expected failures |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
@@ -544,7 +544,10 @@ for the July–August cloud season, where the local contribution genuinely lies.
 
 ### 3.2 ⚠️ Earth Engine cannot export to R2 ◐
 
-> **Partly done.** The export now targets a distinct `GCS_STAGING_BUCKET`
+> **Partly done.** The export now targets a distinct `GCS_STAGING_BUCKET`, is
+> cast to one band type (Earth Engine rejects a GeoTIFF of mixed types), and
+> writes masked pixels as `EXPORT_NODATA` with a no-data tag rather than the
+> default 0, which would have read as "never flooded". The
 > setting (config, `.env.example`), and `wofs.py` refuses to start without it
 > rather than handing Earth Engine an R2 bucket name. `docs/hosting.md` has a
 > section on the staging hop and says plainly that its cost is unmeasured.
@@ -605,8 +608,10 @@ Count the valid-data mask before thresholding. Also rename the constant:
 > now slope-corrected with the same paper's volume model before thresholding,
 > which leaves flat ground — where the threshold was set — unchanged.
 > `range_slope`, `sees_ground` and `volume_factor` are scalar references for
-> the per-pixel code, and `tests/test_flood.py` checks them. Passive shadow is
-> not detected, and is listed as a known failure mode. The DEM is still SRTM,
+> the per-pixel code, and `tests/test_flood.py` checks them. Passive layover
+> and passive shadow are not detected, and are listed as known failure modes.
+> A second review caught that the flattened value is NaN in layover and
+> shadow, so the mask now goes on before the speckle filter as well as after. The DEM is still SRTM,
 > which reads Freetown's roofs as terrain; FABDEM is 4.1.
 
 ```python

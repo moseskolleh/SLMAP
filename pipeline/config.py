@@ -66,9 +66,13 @@ R2_BUCKET = os.getenv("R2_BUCKET", "slmap-data")
 R2_ENDPOINT = os.getenv("R2_ENDPOINT", "")
 CDN_BASE = os.getenv("CDN_BASE", "https://data.example.org")
 GEE_PROJECT = os.getenv("GEE_PROJECT", "")
-# Earth Engine has no R2 target: its batch exports out of Earth Engine go to
+# Earth Engine has no R2 target: its image exports out of Earth Engine go to
 # Google Cloud Storage or Drive. Exports land here, are pulled down by the
 # workflow, repackaged, and only then uploaded to R2 by publish.py.
 # Deliberately a separate setting from R2_BUCKET: the two are different
 # services and one name cannot mean both. ROADMAP 3.2.
 GCS_STAGING_BUCKET = os.getenv("GCS_STAGING_BUCKET", "")
+# Written into exported rasters where a pixel is masked, and tagged as the
+# GeoTIFF no-data value. Outside every band's range: frequency is 0..1 and an
+# unmasked n_obs is at least MIN_VALID_OBSERVATIONS.
+EXPORT_NODATA = -1.0

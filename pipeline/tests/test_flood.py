@@ -80,11 +80,31 @@ def test_a_slope_across_the_look_direction_is_seen_even_when_steep():
 def test_the_opposite_pass_sees_what_this_one_cannot():
     """Why the mask is per pass: a slope in layover on one orbit direction
     faces away from the other, and is outside both layover and active shadow
-    there. Its backscatter on that pass is dark for geometric reasons, which
-    is what the slope correction below is for."""
+    there — unless it is steeper than that pass's grazing angle (90° − θ).
+    Its backscatter on that pass is dark for geometric reasons, which is what
+    the slope correction below is for."""
     slope, aspect = INCIDENCE + 5, LOOK
     assert not wofs.sees_ground(slope, aspect, LOOK, INCIDENCE)
     assert wofs.sees_ground(slope, aspect, (LOOK + 180) % 360, INCIDENCE)
+
+
+def test_a_slope_steeper_than_grazing_is_seen_by_neither_pass():
+    """Layover on one orbit direction, active shadow on the other."""
+    slope, aspect = 95 - INCIDENCE, LOOK
+    assert not wofs.sees_ground(slope, aspect, LOOK, INCIDENCE)
+    assert not wofs.sees_ground(slope, aspect, (LOOK + 180) % 360, INCIDENCE)
+
+
+def test_the_correction_is_undefined_exactly_where_the_mask_applies():
+    """The factor is negative in layover and shadow, so the flattened value
+    there is NaN. That is why wofs masks before the speckle filter: an
+    unmasked NaN would leak into every valid neighbour's median."""
+    for incidence in (31, 38, 45):
+        # Skip the two boundaries themselves, where tan(90°) and tan(0°) make
+        # the factor infinite or zero; the mask excludes both.
+        for r in (x for x in range(-89, 90) if x not in (incidence, incidence - 90)):
+            valid = -(90 - incidence) < r < incidence
+            assert (wofs.volume_factor(r, incidence) > 0) == valid, (incidence, r)
 
 
 # --- 3.4: the slope correction that makes dropping the 5° cut safe ---------
@@ -136,6 +156,16 @@ def test_export_refuses_without_a_staging_bucket(monkeypatch):
     monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "")
     with pytest.raises(RuntimeError, match="GCS_STAGING_BUCKET"):
         wofs.export_to_staging(image=None, name="x")
+
+
+def test_the_export_no_data_value_cannot_be_mistaken_for_data():
+    """Earth Engine writes masked pixels as 0 unless told otherwise, and 0 is
+    a legitimate frequency: "never seen flooded"."""
+    assert not 0 <= C.EXPORT_NODATA <= 1
+    assert C.EXPORT_NODATA < C.MIN_VALID_OBSERVATIONS
+    source = (C.ROOT / "pipeline" / "flood" / "wofs.py").read_text()
+    assert "unmask(C.EXPORT_NODATA)" in source
+    assert '"noData": C.EXPORT_NODATA' in source
 
 
 def test_export_does_not_target_the_r2_bucket():
