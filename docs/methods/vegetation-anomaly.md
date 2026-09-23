@@ -16,9 +16,10 @@ against the same month across prior years is what turns it into a signal.
 
 ## Processing
 
-Per-pixel NDVI, composited to dekads (10-day periods). Compare against the mean
-and standard deviation of the same dekad across the baseline years, and report a
-z-score.
+Per-pixel NDVI from cloud-masked Sentinel-2 (Cloud Score+ `cs_cdf` ≥ 0.6),
+composited to dekads. Each pixel's median NDVI for the dekad is compared against
+the mean and standard deviation of every clear observation in the same dekad
+across the baseline years, and reported as a z-score.
 
 ### Parameters
 
@@ -28,27 +29,34 @@ z-score.
 | Baseline period | **2019**–**2024** | `NDVI_BASELINE_YEARS` |
 | Minimum baseline observations per pixel | **3** | `NDVI_MIN_BASELINE_OBS` |
 
-### Two open problems with these numbers
+### The dekad calendar
 
-Both are recorded here rather than in a ticket, because they change how the
-output should be read and a reader has no other way to know.
+Month-based, as CHIRPS and the FEWS NET products define it: each month has
+three dekads, days 1–10, 11–20, and 21 to the end of the month. The third dekad
+therefore runs 8 to 11 days — 21–28 February in a common year, 21–29 in a leap
+year, 21–31 in a 31-day month. Every day of every year falls in exactly one
+dekad, and a leap day shifts nothing after it. Dekad 1 is 1–10 January; dekad
+36 is 21–31 December. `dekad_bounds` in `pipeline/vegetation/ndvi_anomaly.py`
+is the definition, and `pipeline/tests/test_dekads.py` checks that it tiles the
+year with no gaps or overlaps.
 
-**The dekad calendar drops days.** The current implementation computes a
-dekad's first day as `(dekad - 1) * 10 + 1` over 36 dekads, which covers days
-1–360. Days 361–365 fall outside every dekad, and a leap year shifts the whole
-calendar by one. Standard practice — and what CHIRPS and the FEWS NET products
-use — is month-based dekads: 1–10, 11–20, 21–end of month. That is the
-definition this layer should adopt, and the remainder must be handled
-explicitly rather than dropped. ROADMAP 6.1.
+An earlier draft counted dekads as 10-day blocks of the day of year. That
+covered days 1–360, silently dropped the last five or six days of every year,
+and shifted every dekad after February by a day in leap years. ROADMAP 6.1.
 
-**Three observations is a thin basis for a standard deviation.** The z-score
-divides by a baseline standard deviation computed from as few as three values.
-The code floors that divisor at 0.01 to avoid dividing by zero, which is
-correct as far as it goes — but where the true baseline variability is genuinely
-tiny, the floor still permits enormous z-scores that look like a dramatic
-anomaly and are really just a thin baseline. The per-pixel baseline count must
-be published alongside the anomaly so a reader can see where the number is soft.
-ROADMAP 6.2.
+### The baseline count is published with the anomaly
+
+Every output carries two bands: `ndvi_z`, the z-score, and `n_baseline`, the
+number of clear baseline observations behind it. Pixels with fewer than 3 are
+no-data.
+
+The count is published, not just used as a mask, because three observations is
+a thin basis for a standard deviation. The divisor is floored at 0.01 to avoid
+dividing by zero, which is correct as far as it goes — but where a thin baseline
+makes the true variability look tiny, the floor still permits enormous z-scores
+that look like a dramatic anomaly and are really just a small sample. Where
+`n_baseline` is low, the z-score is soft, and the interface must be able to say
+so. ROADMAP 6.2.
 
 ## Known failure modes
 

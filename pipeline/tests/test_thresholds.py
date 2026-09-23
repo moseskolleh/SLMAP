@@ -53,11 +53,10 @@ THRESHOLDS: list[Threshold] = [
     # --- flood frequency ---------------------------------------------------
     Threshold("FLOOD_START", "flood-frequency", lambda v: v[:4]),
     Threshold(
-        "MIN_CLEAR_OBSERVATIONS",
+        "MIN_VALID_OBSERVATIONS",
         "flood-frequency",
         lambda v: str(v),
         pending=True,
-        note="ROADMAP 3.3 — also due a rename; SAR has no clouds to be clear of.",
     ),
     Threshold(
         "S1_WATER_THRESHOLD_DB",
@@ -123,6 +122,7 @@ def test_every_config_threshold_is_registered():
     not_a_threshold = {
         "BBOX", "CENTER", "ISO3", "EPSG", "FREETOWN_BBOX",
         "SCHEMA_VERSION", "R2_BUCKET", "R2_ENDPOINT", "CDN_BASE", "GEE_PROJECT",
+        "GCS_STAGING_BUCKET",
         "ROOT", "OUT", "DATA", "MANIFEST",
     }
     actual = {

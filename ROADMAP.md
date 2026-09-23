@@ -16,7 +16,8 @@ Paths are relative to the repository root.
 
 ## Where the project actually stands
 
-Verified by execution on 2026-09-16, not by reading the code.
+Verified by execution on 2026-09-16, not by reading the code; test counts
+updated 2026-09-23.
 
 | Check | Result |
 |---|---|
@@ -26,7 +27,7 @@ Verified by execution on 2026-09-16, not by reading the code.
 | `npm test` | ✅ 69 passing |
 | `npm run build` | ✅ clean |
 | `ruff check .` | ✅ clean |
-| `pytest` | ✅ 47 passing, 5 expected failures |
+| `pytest` | ✅ 93 passing, 5 expected failures |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
@@ -536,7 +537,14 @@ implements only the Sentinel-1 path. Build the WOfS ingest first: it is faster,
 it is citable, and it gives a baseline to validate the S1 work against. Keep S1
 for the July–August cloud season, where the local contribution genuinely lies.
 
-### 3.2 ⚠️ Earth Engine cannot export to R2
+### 3.2 ⚠️ Earth Engine cannot export to R2 ◐
+
+> **Partly done.** The export now targets a distinct `GCS_STAGING_BUCKET`
+> setting (config, `.env.example`), and `wofs.py` refuses to start without it
+> rather than handing Earth Engine an R2 bucket name. `docs/hosting.md` has a
+> section on the staging hop and says plainly that its cost is unmeasured.
+> **Not done:** the download-and-repackage step from GCS to `pipeline/out/`,
+> and a real month's GCS bill.
 
 **File:** `pipeline/flood/wofs.py`
 
@@ -555,7 +563,12 @@ The export path has to be: Earth Engine → GCS (or Drive) → Actions downloads
 whether GCS staging fits the free tier — it is the one place the ~$10/year
 claim in `docs/hosting.md` is untested.
 
-### 3.3 ⚠️ `n_obs` counts images, not valid observations
+### 3.3 ⚠️ `n_obs` counts images, not valid observations ✅
+
+> **Done.** Each pass is masked to where it has VV data *and* sees the ground
+> (3.4) before thresholding, so `count()` and `mean()` see valid observations
+> only. The constant is now `MIN_VALID_OBSERVATIONS`. Not run against Earth
+> Engine yet — nothing in `wofs.py` has been.
 
 ```python
 water = s1.map(lambda i: i.lt(C.S1_WATER_THRESHOLD_DB).rename("water"))
@@ -571,7 +584,15 @@ what its name and its methods doc claim.
 Count the valid-data mask before thresholding. Also rename the constant:
 `MIN_CLEAR_OBSERVATIONS` describes cloud screening, and SAR has no clouds.
 
-### 3.4 ⚠️ The slope mask may remove the study area
+### 3.4 ⚠️ The slope mask may remove the study area ✅
+
+> **Done, in code.** The flat 5° cut is gone. `geometry_valid` computes
+> layover and shadow per pass from the S1 incidence angle and look direction
+> (Vollrath et al. 2020), so a slope hidden from one orbit direction still
+> counts from the other. `sees_ground` is a scalar reference for the same
+> geometry, and `tests/test_flood.py` checks its behaviour. The DEM is still
+> SRTM, which reads Freetown's roofs as terrain; FABDEM is 4.1. No threshold
+> survived, so there is nothing new in `config.py`.
 
 ```python
 steep = slope.gt(5)
@@ -585,7 +606,11 @@ the project exists to observe. Compute a proper layover/shadow mask from the S1
 viewing geometry instead, and if a slope threshold survives, justify the number
 in the methods doc and record it in `config.py`.
 
-### 3.5 🔧 Remove the hard-coded end date
+### 3.5 🔧 Remove the hard-coded end date ✅
+
+> **Done.** The end is the first day of the run's month, so a run covers
+> every complete month and no partial one, and the export is named for the
+> months it covers.
 `s1_water_frequency(C.FLOOD_START, "2026-01-01")` silently stops including
 data. Derive the end date from the run date.
 
@@ -678,14 +703,22 @@ number cannot be screenshotted away from its caveats.
 Last, by design: it needs the dekadal cron working reliably before it means
 anything.
 
-### 6.1 ⚠️ The dekad definition drops days
+### 6.1 ⚠️ The dekad definition drops days ✅
+
+> **Done.** Month-based dekads (1–10, 11–20, 21–end), matching CHIRPS and
+> FEWS NET. `tests/test_dekads.py` checks that every day of common and leap
+> years falls in exactly one dekad. Written down in the methods page.
 `doy_start = (dekad - 1) * 10 + 1` with `DEKADS_PER_YEAR = 36` covers days
 1–360. Days 361–365 fall outside every dekad, and leap years shift the whole
 calendar. Standard practice is month-based dekads (1–10, 11–20, 21–end), which
 also makes the output comparable with CHIRPS and FEWS NET products. Pick one,
 write it down, and handle the remainder explicitly.
 
-### 6.2 ⚠️ State the baseline's weakness numerically
+### 6.2 ⚠️ State the baseline's weakness numerically ✅
+
+> **Done in the pipeline.** `anomaly()` outputs `n_baseline` next to
+> `ndvi_z`, and the methods page explains why. Showing it in the interface
+> belongs with 6.4, when the layer can render at all.
 `NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
 observations is a very thin basis for a standard deviation. `sd.max(0.01)`
 floors the divisor to avoid dividing by zero, which is correct as far as it

@@ -7,6 +7,7 @@ September. The seasonal baseline is what turns it into a signal.
 See docs/methods/vegetation-anomaly.md.
 """
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -38,35 +39,72 @@ def ndvi_collection(start: str, end: str):
     )
 
 
+def dekad_bounds(year: int, dekad: int) -> tuple[date, date]:
+    """First day and exclusive end of `dekad` (1-36) in `year`.
+
+    Month-based dekads, as CHIRPS and FEWS NET define them: days 1-10, 11-20,
+    and 21 to the end of the month. The third dekad of a month therefore runs
+    8 to 11 days, and every day of every year — 31 December and 29 February
+    included — falls in exactly one dekad. ROADMAP 6.1: the previous
+    definition, `(dekad - 1) * 10 + 1` as a day of year, covered days 1-360,
+    dropped the last five or six days of every year, and let leap years shift
+    every dekad after February by a day.
+
+    The end is exclusive because Earth Engine's filterDate is half-open.
+    """
+    if not 1 <= dekad <= C.DEKADS_PER_YEAR:
+        raise ValueError(f"dekad must be 1-{C.DEKADS_PER_YEAR}, got {dekad}")
+    month, third = divmod(dekad - 1, 3)
+    start = date(year, month + 1, 1 + 10 * third)
+    if third < 2:
+        return start, start + timedelta(days=10)
+    return start, (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def dekad_of(day: date) -> int:
+    """The dekad (1-36) that `day` falls in. Inverse of `dekad_bounds`."""
+    return (day.month - 1) * 3 + min((day.day - 1) // 10, 2) + 1
+
+
+def _in_dekad(dekad: int, years):
+    """An ee.Filter matching images inside `dekad` in any of `years`."""
+    import ee
+
+    return ee.Filter.Or(
+        *[ee.Filter.date(*(d.isoformat() for d in dekad_bounds(y, dekad))) for y in years]
+    )
+
+
 def anomaly(dekad: int, year: int):
     """z-score of this dekad's NDVI against the baseline for the same dekad.
 
-    Returns None-masked where the baseline has fewer than NDVI_MIN_BASELINE_OBS
-    clear observations. Sentinel-2 starts in 2015, so the baseline is thin and
-    the z-score is noisier than the number looks.
+    Returns an ee.Image with two bands:
+        ndvi_z      — (this dekad's median − baseline mean) / baseline sd
+        n_baseline  — clear baseline observations behind that z-score
+
+    Masked where the baseline has fewer than NDVI_MIN_BASELINE_OBS clear
+    observations. The count is published rather than only used as a mask
+    (ROADMAP 6.2): the standard deviation is floored at 0.01 to avoid dividing
+    by zero, and where a thin baseline makes the true sd tiny the floor still
+    permits enormous z-scores. A reader needs to see where the number is soft.
     """
     import ee
 
     y0, y1 = C.NDVI_BASELINE_YEARS
-    doy_start = (dekad - 1) * 10 + 1
-    doy_end = doy_start + 9
 
-    baseline = (
-        ndvi_collection(f"{y0}-01-01", f"{y1}-12-31")
-        .filter(ee.Filter.calendarRange(doy_start, doy_end, "day_of_year"))
+    baseline = ndvi_collection(f"{y0}-01-01", f"{y1 + 1}-01-01").filter(
+        _in_dekad(dekad, range(y0, y1 + 1))
     )
     mean = baseline.mean()
     sd = baseline.reduce(ee.Reducer.stdDev())
-    n = baseline.count()
+    n = baseline.count().rename("n_baseline")
 
-    current = (
-        ndvi_collection(f"{year}-01-01", f"{year}-12-31")
-        .filter(ee.Filter.calendarRange(doy_start, doy_end, "day_of_year"))
-        .median()
-    )
+    start, end = dekad_bounds(year, dekad)
+    current = ndvi_collection(start.isoformat(), end.isoformat()).median()
 
     z = current.subtract(mean).divide(sd.max(0.01)).rename("ndvi_z")
-    return z.updateMask(n.gte(C.NDVI_MIN_BASELINE_OBS))
+    return z.addBands(n).updateMask(n.gte(C.NDVI_MIN_BASELINE_OBS))
+
 
 
 def main() -> int:

@@ -8,6 +8,7 @@ this project fits inside.
 | Code | GitHub | Unlimited public repos | **Public repo → unlimited Actions minutes.** Use an org, not a personal account. |
 | Pipeline compute | GitHub Actions | Unlimited (public) | 2 vCPU / 7GB / 14GB disk, 6h per job |
 | EO compute | Google Earth Engine | Free, non-commercial + research | Register the project for non-commercial use |
+| Export staging | Google Cloud Storage | Small free tier, region-limited | Earth Engine cannot export to R2, so rasters stage here first. **Unverified against the ~$10/year claim** — see below |
 | EO compute (alt) | DE Africa Sandbox, MS Planetary Computer | Free | Hosted JupyterLab, archives pre-mounted |
 | Published datasets | Source Cooperative (Radiant Earth) | Free for open data | Geo-native, citable. Built for exactly this. |
 | Operational tiles | Cloudflare R2 | 10GB storage | **$0 egress, permanently.** Then ~$1.50/100GB/mo. |
@@ -24,6 +25,20 @@ this project fits inside.
 The same 500GB month costs **$0 on R2** and about **$45 on S3**. Never put tiles
 on S3. Never stream a raster through a Vercel function. Put a Cloudflare custom
 domain in front of the R2 bucket so egress stays zero-rated.
+
+## The staging hop
+
+Earth Engine exports only to Google Cloud Storage or Drive. So every raster goes
+Earth Engine → a GCS staging bucket (`GCS_STAGING_BUCKET`) → downloaded by the
+Actions job → repackaged → uploaded to R2 by `publish.py`. It is the one hop in
+this design that is not zero-rated by construction: GCS bills storage and
+internet egress, and its free tier applies only in certain US regions.
+
+The intended use should fit — a national 30m flood-frequency raster is at most a
+few hundred megabytes, and the staged copy is deleted once it is on R2 — but that is an
+estimate, not a measurement. Confirm the current GCS free tier, create the
+bucket in a region it covers, set a lifecycle rule that deletes objects after a
+few days, and record the first real month's bill here. ROADMAP 3.2.
 
 ## Traps
 
