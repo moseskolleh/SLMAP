@@ -64,6 +64,8 @@ THRESHOLDS: list[Threshold] = [
         lambda v: [f"{v:g} dB", f"{v:g}dB"],
         pending=True,
     ),
+    Threshold("S1_EDGE_MIN_ANGLE", "flood-frequency", lambda v: f"{v:g}", pending=True),
+    Threshold("S1_EDGE_MAX_ANGLE", "flood-frequency", lambda v: f"{v:g}", pending=True),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(
@@ -76,6 +78,8 @@ THRESHOLDS: list[Threshold] = [
     # --- vegetation --------------------------------------------------------
     Threshold("NDVI_BASELINE_YEARS", "vegetation-anomaly", lambda v: [str(x) for x in v]),
     Threshold("NDVI_MIN_BASELINE_OBS", "vegetation-anomaly", lambda v: str(v)),
+    Threshold("NDVI_CLOUD_SCORE_MIN", "vegetation-anomaly", lambda v: f"{v:g}"),
+    Threshold("NDVI_SD_FLOOR", "vegetation-anomaly", lambda v: f"{v:g}"),
     Threshold("DEKADS_PER_YEAR", "vegetation-anomaly", lambda v: str(v)),
 ]
 

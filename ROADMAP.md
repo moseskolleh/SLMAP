@@ -16,7 +16,7 @@ Paths are relative to the repository root.
 
 ## Where the project actually stands
 
-Verified by execution on 2026-09-16, not by reading the code; test counts
+Verified by execution on 2026-09-16, not by reading the code; the `pytest` count
 updated 2026-09-23.
 
 | Check | Result |
@@ -27,7 +27,7 @@ updated 2026-09-23.
 | `npm test` | ✅ 69 passing |
 | `npm run build` | ✅ clean |
 | `ruff check .` | ✅ clean |
-| `pytest` | ✅ 93 passing, 5 expected failures |
+| `pytest` | ✅ 100 passing, 7 expected failures |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
@@ -276,6 +276,7 @@ Referenced across the code, documented nowhere:
 | `NEXT_PUBLIC_BASEMAP_URL` | `lib/manifest.ts` | own basemap vs Protomaps demo |
 | `R2_BUCKET`, `R2_ENDPOINT`, `CDN_BASE` | `pipeline/config.py` | object storage |
 | `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
+| `GCS_STAGING_BUCKET` | `pipeline/config.py` | Earth Engine export staging (GCS), added with 3.2 |
 | `GEE_SERVICE_ACCOUNT_KEY` | Actions only | EE auth in CI |
 
 ### 0.8 🔧 `npm run lint` has no configuration ✅
@@ -435,6 +436,7 @@ Convert COD-AB to vector PMTiles with `tippecanoe`, upload, and fill
 > updates the counts, source, vintage and status, and removes the blocker, as
 > part of landing the data. Clearing a blocker should not be a step someone has
 > to remember afterwards.
+
 Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 `blocker`, set `source` and `vintage` to the COD-AB values.
 
@@ -478,6 +480,7 @@ only, and log a visible warning when the fallback is in use.
 > `/api/boundaries/[level]` over the committed GeoJSON until 1.4 — behind a
 > route, so a megabyte of chiefdom geometry is not bundled into everyone's
 > JavaScript.
+
 `MapView.tsx` renders the basemap and one data layer. It never adds the admin
 source at all. Add boundary rendering, hover highlighting via feature state, a
 click-through to per-unit statistics, and a level switcher for
@@ -499,6 +502,7 @@ searches for.
 > than an opinion — it found that a diverging ramp's arms are indistinguishable
 > by lightness, so the legend now prints an explicit sign. **Not done:** no
 > testing with a real screen reader or a real handset.
+
 The target user has a phone and patchy 3G, and the current layout is a fixed
 sidebar beside a map. Needs: a mobile layout, keyboard navigation through the
 layer panel, screen-reader descriptions for map state, a contrast audit of the
@@ -519,6 +523,7 @@ three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 > worth writing once 2.1 and 2.2 put a basemap on our own domain with CORS —
 > today it is a cross-origin opaque response with nothing readable to store. 12
 > tests run the routing rules in a sandbox.
+
 `docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
 which is what makes the offline story plausible for a user in Kenema on 3G."
 No service worker exists. Either build it or drop the claim.
@@ -565,10 +570,15 @@ claim in `docs/hosting.md` is untested.
 
 ### 3.3 ⚠️ `n_obs` counts images, not valid observations ✅
 
-> **Done.** Each pass is masked to where it has VV data *and* sees the ground
-> (3.4) before thresholding, so `count()` and `mean()` see valid observations
-> only. The constant is now `MIN_VALID_OBSERVATIONS`. Not run against Earth
-> Engine yet — nothing in `wofs.py` has been.
+> **Done.** Each pass is masked to where it has VV data, is off the swath's
+> noisy near and far edges, *and* sees the ground (3.4) — all before
+> thresholding, so `count()` and `mean()` see valid observations only. The edge
+> mask (`S1_EDGE_MIN_ANGLE` / `S1_EDGE_MAX_ANGLE`, from Mullissa et al. 2021)
+> came out of review: border noise sits far below the water threshold and
+> recurs at the same swath position every repeat, so it counted as persistent
+> water. Scenes whose look direction cannot be computed are dropped rather
+> than failing the run. The constant is now `MIN_VALID_OBSERVATIONS`. Not run
+> against Earth Engine yet — nothing in `wofs.py` has been.
 
 ```python
 water = s1.map(lambda i: i.lt(C.S1_WATER_THRESHOLD_DB).rename("water"))
@@ -587,12 +597,17 @@ Count the valid-data mask before thresholding. Also rename the constant:
 ### 3.4 ⚠️ The slope mask may remove the study area ✅
 
 > **Done, in code.** The flat 5° cut is gone. `geometry_valid` computes
-> layover and shadow per pass from the S1 incidence angle and look direction
-> (Vollrath et al. 2020), so a slope hidden from one orbit direction still
-> counts from the other. `sees_ground` is a scalar reference for the same
-> geometry, and `tests/test_flood.py` checks its behaviour. The DEM is still
-> SRTM, which reads Freetown's roofs as terrain; FABDEM is 4.1. No threshold
-> survived, so there is nothing new in `config.py`.
+> layover and active shadow per pass from the S1 incidence angle and look
+> direction (Vollrath et al. 2020), so a slope hidden from one orbit direction
+> still counts from the other. Review caught that the mask alone was not
+> enough: with the cut gone, slopes facing away from the sensor are darker for
+> geometry alone and would read as water at a fixed threshold. Backscatter is
+> now slope-corrected with the same paper's volume model before thresholding,
+> which leaves flat ground — where the threshold was set — unchanged.
+> `range_slope`, `sees_ground` and `volume_factor` are scalar references for
+> the per-pixel code, and `tests/test_flood.py` checks them. Passive shadow is
+> not detected, and is listed as a known failure mode. The DEM is still SRTM,
+> which reads Freetown's roofs as terrain; FABDEM is 4.1.
 
 ```python
 steep = slope.gt(5)
@@ -611,6 +626,7 @@ in the methods doc and record it in `config.py`.
 > **Done.** The end is the first day of the run's month, so a run covers
 > every complete month and no partial one, and the export is named for the
 > months it covers.
+
 `s1_water_frequency(C.FLOOD_START, "2026-01-01")` silently stops including
 data. Derive the end date from the run date.
 
@@ -708,6 +724,7 @@ anything.
 > **Done.** Month-based dekads (1–10, 11–20, 21–end), matching CHIRPS and
 > FEWS NET. `tests/test_dekads.py` checks that every day of common and leap
 > years falls in exactly one dekad. Written down in the methods page.
+
 `doy_start = (dekad - 1) * 10 + 1` with `DEKADS_PER_YEAR = 36` covers days
 1–360. Days 361–365 fall outside every dekad, and leap years shift the whole
 calendar. Standard practice is month-based dekads (1–10, 11–20, 21–end), which
@@ -717,8 +734,12 @@ write it down, and handle the remainder explicitly.
 ### 6.2 ⚠️ State the baseline's weakness numerically ✅
 
 > **Done in the pipeline.** `anomaly()` outputs `n_baseline` next to
-> `ndvi_z`, and the methods page explains why. Showing it in the interface
+> `ndvi_z`, and the methods page explains why. It counts acquisition days, not
+> images: overlapping Sentinel-2 granules are mosaicked per day first, or one
+> acquisition in an overlap would count up to four times. The cloud cut and the
+> standard-deviation floor moved into `config.py` and the threshold check. Showing it in the interface
 > belongs with 6.4, when the layer can render at all.
+
 `NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
 observations is a very thin basis for a standard deviation. `sd.max(0.01)`
 floors the divisor to avoid dividing by zero, which is correct as far as it

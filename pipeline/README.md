@@ -27,7 +27,12 @@ Free for research and non-commercial use, which this is.
 ```bash
 earthengine authenticate
 export GEE_PROJECT=your-project-id
+export GCS_STAGING_BUCKET=your-staging-bucket  # a GCS bucket in the same project
 ```
+
+Earth Engine has no R2 target, so exports land in that Google Cloud Storage
+bucket before being repackaged and uploaded to R2. See `docs/hosting.md`, "The
+staging hop".
 
 For Actions, use a service account key in `GEE_SERVICE_ACCOUNT_KEY` — never
 commit it. `.gitignore` covers `*-service-account.json`, `*-key.json`,

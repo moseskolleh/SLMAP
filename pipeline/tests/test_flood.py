@@ -2,9 +2,10 @@
 ROADMAP 3.2, 3.4, 3.5.
 
 The Earth Engine graph itself cannot run here. What can is the arithmetic it
-rests on: which months a run covers, the layover/shadow geometry, and the
-refusal to export anywhere Earth Engine cannot reach.
+rests on: which months a run covers, the layover/shadow geometry, the slope
+correction, and the refusal to export anywhere Earth Engine cannot reach.
 """
+import math
 from datetime import date
 
 import config as C
@@ -78,10 +79,54 @@ def test_a_slope_across_the_look_direction_is_seen_even_when_steep():
 
 def test_the_opposite_pass_sees_what_this_one_cannot():
     """Why the mask is per pass: a slope in layover on one orbit direction
-    faces away from the other, and is often seen cleanly from it."""
+    faces away from the other, and is outside both layover and active shadow
+    there. Its backscatter on that pass is dark for geometric reasons, which
+    is what the slope correction below is for."""
     slope, aspect = INCIDENCE + 5, LOOK
     assert not wofs.sees_ground(slope, aspect, LOOK, INCIDENCE)
     assert wofs.sees_ground(slope, aspect, (LOOK + 180) % 360, INCIDENCE)
+
+
+# --- 3.4: the slope correction that makes dropping the 5° cut safe ---------
+
+
+def db(x: float) -> float:
+    return 10 * math.log10(x)
+
+
+def test_the_correction_leaves_flat_ground_alone():
+    """So S1_WATER_THRESHOLD_DB keeps its meaning where it was calibrated."""
+    assert wofs.volume_factor(0, INCIDENCE) == pytest.approx(1)
+
+
+def test_the_correction_darkens_foreslopes_and_brightens_backslopes():
+    fore = wofs.range_slope(20, LOOK, LOOK)
+    back = wofs.range_slope(20, (LOOK + 180) % 360, LOOK)
+    assert fore > 0 > back
+    assert wofs.volume_factor(fore, INCIDENCE) > 1
+    assert wofs.volume_factor(back, INCIDENCE) < 1
+
+
+def test_a_dark_backslope_is_not_water_once_corrected():
+    """The failure the review caught: without a correction, a 30° backslope
+    read darker than the threshold for geometry alone and became water."""
+    raw = C.S1_WATER_THRESHOLD_DB - 2  # below the threshold as observed
+    back = wofs.range_slope(30, (LOOK + 180) % 360, LOOK)
+    assert wofs.sees_ground(30, (LOOK + 180) % 360, LOOK, INCIDENCE)
+    corrected = raw - db(wofs.volume_factor(back, INCIDENCE))
+    assert corrected > C.S1_WATER_THRESHOLD_DB
+
+
+def test_the_correction_depends_only_on_the_range_component():
+    assert wofs.range_slope(40, (LOOK + 90) % 360, LOOK) == pytest.approx(0, abs=1e-9)
+
+
+# --- 3.3: swath-edge border noise -----------------------------------------
+
+
+def test_the_edge_mask_keeps_the_interior_of_the_iw_swath():
+    """IW spans roughly 29°-46° of incidence; the mask trims only its edges."""
+    assert 29 < C.S1_EDGE_MIN_ANGLE < INCIDENCE < C.S1_EDGE_MAX_ANGLE < 46
 
 
 # --- 3.2: Earth Engine cannot export to R2 ---------------------------------

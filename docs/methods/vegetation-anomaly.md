@@ -17,9 +17,11 @@ against the same month across prior years is what turns it into a signal.
 ## Processing
 
 Per-pixel NDVI from cloud-masked Sentinel-2 (Cloud Score+ `cs_cdf` ≥ 0.6),
-composited to dekads. Each pixel's median NDVI for the dekad is compared against
-the mean and standard deviation of every clear observation in the same dekad
-across the baseline years, and reported as a z-score.
+composited to dekads. Overlapping Sentinel-2 granules are merged first, so one
+acquisition day is one observation however many tiles it appears in. Each
+pixel's median NDVI for the dekad is compared against the mean and standard
+deviation of every clear acquisition day in the same dekad across the baseline
+years, and reported as a z-score.
 
 ### Parameters
 
@@ -28,6 +30,8 @@ across the baseline years, and reported as a z-score.
 | Dekads per year | **36** | `DEKADS_PER_YEAR` in `pipeline/config.py` |
 | Baseline period | **2019**–**2024** | `NDVI_BASELINE_YEARS` |
 | Minimum baseline observations per pixel | **3** | `NDVI_MIN_BASELINE_OBS` |
+| Clear-pixel Cloud Score+ `cs_cdf` | ≥ **0.6** | `NDVI_CLOUD_SCORE_MIN` |
+| Floor on the baseline standard deviation | **0.01** | `NDVI_SD_FLOOR` |
 
 ### The dekad calendar
 
@@ -47,16 +51,24 @@ and shifted every dekad after February by a day in leap years. ROADMAP 6.1.
 ### The baseline count is published with the anomaly
 
 Every output carries two bands: `ndvi_z`, the z-score, and `n_baseline`, the
-number of clear baseline observations behind it. Pixels with fewer than 3 are
-no-data.
+number of clear baseline acquisition days behind it. Pixels with fewer than 3
+are no-data.
+
+Days, not images. Sentinel-2 is distributed as overlapping 110 km granules, and
+the UTM 28/29 zone boundary at 12°W runs through Sierra Leone, where the overlap
+is wider still. Counted per image, one clear acquisition in an overlap would
+count two to four times — enough to pass the minimum on its own, with a spread
+of near-identical values that drives the standard deviation to the floor. The
+granules of each day are mosaicked before anything is counted.
 
 The count is published, not just used as a mask, because three observations is
 a thin basis for a standard deviation. The divisor is floored at 0.01 to avoid
 dividing by zero, which is correct as far as it goes — but where a thin baseline
 makes the true variability look tiny, the floor still permits enormous z-scores
-that look like a dramatic anomaly and are really just a small sample. Where
-`n_baseline` is low, the z-score is soft, and the interface must be able to say
-so. ROADMAP 6.2.
+that look like a dramatic anomaly and are really just a small sample.
+
+Where the baseline count is low, the z-score is soft, and the interface must be
+able to say so. ROADMAP 6.2.
 
 ## Known failure modes
 

@@ -16,7 +16,7 @@ import config as C  # noqa: E402
 
 def _mask_s2_clouds(img):
     """Cloud Score+ — markedly better than QA60 over humid West Africa."""
-    return img.updateMask(img.select("cs_cdf").gte(0.6))
+    return img.updateMask(img.select("cs_cdf").gte(C.NDVI_CLOUD_SCORE_MIN))
 
 
 def ndvi_collection(start: str, end: str):
@@ -75,16 +75,47 @@ def _in_dekad(dekad: int, years):
     )
 
 
+def _one_per_day(col):
+    """Mosaic overlapping granules so that each acquisition day is one image.
+
+    COPERNICUS/S2_SR_HARMONIZED holds one image per MGRS granule, and granules
+    overlap by about 10 km — more across the UTM 28/29 boundary at 12°W, which
+    runs through Sierra Leone. Without this, one clear acquisition in an
+    overlap counts two to four times: it inflates n_baseline, can clear
+    NDVI_MIN_BASELINE_OBS on its own, and hands the standard deviation
+    near-identical values that drive it towards the floor. Cloud masking
+    happens first, so the mosaic takes each pixel from a granule where it is
+    clear.
+    """
+    import ee
+
+    days = (
+        col.aggregate_array("system:time_start")
+        .map(lambda t: ee.Date(t).format("YYYY-MM-dd"))
+        .distinct()
+    )
+
+    def mosaic_day(d):
+        d = ee.Date(d)
+        return (
+            col.filterDate(d, d.advance(1, "day"))
+            .mosaic()
+            .set("system:time_start", d.millis())
+        )
+
+    return ee.ImageCollection(days.map(mosaic_day))
+
+
 def anomaly(dekad: int, year: int):
     """z-score of this dekad's NDVI against the baseline for the same dekad.
 
     Returns an ee.Image with two bands:
         ndvi_z      — (this dekad's median − baseline mean) / baseline sd
-        n_baseline  — clear baseline observations behind that z-score
+        n_baseline  — clear baseline acquisition days behind that z-score
 
     Masked where the baseline has fewer than NDVI_MIN_BASELINE_OBS clear
-    observations. The count is published rather than only used as a mask
-    (ROADMAP 6.2): the standard deviation is floored at 0.01 to avoid dividing
+    days. The count is published rather than only used as a mask (ROADMAP
+    6.2): the standard deviation is floored at NDVI_SD_FLOOR to avoid dividing
     by zero, and where a thin baseline makes the true sd tiny the floor still
     permits enormous z-scores. A reader needs to see where the number is soft.
     """
@@ -92,18 +123,21 @@ def anomaly(dekad: int, year: int):
 
     y0, y1 = C.NDVI_BASELINE_YEARS
 
-    baseline = ndvi_collection(f"{y0}-01-01", f"{y1 + 1}-01-01").filter(
-        _in_dekad(dekad, range(y0, y1 + 1))
+    baseline = _one_per_day(
+        ndvi_collection(f"{y0}-01-01", f"{y1 + 1}-01-01").filter(
+            _in_dekad(dekad, range(y0, y1 + 1))
+        )
     )
     mean = baseline.mean()
     sd = baseline.reduce(ee.Reducer.stdDev())
     n = baseline.count().rename("n_baseline")
 
     start, end = dekad_bounds(year, dekad)
-    current = ndvi_collection(start.isoformat(), end.isoformat()).median()
+    current = _one_per_day(ndvi_collection(start.isoformat(), end.isoformat())).median()
 
-    z = current.subtract(mean).divide(sd.max(0.01)).rename("ndvi_z")
-    return z.addBands(n).updateMask(n.gte(C.NDVI_MIN_BASELINE_OBS))
+    z = current.subtract(mean).divide(sd.max(C.NDVI_SD_FLOOR)).rename("ndvi_z")
+    # One data type across bands, or a GeoTIFF export of this is rejected.
+    return z.addBands(n).toFloat().updateMask(n.gte(C.NDVI_MIN_BASELINE_OBS))
 
 
 

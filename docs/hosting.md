@@ -1,7 +1,8 @@
 # Hosting
 
 Target: **~$10/year**, which is the domain. Everything else has a free tier that
-this project fits inside.
+this project should fit inside — the Earth Engine → GCS staging hop is the one
+not yet measured; see [The staging hop](#the-staging-hop).
 
 | Layer | Service | Free tier | Notes |
 |---|---|---|---|
@@ -28,15 +29,18 @@ domain in front of the R2 bucket so egress stays zero-rated.
 
 ## The staging hop
 
-Earth Engine exports only to Google Cloud Storage or Drive. So every raster goes
-Earth Engine → a GCS staging bucket (`GCS_STAGING_BUCKET`) → downloaded by the
+Earth Engine has no R2 target: its batch exports out of Earth Engine go to
+Google Cloud Storage or Drive, and direct pixel download is size-limited. So
+every raster goes Earth Engine → a GCS staging bucket (`GCS_STAGING_BUCKET`) → downloaded by the
 Actions job → repackaged → uploaded to R2 by `publish.py`. It is the one hop in
 this design that is not zero-rated by construction: GCS bills storage and
 internet egress, and its free tier applies only in certain US regions.
 
-The intended use should fit — a national 30m flood-frequency raster is at most a
-few hundred megabytes, and the staged copy is deleted once it is on R2 — but that is an
-estimate, not a measurement. Confirm the current GCS free tier, create the
+The intended use should fit, but that is an estimate, not a measurement. The
+flood-frequency export covers the whole bounding box at 30m — about 139 million
+pixels in two float32 bands, roughly 1.1 GB before GeoTIFF compression — and it
+only needs to stay in the bucket until it has been copied to R2. Nothing deletes
+it yet; the download step does not exist. Confirm the current GCS free tier, create the
 bucket in a region it covers, set a lifecycle rule that deletes objects after a
 few days, and record the first real month's bill here. ROADMAP 3.2.
 
