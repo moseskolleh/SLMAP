@@ -64,6 +64,9 @@ THRESHOLDS: list[Threshold] = [
         lambda v: [f"{v:g} dB", f"{v:g}dB"],
         pending=True,
     ),
+    # repr, not :g — six significant figures would let 30.6399 pass for 30.63993.
+    Threshold("S1_EDGE_MIN_ANGLE", "flood-frequency", repr, pending=True),
+    Threshold("S1_EDGE_MAX_ANGLE", "flood-frequency", repr, pending=True),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(
@@ -76,6 +79,8 @@ THRESHOLDS: list[Threshold] = [
     # --- vegetation --------------------------------------------------------
     Threshold("NDVI_BASELINE_YEARS", "vegetation-anomaly", lambda v: [str(x) for x in v]),
     Threshold("NDVI_MIN_BASELINE_OBS", "vegetation-anomaly", lambda v: str(v)),
+    Threshold("NDVI_CLOUD_SCORE_MIN", "vegetation-anomaly", lambda v: f"{v:g}"),
+    Threshold("NDVI_SD_FLOOR", "vegetation-anomaly", lambda v: f"{v:g}"),
     Threshold("DEKADS_PER_YEAR", "vegetation-anomaly", lambda v: str(v)),
 ]
 
@@ -122,7 +127,7 @@ def test_every_config_threshold_is_registered():
     not_a_threshold = {
         "BBOX", "CENTER", "ISO3", "EPSG", "FREETOWN_BBOX",
         "SCHEMA_VERSION", "R2_BUCKET", "R2_ENDPOINT", "CDN_BASE", "GEE_PROJECT",
-        "GCS_STAGING_BUCKET",
+        "GCS_STAGING_BUCKET", "EXPORT_NODATA",
         "ROOT", "OUT", "DATA", "MANIFEST",
     }
     actual = {

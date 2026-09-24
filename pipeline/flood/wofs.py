@@ -46,68 +46,130 @@ def period_label(start: str, end: str) -> str:
     return f"{start[:7]}_{last_year:04d}-{last_month:02d}"
 
 
-def sees_ground(slope: float, aspect: float, toward_sensor: float, incidence: float) -> bool:
-    """Scalar reference for the layover/shadow test in `geometry_valid`.
+def range_slope(slope: float, aspect: float, toward_sensor: float) -> float:
+    """The terrain's slope projected onto the radar's range direction, degrees.
 
-    All angles in degrees. `aspect` is the direction the terrain faces and
-    `toward_sensor` the horizontal direction from the ground to the satellite,
-    both clockwise from north; `incidence` is the ellipsoid incidence angle.
+    All angles in degrees, clockwise from north: `aspect` is the direction the
+    terrain faces, `toward_sensor` the horizontal direction from the ground to
+    the satellite. Positive when the slope faces the sensor. Vollrath,
+    Mullissa & Reiche (2020), eq. 2; Remote Sensing 12(11):1867,
+    doi:10.3390/rs12111867.
 
-    The terrain's slope is projected onto the range direction. A slope facing
-    the sensor more steeply than the incidence angle is in layover — its top
-    returns before its foot. A slope facing away more steeply than the grazing
-    angle (90° − incidence) is in radar shadow — the beam never reaches it.
-    Either way the backscatter says nothing about water. Vollrath, Mullissa &
-    Reiche (2020), Remote Sensing 12(11):1867, doi:10.3390/rs12111867.
-
-    Kept in step with the Earth Engine version by hand; the tests pin the
-    geometry this function encodes.
+    This and the two functions below are scalar references for the per-pixel
+    Earth Engine versions in `range_geometry`, `geometry_valid` and
+    `flatten_vv`. They are kept in step by hand; the tests pin the geometry
+    they encode.
     """
     rad = math.radians
-    range_slope = math.degrees(
-        math.atan(math.tan(rad(slope)) * math.cos(rad(toward_sensor - aspect)))
-    )
-    return -(90 - incidence) < range_slope < incidence
+    return math.degrees(math.atan(math.tan(rad(slope)) * math.cos(rad(toward_sensor - aspect))))
+
+
+def sees_ground(slope: float, aspect: float, toward_sensor: float, incidence: float) -> bool:
+    """False where this pass is in layover or active shadow.
+
+    A slope facing the sensor more steeply than the incidence angle is in
+    layover — its top returns before its foot. A slope facing away more
+    steeply than the grazing angle (90° − incidence) is in radar shadow — the
+    beam never reaches it. Either way the backscatter says nothing about water.
+    """
+    r = range_slope(slope, aspect, toward_sensor)
+    return -(90 - incidence) < r < incidence
+
+
+def volume_factor(range_slope_deg: float, incidence: float) -> float:
+    """The volume-model slope correction factor, Vollrath et al. (2020) eq. 7.
+
+    tan(90° − θ + α_r) / tan(90° − θ). Exactly 1 on flat ground, above 1 on
+    slopes facing the sensor, below 1 on slopes facing away. Dividing σ⁰ by it
+    removes the brightening and darkening that slope alone causes, and leaves
+    flat ground untouched — so the water threshold keeps the meaning it was
+    calibrated with there.
+    """
+    rad = math.radians
+    return math.tan(rad(90 - incidence + range_slope_deg)) / math.tan(rad(90 - incidence))
 
 
 # --- Earth Engine -------------------------------------------------------------
 
 
-def geometry_valid(img, dem):
-    """1 where this Sentinel-1 pass sees the ground, 0 in layover or shadow.
+def with_look_direction(img):
+    """Attach the direction from the ground to the sensor as a property.
 
-    Replaces a flat "mask everything steeper than 5°" rule (ROADMAP 3.4), which
-    discarded the hillside settlements of the Freetown Peninsula — Dworzark,
-    and the slopes above Kroo Bay and Susan's Bay — that this layer exists to
-    observe. Layover and shadow depend on which way a slope faces relative to
-    each pass, so a slope hidden from an ascending pass is often seen cleanly
-    by a descending one; a per-pass mask keeps those observations.
+    The incidence angle grows with distance from the sensor, so the downslope
+    direction of that surface — its aspect — points back at it. The mean is
+    taken at 1 km over the scene. A short end-of-datatake slice can leave no
+    unmasked 1 km pixel, and the mean is then null. combine() ignores a null
+    value and supplies -1 in its place — or when reduceRegion omitted the key
+    altogether — and `s1_water_frequency` drops the scene with its gte(0)
+    filter, rather than letting one sliver fail an eleven-year computation or
+    guessing a direction for it.
+    """
+    import ee
 
-    Same geometry as `sees_ground`, per pixel.
+    stats = ee.Dictionary(
+        ee.Terrain.aspect(img.select("angle")).reduceRegion(
+            ee.Reducer.mean(), img.geometry(), 1000
+        )
+    )
+    # combine() drops a null mean and fills the missing value with -1.
+    return img.set("toward_sensor", stats.combine({"aspect": -1}, False).get("aspect"))
+
+
+def range_geometry(img, dem):
+    """(range slope, incidence angle) for this pass, both in radians, per pixel.
+
+    Same geometry as `range_slope`. Expects `with_look_direction` to have run.
     """
     import ee
 
     deg = math.pi / 180
-    theta_i = img.select("angle")  # ellipsoid incidence angle, degrees
-
-    # The incidence angle grows with distance from the sensor, so the
-    # downslope direction of that surface — its aspect — points back at it.
-    toward_sensor = (
-        ee.Terrain.aspect(theta_i)
-        .reduceRegion(ee.Reducer.mean(), img.geometry(), 1000)
-        .get("aspect")
-    )
-
     terrain = ee.Terrain.products(dem)
     alpha_s = terrain.select("slope").multiply(deg)
     phi_s = terrain.select("aspect").multiply(deg)
-    phi_r = ee.Image.constant(toward_sensor).multiply(deg).subtract(phi_s)
+    phi_r = ee.Image.constant(img.get("toward_sensor")).multiply(deg).subtract(phi_s)
+    alpha_r = alpha_s.tan().multiply(phi_r.cos()).atan()
+    theta = img.select("angle").multiply(deg)
+    return alpha_r, theta
 
-    range_slope = alpha_s.tan().multiply(phi_r.cos()).atan()
-    theta = theta_i.multiply(deg)
-    no_layover = range_slope.lt(theta)
-    no_shadow = range_slope.gt(ee.Image.constant(math.pi / 2).subtract(theta).multiply(-1))
+
+def geometry_valid(alpha_r, theta):
+    """1 where this pass sees the ground, 0 in layover or active shadow.
+
+    Same test as `sees_ground`, per pixel. Replaces a flat "mask everything
+    steeper than 5°" rule (ROADMAP 3.4), which discarded the hillside
+    settlements of the Freetown Peninsula — Dworzark, and the slopes above
+    Kroo Bay and Susan's Bay — that this layer exists to observe. Layover and
+    shadow depend on which way a slope faces relative to each pass, so a slope
+    hidden from one orbit direction is often outside both on the other.
+
+    Covers active layover and shadow only. Passive layover — ground that
+    shares its slant range with a layover slope, typically just in front of
+    its foot — and passive shadow — gentle ground behind a ridge that blocks
+    the beam — are not detected; Vollrath et al. handle both with an optional
+    buffer, not applied here. Both are listed with the layer's known failure
+    modes.
+    """
+    import ee
+
+    no_layover = alpha_r.lt(theta)
+    no_shadow = alpha_r.gt(ee.Image.constant(math.pi / 2).subtract(theta).multiply(-1))
     return no_layover.And(no_shadow).rename("valid")
+
+
+def flatten_vv(img, alpha_r, theta):
+    """VV σ⁰ in dB with slope brightening and darkening removed.
+
+    Same correction as `volume_factor`, per pixel, applied in linear power.
+    Removing the 5° cut without this would have let every slope facing away
+    from the sensor — darker by several dB for geometry alone — read as water
+    at a fixed threshold. Flat ground is unchanged.
+    """
+    import ee
+
+    half_pi = ee.Image.constant(math.pi / 2)
+    factor = half_pi.subtract(theta).add(alpha_r).tan().divide(half_pi.subtract(theta).tan())
+    power = ee.Image.constant(10).pow(img.select("VV").divide(10))
+    return power.divide(factor).log10().multiply(10)
 
 
 def s1_water_frequency(start: str, end: str):
@@ -117,8 +179,9 @@ def s1_water_frequency(start: str, end: str):
         frequency  — fraction of valid observations showing water, 0..1
         n_obs      — count of valid observations
 
-    An observation is valid when the pass has VV data over the pixel and sees
-    the ground there (see `geometry_valid`). Invalid observations are masked
+    An observation is valid when the pass has VV data over the pixel, the
+    pixel is off the swath's noisy near and far edges, and the pass sees the
+    ground there (see `geometry_valid`). Invalid observations are masked
     *before* thresholding, so they count towards neither band. ROADMAP 3.3:
     previously every pass with data was counted, so a pixel in shadow on most
     passes could clear the minimum-observation bar on observations that were
@@ -139,13 +202,29 @@ def s1_water_frequency(start: str, end: str):
         .filter(ee.Filter.eq("instrumentMode", "IW"))
         .filter(ee.Filter.listContains("transmitterReceiverPolarisation", "VV"))
         .select(["VV", "angle"])
+        .map(with_look_direction)
+        .filter(ee.Filter.notNull(["toward_sensor"]))
+        .filter(ee.Filter.gte("toward_sensor", 0))
     )
 
     def observe(img):
+        alpha_r, theta = range_geometry(img, dem)
+        # Border noise at near and far range sits near the noise floor, far
+        # below the water threshold, and recurs at the same swath position on
+        # every repeat of an orbit. Masked by incidence angle, as in the
+        # Sentinel-1 ARD framework of Mullissa et al. (2021).
+        angle = img.select("angle")
+        off_edge = angle.gt(C.S1_EDGE_MIN_ANGLE).And(angle.lt(C.S1_EDGE_MAX_ANGLE))
+        valid = geometry_valid(alpha_r, theta).And(img.select("VV").mask()).And(off_edge)
         # Speckle is the whole game with SAR. A focal median at ~50m suppresses
         # it without smearing the water edge past usefulness at 10m native.
-        vv = img.select("VV").focal_median(50, "circle", "meters")
-        valid = geometry_valid(img, dem).And(img.select("VV").mask())
+        # Mask first: the slope-correction factor is negative in layover and
+        # shadow, so the flattened value there is NaN, and an unmasked NaN
+        # would enter the median of every valid neighbour within 50m. Mask
+        # again after, because a focal filter can fill a masked centre from
+        # its neighbours.
+        flat = flatten_vv(img, alpha_r, theta).updateMask(valid)
+        vv = flat.focal_median(50, "circle", "meters")
         water = vv.lt(C.S1_WATER_THRESHOLD_DB).updateMask(valid).rename("water")
         return water.copyProperties(img, ["system:time_start"])
 
@@ -171,7 +250,7 @@ def permanent_water_mask():
 def export_to_staging(image, name: str, scale: int = 30):
     """Start an Earth Engine export of `image` to the GCS staging bucket.
 
-    ROADMAP 3.2: Earth Engine cannot write to R2. `toCloudStorage` means Google
+    ROADMAP 3.2: Earth Engine has no R2 target. `toCloudStorage` means Google
     Cloud Storage, and R2 speaks S3, not GCS — this used to be handed
     R2_BUCKET, which would have failed on the first real run. The path is:
 
@@ -190,7 +269,15 @@ def export_to_staging(image, name: str, scale: int = 30):
     import ee
 
     task = ee.batch.Export.image.toCloudStorage(
-        image=image,
+        # Every band of an exported GeoTIFF must share one data type, and a
+        # mean is floating point while a count is an integer. Float32 holds
+        # any realistic observation count exactly.
+        #
+        # Masked pixels must be written as no-data, not left to Earth
+        # Engine's default of 0: a pixel masked for too few observations
+        # would otherwise land in the file as frequency 0.0 — "never flooded"
+        # — which is exactly the lie of omission the mask exists to prevent.
+        image=image.toFloat().unmask(C.EXPORT_NODATA),
         description=name,
         bucket=C.GCS_STAGING_BUCKET,
         fileNamePrefix=f"flood/{name}",
@@ -199,7 +286,7 @@ def export_to_staging(image, name: str, scale: int = 30):
         crs="EPSG:4326",
         maxPixels=1e10,
         fileFormat="GeoTIFF",
-        formatOptions={"cloudOptimized": True},
+        formatOptions={"cloudOptimized": True, "noData": C.EXPORT_NODATA},
     )
     task.start()
     return task
@@ -219,7 +306,7 @@ def main() -> int:
     if not C.GCS_STAGING_BUCKET:
         print(
             "GCS_STAGING_BUCKET is unset.\n\n"
-            "  Earth Engine can only export to Google Cloud Storage or Drive, not R2.\n"
+            "  Earth Engine has no R2 target; its exports stage in Google Cloud Storage.\n"
             "  Create a bucket in the same Google Cloud project and\n"
             "  export GCS_STAGING_BUCKET=its-name\n",
             file=sys.stderr,

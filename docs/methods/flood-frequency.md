@@ -52,7 +52,7 @@ its exposure.
   between buildings are routinely missed. Under-detection in exactly the
   informal settlements that matter most is the central weakness of this layer.
 - **Under canopy.** Water beneath forest is invisible to both sensors.
-- **Radar shadow and layover** on the Freetown Peninsula's steep slopes.
+- **Radar shadow and layover** on the Freetown Peninsula's steep slopes. Active layover and shadow are masked per pass, from each pass's viewing geometry, and backscatter is corrected for slope before the water threshold. *Passive* layover and shadow are not detected: ground just in front of a steep slope facing the sensor shares its slant range with the slope and takes its bright return, hiding water there, and gentle ground behind a ridge that blocks the beam is shadowed. Slopes that face away from the sensor are observed at grazing angles, where the correction amplifies noise.
 - **Flash floods.** A satellite passes every few days. Water that arrives and
   drains between passes is never seen. Absence of observation is not absence of
   flooding, and the interface must say so where a user can see it.
