@@ -16,16 +16,28 @@
  * ground dark; `diverging` is ColorBrewer BrBG, which is the standard choice
  * for a signed anomaly and is colour-blind safe by construction.
  */
-export type PaletteId = "water" | "terrain" | "diverging";
+import palettesJson from "../../../../data/palettes.json";
 
-export const PALETTES: Record<PaletteId, string[]> = {
-  water: ["#f0f9ff", "#bae6fd", "#7dd3fc", "#0ea5e9", "#0369a1"],
-  terrain: ["#1a4d2e", "#4f772d", "#90a955", "#ecf39e", "#ffffff"],
-  diverging: ["#8c510a", "#d8b365", "#f5f5f5", "#5ab4ac", "#01665e"],
-};
+/**
+ * The ramps live in data/palettes.json, not here. The pipeline reads the same
+ * file to colour raster tiles (pipeline/palettes.py), so the legend and the
+ * pixels under it cannot drift apart: there is one copy. Same import pattern
+ * as manifest.ts uses for data/manifest.json.
+ */
+export type PaletteId = keyof typeof palettesJson.palettes;
+
+export const PALETTES: Record<PaletteId, string[]> = palettesJson.palettes;
 
 /** Ramps whose lightness must be monotonic. `diverging` is not one of them. */
-export const SEQUENTIAL: PaletteId[] = ["water", "terrain"];
+export const SEQUENTIAL = palettesJson.sequential as PaletteId[];
+
+/**
+ * How stops are interpolated. The legend is a CSS linear-gradient over
+ * unpositioned legacy-hex stops, which browsers interpolate per channel in
+ * gamma-encoded sRGB; the pipeline implements exactly that and refuses any
+ * other value here.
+ */
+export const INTERPOLATION = palettesJson.interpolation;
 
 /** Relative luminance, WCAG 2.x definition. 0 is black, 1 is white. */
 export function luminance(hex: string): number {
