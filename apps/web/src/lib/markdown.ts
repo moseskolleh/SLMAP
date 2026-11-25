@@ -19,10 +19,32 @@ function inline(s: string): string {
 
 /**
  * Lines that end a paragraph because they open a block of their own: a heading,
- * a blockquote, a table row, a fence or code span, a bullet or a numbered item.
+ * a blockquote, a table row, a code fence, a bullet or a numbered item.
  * Only ever applied to CONTINUATION lines — see the paragraph branch below.
+ *
+ * A fence is three backticks, not one. A wrapped sentence whose next line
+ * happens to start with an inline code span is still the same sentence; the
+ * single-backtick rule used to split it into two paragraphs.
  */
-const BLOCK_START = /^[#>|`]|^[-*]\s|^\d+\.\s/;
+const BLOCK_START = /^(#|>|\||```)|^[-*]\s|^\d+\.\s/;
+
+/** A wrapped list item's continuation: indented, and not blank. */
+const CONTINUATION = /^\s{2,}\S/;
+
+/**
+ * One list item: its first line plus any indented continuation lines, joined.
+ * Returns the item text and the index of the next unconsumed line. Always
+ * consumes at least the first line, so a caller looping on it terminates.
+ */
+function listItem(lines: string[], i: number, marker: RegExp): [string, number] {
+  const buf = [lines[i].replace(marker, "")];
+  i++;
+  while (i < lines.length && CONTINUATION.test(lines[i])) {
+    buf.push(lines[i].trim());
+    i++;
+  }
+  return [buf.join(" "), i];
+}
 
 export function renderMarkdown(md: string): string {
   const out: string[] = [];
@@ -66,8 +88,9 @@ export function renderMarkdown(md: string): string {
     if (/^[-*]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        items.push(`<li>${inline(lines[i].replace(/^[-*]\s+/, ""))}</li>`);
-        i++;
+        const [text, next] = listItem(lines, i, /^[-*]\s+/);
+        items.push(`<li>${inline(text)}</li>`);
+        i = next;
       }
       out.push(`<ul>${items.join("")}</ul>`);
       continue;
@@ -77,8 +100,9 @@ export function renderMarkdown(md: string): string {
     if (/^\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
-        items.push(`<li>${inline(lines[i].replace(/^\d+\.\s+/, ""))}</li>`);
-        i++;
+        const [text, next] = listItem(lines, i, /^\d+\.\s+/);
+        items.push(`<li>${inline(text)}</li>`);
+        i = next;
       }
       out.push(`<ol>${items.join("")}</ol>`);
       continue;

@@ -82,13 +82,51 @@ def test_holds_a_layer_whose_methods_page_is_unfinished(manifest):
     assert any("TO BE WRITTEN" in r for r in reasons)
 
 
-def test_holds_a_per_unit_layer_while_the_boundaries_are_wrong(manifest):
+def per_unit_layer(manifest, **extra) -> dict:
+    layer = dict(next(l for l in manifest["layers"] if l["kind"] == "vector"))
+    layer.pop("adminLevel", None)
+    layer.update(extra)
+    return layer
+
+
+def test_holds_a_per_unit_layer_on_a_blocked_level(manifest):
     """ROADMAP 1.1 and 5.1. A vector layer carries a number per admin unit; if
     the units are the wrong vintage the number lands in the wrong place, and
-    that is the number most likely to be quoted."""
-    layer = next(l for l in manifest["layers"] if l["kind"] == "vector")
-    reasons = publish.blocking_reasons(manifest, layer)
-    assert any("vintage" in r for r in reasons)
+    that is the number most likely to be quoted. Chiefdoms are blocked."""
+    reasons = publish.blocking_reasons(manifest, per_unit_layer(manifest, adminLevel="adm3"))
+    assert any("adm3 boundaries are blocked" in r for r in reasons)
+
+
+def test_holds_a_per_unit_layer_that_does_not_say_which_level(manifest):
+    """Undeclared means it could be chiefdoms. Hold it until it says."""
+    reasons = publish.blocking_reasons(manifest, per_unit_layer(manifest))
+    assert any("does not declare its adminLevel" in r for r in reasons)
+
+
+def test_does_not_hold_a_per_unit_layer_on_a_current_level(manifest):
+    """Districts are the 2017 structure. A district number is not held on
+    account of the boundaries — only, if at all, for its own reasons."""
+    reasons = publish.blocking_reasons(manifest, per_unit_layer(manifest, adminLevel="adm2"))
+    assert not any("boundaries" in r or "adminLevel" in r for r in reasons)
+
+
+def test_an_unknown_level_is_blocked(manifest):
+    assert publish.level_blocked(manifest, "adm4") is True
+
+
+def test_a_level_whose_count_is_wrong_is_blocked_whatever_it_says(manifest):
+    m = json.loads(json.dumps(manifest))
+    adm2 = next(l for l in m["admin"]["levels"] if l["id"] == "adm2")
+    adm2["count"] = 14
+    assert adm2["status"] == "ok"
+    assert publish.level_blocked(m, "adm2") is True
+
+
+def test_a_wholly_blocked_admin_set_blocks_every_level(manifest):
+    m = json.loads(json.dumps(manifest))
+    m["admin"]["status"] = "blocked"
+    m["admin"]["blocker"] = "test"
+    assert publish.blocked_levels(m) == ["adm1", "adm2", "adm3"]
 
 
 def test_promotes_a_layer_that_has_cleared_the_gate(manifest, root):
@@ -103,16 +141,18 @@ def test_promotes_a_layer_that_has_cleared_the_gate(manifest, root):
     assert publish.blocking_reasons(manifest, layer) == []
 
 
-def test_admin_blocked_matches_the_manifest(manifest):
+def test_blocked_levels_match_the_manifest(manifest):
+    """Provinces and districts are current; chiefdoms are not."""
+    assert publish.blocked_levels(manifest) == ["adm3"]
     assert publish.admin_blocked(manifest) is True
 
 
 def test_admin_unblocks_when_the_counts_line_up(manifest):
     m = json.loads(json.dumps(manifest))
-    m["admin"]["status"] = "ok"
-    m["admin"].pop("blocker")
     for lvl in m["admin"]["levels"]:
         lvl["count"] = lvl["expected"]
+        lvl["status"] = "ok"
+        lvl.pop("blocker", None)
     assert publish.admin_blocked(m) is False
 
 

@@ -50,6 +50,11 @@ export interface AdminLevel {
   /** What Sierra Leone actually has, post-2017. If these differ, the boundary
    *  file is the wrong vintage — see docs/methods/admin-boundaries.md */
   expected: number;
+  /** Per level, because a boundary set can be current at one level and not
+   *  another: COD-AB's districts are the 2017 structure, its chiefdoms are not. */
+  status?: "ok" | "blocked";
+  /** Why this level is blocked, in prose a reader can act on. */
+  blocker?: string;
 }
 
 export interface Manifest {
@@ -154,10 +159,31 @@ export function basemapUrl(m: Manifest): string {
  *  Sierra Leone extract. Callers log this loudly — ROADMAP 2.3. */
 export const usingDemoBasemap = (m: Manifest) => basemapUrl(m) === DEMO_BASEMAP;
 
-/** True when the boundary file's vintage doesn't match the current structure.
- *  Every per-unit statistic is unsafe to publish while this is true. */
+/**
+ * True when the boundary set as a whole cannot be trusted: the manifest says
+ * so, or some level is the wrong vintage and nothing declares it. The second
+ * case is a data error, not a known gap, so it blocks everything — the reader
+ * is warned everywhere rather than shown a number in the wrong place.
+ */
 export const adminBlocked = (m: Manifest) =>
-  m.admin.status === "blocked" || m.admin.levels.some((l) => l.count !== l.expected);
+  m.admin.status === "blocked" ||
+  m.admin.levels.some((l) => l.count !== l.expected && l.status !== "blocked");
+
+/**
+ * True when no figure may be reported against this level. A blocked level may
+ * still be drawn, for orientation, with a warning. An unknown level is blocked:
+ * there is nothing to join to.
+ */
+export function levelBlocked(m: Manifest, id: string): boolean {
+  const l = m.admin.levels.find((x) => x.id === id);
+  return !l || adminBlocked(m) || l.status === "blocked" || l.count !== l.expected;
+}
+
+/** Why `levelBlocked` says what it does, for the reader. */
+export function levelBlocker(m: Manifest, id: string): string | undefined {
+  if (!levelBlocked(m, id)) return undefined;
+  return m.admin.levels.find((x) => x.id === id)?.blocker ?? m.admin.blocker;
+}
 
 export const readyLayers = (m: Manifest) => m.layers.filter((l) => l.status === "ready");
 export const getLayer = (m: Manifest, id: string) => m.layers.find((l) => l.id === id);

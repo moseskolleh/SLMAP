@@ -4,10 +4,15 @@
     python3 pipeline/boundaries/check_vintage.py
 
 Sierra Leone has 5 provinces, 16 districts and 190 chiefdoms. The files in
-data/ are geoBoundaries gbOpen SLE, which is the pre-2017 structure: 4, 14 and
-165. docs/methods/admin-boundaries.md requires this be a machine check, not a
-human one, because a boundary error is silent — every polygon renders, every
-statistic computes, and the map looks completely fine.
+data/ are OCHA COD-AB: current at province and district level, but its
+chiefdom level is the 149 pre-2017 chiefdoms (167 units with the Western Area
+and city units). docs/methods/admin-boundaries.md requires this be a machine
+check, not a human one, because a boundary error is silent — every polygon
+renders, every statistic computes, and the map looks completely fine.
+
+Blocking is per level. A boundary set can be current at one level and not at
+another, and that is exactly the state the repository is in: districts may
+carry a published number, chiefdoms may not.
 
 What this exits non-zero on needs stating precisely, because it is not quite
 what you would first reach for.
@@ -17,17 +22,19 @@ first commit until ROADMAP 1.1 lands, and a permanently red build is one nobody
 reads — which is the opposite of a gate. What actually has to be impossible is
 publishing *around* the problem. So:
 
-  * counts wrong AND the manifest says so  -> exit 0, with a loud warning.
-    This is the repository being honest about a known blocker.
-  * counts wrong AND the manifest does not -> exit 1. Someone has cleared the
-    blocker without fixing the data, and per-unit statistics are now publishable
-    on boundaries that would put two districts of real people in the wrong unit.
-  * counts wrong AND the manifest disagrees with the files on disk -> exit 1.
-  * counts right -> exit 0, and pipeline/tests/test_boundaries.py will fail its
-    strict-xfail until the now-obsolete marker is removed.
+  * a level's count wrong AND that level (or the whole admin set) is declared
+    blocked, with a reason -> exit 0, with a loud warning. This is the
+    repository being honest about a known blocker.
+  * a level's count wrong AND nothing declares it -> exit 1. Someone has
+    cleared the blocker without fixing the data, and per-unit statistics are
+    now publishable on boundaries that would put real people in the wrong unit.
+  * a level declared blocked with no reason -> exit 1.
+  * counts that disagree with the files on disk -> exit 1.
+  * all counts right -> exit 0, and pipeline/tests/test_boundaries.py will fail
+    its strict-xfail until the now-obsolete marker is removed.
 
-publish.py enforces the other half: while the manifest is blocked, no layer
-carrying a per-unit number can reach status "ready".
+publish.py enforces the other half: no layer carrying a per-unit number can
+reach status "ready" on a blocked level.
 """
 import json
 import sys
@@ -82,16 +89,23 @@ def main() -> int:
         if actual != expected:
             mismatched.append(level)
 
-    blocked = admin.get("status") == "blocked"
-
-    if mismatched and not blocked:
-        failures.append(
-            f"levels {mismatched} are the wrong vintage but admin.status is "
-            f"{admin.get('status')!r}, not 'blocked'. Nothing stops a per-unit "
-            f"statistic being published on them."
-        )
-    if blocked and not admin.get("blocker"):
+    all_blocked = admin.get("status") == "blocked"
+    if all_blocked and not admin.get("blocker"):
         failures.append("admin.status is 'blocked' with no blocker explaining why")
+
+    for level, lvl in by_id.items():
+        if lvl.get("status") == "blocked" and not lvl.get("blocker"):
+            failures.append(f"{level} is blocked with no blocker explaining why")
+
+    undeclared = [
+        lvl for lvl in mismatched if not all_blocked and by_id[lvl].get("status") != "blocked"
+    ]
+    if undeclared:
+        failures.append(
+            f"levels {undeclared} are the wrong vintage but neither the level nor "
+            f"admin.status says 'blocked'. Nothing stops a per-unit statistic being "
+            f"published on them."
+        )
 
     print()
     if failures:
@@ -108,12 +122,16 @@ def main() -> int:
         return 1
 
     if mismatched:
+        ok = [lvl for lvl in EXPECTED if lvl not in mismatched and not all_blocked]
+        print(f"BLOCKED at {mismatched}, and correctly declared.")
+        print(f"  {admin.get('source')} — {admin.get('vintage')}.")
+        for level in mismatched:
+            print(f"  {level}: {by_id[level].get('blocker') or admin.get('blocker')}")
+        if ok:
+            print(f"  Current, and safe to publish per-unit numbers on: {ok}.")
         print(
-            "BLOCKED, and correctly declared.\n"
-            f"  {admin.get('source')} ({admin.get('vintage')}) is the wrong vintage.\n"
-            "  No per-unit statistic may be published. Replace with OCHA COD-AB\n"
-            "  from HDX — ROADMAP 1.1. publish.py will refuse to promote any\n"
-            "  layer carrying a per-unit number while this holds."
+            "  publish.py refuses to promote a per-unit layer on a blocked level,\n"
+            "  or one that does not declare its adminLevel while any level is blocked."
         )
         return 0
 

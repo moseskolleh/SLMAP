@@ -1,0 +1,32 @@
+{
+  "source": "OCHA Common Operational Datasets — Administrative Boundaries (COD-AB)",
+  "attribution": "OCHA COD-AB; Government of Sierra Leone",
+  "licence": "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)",
+  "dataset": "Sierra Leone - Subnational Administrative Boundaries",
+  "dataset_url": "https://data.humdata.org/dataset/cod-ab-sle",
+  "dataset_modified": "2026-11-23T09:39:04.285120",
+  "dataset_source": "Government of Sierra Leone",
+  "resource": "sle_admin_boundaries.geojson.zip",
+  "resource_url": "https://data.humdata.org/dataset/a4816317-a913-4619-b1e9-d89e21c056b4/resource/dfd53f5f-9846-4f14-bda7-953d3c767279/download/sle_admin_boundaries.geojson.zip",
+  "resource_modified": "2026-01-26T16:12:16.590009",
+  "sha256": "33f5a966603937437ae39463b1196901ddccc3a10275bb25b7eda75878487816",
+  "version": "v02",
+  "fetched": "2026-11-25T15:10:08+00:00",
+  "blocked_levels": {
+    "ADM3": "Chiefdoms are not yet the current structure. Sierra Leone has 190 chiefdoms since the 2017 reorganisation; the authoritative boundary set (OCHA COD-AB) still carries the 149 pre-2017 chiefdoms, re-parented into the 2017 districts. Per-chiefdom statistics must not be published until a source with all 190 exists. See docs/methods/admin-boundaries.md."
+  },
+  "name_corrections": [
+    {
+      "pcode": "SL0206",
+      "source": "Fabala",
+      "corrected": "Falaba"
+    }
+  ],
+  "coordinate_decimals": 6,
+  "note": "Properties are normalised to pcode / name / parent / level. Join on pcode, never on name. The *_em edge-matched files are not used.",
+  "counts": {
+    "ADM1": 5,
+    "ADM2": 16,
+    "ADM3": 167
+  }
+}

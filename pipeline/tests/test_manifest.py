@@ -67,7 +67,12 @@ def test_every_reader_facing_string_has_both_languages(manifest):
         (lambda m: m["layers"][0].update(status="ready"), "ready with no url"),
         (lambda m: m["layers"][0].update(kind="satellite"), "an unknown layer kind"),
         (lambda m: m["layers"][0].update(id="Flood Frequency"), "an id with spaces and capitals"),
-        (lambda m: m["admin"].pop("blocker"), "blocked with no explanation"),
+        (lambda m: m["admin"].update(status="blocked"), "admin blocked with no explanation"),
+        (lambda m: m["admin"]["levels"][2].pop("blocker"), "a level blocked with no explanation"),
+        (
+            lambda m: m["layers"][0].update(adminLevel="district"),
+            "an adminLevel that is not a level id",
+        ),
         (lambda m: m["layers"][0]["title"].pop("kri"), "a string with no Krio"),
         (lambda m: m.pop("stats"), "no stats entry"),
         (lambda m: m.update(unexpected="x"), "an unknown top-level field"),

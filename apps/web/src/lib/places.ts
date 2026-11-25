@@ -3,7 +3,7 @@
  *
  * These coordinates are approximate, hand-entered, and good enough to make
  * search work on day one. They are NOT a data source. Replace this file with a
- * proper gazetteer built from OSM + geoBoundaries in the pipeline
+ * proper gazetteer built from OSM + OCHA COD-AB in the pipeline
  * (`pipeline/boundaries/`) before launch, and delete it.
  *
  * The Freetown entries are here because they are the places that flood every

@@ -14,7 +14,7 @@
  * visual unit — so the number cannot be screenshotted away from its caveats
  * (ROADMAP 5.5).
  */
-import { adminBlocked } from "@/lib/manifest";
+import { levelBlocked } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
 import { tr, type Lang } from "@/lib/i18n";
 import type { AdminUnit } from "./MapView";
@@ -48,7 +48,7 @@ export default function UnitReadout({
         {unit.pcode && <code className="pcode">{unit.pcode}</code>}
       </p>
 
-      {adminBlocked(manifest) && (
+      {levelBlocked(manifest, unit.level) && (
         <p className="unit-warning">{tr("boundaryWarning", lang)}</p>
       )}
 

@@ -6,7 +6,7 @@ import { Protocol } from "pmtiles";
 import { layers as pmLayers, namedFlavor } from "@protomaps/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { adminBlocked, basemapUrl, cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
+import { basemapUrl, cdnUrl, getLayer, levelBlocked, usingDemoBasemap } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
 import type { AdminLevelId, ViewState } from "@/lib/url-state";
 
@@ -358,7 +358,7 @@ export default function MapView({ view, onMove, onSelectUnit }: Props) {
       aria-label={
         view.admin
           ? `Map of Sierra Leone showing ${view.admin} boundaries` +
-            (adminBlocked(manifest) ? " (wrong vintage — for orientation only)" : "")
+            (levelBlocked(manifest, view.admin) ? " (wrong vintage — for orientation only)" : "")
           : "Map of Sierra Leone"
       }
     />

@@ -240,6 +240,9 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
 .admin-switch button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .admin-switch .count { font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .admin-switch button.active .count { color: var(--accent-fg); opacity: 0.8; }
+/* A level no figure may be reported against. A supplementary cue only: the
+   words come from the warning shown when the level is selected. */
+.admin-switch button.stale { border-style: dashed; }
 
 .unit-readout {
   position: absolute; right: 12px; top: 12px; z-index: 11;
