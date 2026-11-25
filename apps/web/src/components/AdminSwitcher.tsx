@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 
-import { adminBlocked } from "@/lib/manifest";
+import { levelBlocked } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
 import { tr, type Lang } from "@/lib/i18n";
 import { ADMIN_LEVELS, type AdminLevelId } from "@/lib/url-state";
@@ -25,7 +25,9 @@ export default function AdminSwitcher({
   onChange: (level: AdminLevelId | null) => void;
 }) {
   const manifest = useManifest();
-  const blocked = adminBlocked(manifest);
+  // Per level: districts are the 2017 structure, chiefdoms are not. The
+  // warning belongs to the level on screen, not to the whole map.
+  const blocked = level !== null && levelBlocked(manifest, level);
   const byId = new Map(manifest.admin.levels.map((l) => [l.id, l]));
 
   return (
@@ -47,12 +49,13 @@ export default function AdminSwitcher({
         </button>
         {ADMIN_LEVELS.map((id) => {
           const meta = byId.get(id);
+          const stale = levelBlocked(manifest, id);
           return (
             <button
               key={id}
               type="button"
               aria-pressed={level === id}
-              className={level === id ? "active" : ""}
+              className={[level === id ? "active" : "", stale ? "stale" : ""].join(" ").trim()}
               onClick={() => onChange(id)}
             >
               {tr(id, lang)}

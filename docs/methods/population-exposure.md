@@ -10,7 +10,10 @@
 
 - **WorldPop** constrained gridded population, 100m.
 - Flood frequency, from this project (see `flood-frequency.md`).
-- **geoBoundaries gbOpen SLE** — 5 provinces, 16 districts, 190 chiefdoms.
+- **OCHA COD-AB** (see `admin-boundaries.md`) — 5 provinces and 16 districts,
+  current. Its chiefdom level is pre-2017 and blocked, so exposure is
+  published per district (`adminLevel: adm2`), never per chiefdom, until a
+  source with all 190 chiefdoms exists.
 
 ## Processing
 

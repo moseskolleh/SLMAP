@@ -16,19 +16,19 @@ Paths are relative to the repository root.
 
 ## Where the project actually stands
 
-Verified by execution on 2026-09-16, not by reading the code; the `pytest` count
-updated 2026-09-23.
+Verified by execution on 2026-09-16, not by reading the code; test counts and
+the boundary rows updated 2026-11-25.
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` | ✅ clean |
 | `npm run dev` | ✅ renders a live map |
 | `npm run lint` | ✅ clean, zero disables |
-| `npm test` | ✅ 69 passing |
+| `npm test` | ✅ 153 passing, 2 expected failures |
 | `npm run build` | ✅ clean |
 | `ruff check .` | ✅ clean |
-| `pytest` | ✅ 103 passing, 7 expected failures |
-| `python3 pipeline/boundaries/check_vintage.py` | ✅ blocked, and correctly declared |
+| `pytest` | ✅ 138 passing, 5 expected failures |
+| `python3 pipeline/boundaries/check_vintage.py` | ✅ provinces and districts current; chiefdoms blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
 | `.gitignore` | ✅ exists |
@@ -37,9 +37,11 @@ updated 2026-09-23.
 Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
 built and the *documentation* is unusually good, but nothing downstream of the
 manifest has ever produced a pixel, and the architecture still has not been
-tested by a single end-to-end run against real object storage. The next thing
-that matters is Phase 1 — the boundaries — because everything that produces a
-per-unit number is blocked on it.
+tested by a single end-to-end run against real object storage. Phase 1 is
+mostly done: OCHA COD-AB is in `data/`, provinces and districts are the 2017
+structure, and per-district numbers are unblocked. Chiefdoms are not — COD-AB
+carries the 149 pre-2017 chiefdoms, not the 190 — and that level stays blocked
+until a source with all 190 exists.
 
 ---
 
@@ -351,16 +353,20 @@ does not see them. Move or duplicate to the root.
 
 ### 1.1 ⛔ Replace geoBoundaries with OCHA COD-AB ◐
 
-> **Partly done.** **Code done, data not.** `fetch_admin.py` now pulls COD-AB
-> from the ITOS feature service, normalises every feature to `pcode` / `name` /
-> `parent` / `level`, and refuses to write anything unless the counts are
-> 5/16/190, Falaba, Karene and North West are present by name, every p-code is
-> unique, and every child points at a parent that exists. `data/boundaries-
-> provenance.json` records the source. **The files in `data/` are still
-> geoBoundaries 4/14/165** — running the fetcher on a network with access to
-> the service is what lands the data, and `--write-manifest` clears the blocker
-> when it does. 17 tests cover the rejection paths against synthetic service
-> responses.
+> **Landed for provinces and districts; chiefdoms blocked.** The ITOS feature
+> service the fetcher was written for no longer answers, so `fetch_admin.py`
+> now reads COD-AB from HDX — still stdlib-only, from the GeoJSON bundle,
+> pinned by SHA-256 in `data/boundaries-provenance.json`, with `--from-file` for
+> a machine with no route to HDX. COD-AB v02 (reviewed 30 October 2025) has the
+> 2017 provinces and districts, **5 and 16**. Its third level is **not** the 190
+> chiefdoms: it is 167 units — the 149 pre-2017 chiefdoms re-parented into the
+> 2017 districts, plus city and Western Area units. Decided 2026-11-25: land
+> provinces and districts, and land chiefdoms **blocked**, per level, with the
+> reason in the manifest. The blocked state follows the count, so the day
+> COD-AB carries 190 a re-run unblocks it. COD-AB spells Falaba "Fabala"; that
+> is corrected by p-code, with the source spelling kept. Licence is CC BY-IGO,
+> recorded in `LICENSE-DATA`. **Remaining:** a source with all 190 chiefdoms
+> (10.8).
 
 **Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
 
@@ -403,7 +409,11 @@ authoritative and is not.
 > `publish.py` enforces the other half by refusing to promote any per-unit
 > layer while the manifest is blocked, and `test_boundaries.py` marks the
 > 5/16/190 assertion strict-xfail, so the day COD-AB lands the build fails
-> until the obsolete marker is removed.
+> until the obsolete marker is removed. **Since COD-AB landed** the gate is
+> per level: each level carries its own `status` and `blocker`, a per-unit
+> layer declares its `adminLevel`, and `publish.py` holds it only if that level
+> is blocked — or if it does not say which level while any is. The strict-xfail
+> now covers chiefdoms alone.
 
 Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
 it to CI so no one can publish around it.
@@ -415,7 +425,8 @@ it to CI so no one can publish around it.
 > either property spelling so it survives the geoBoundaries-to-COD-AB switch.
 > All 27 resolve today. The coverage gap is recorded as a failing-on-purpose
 > test: no seed place falls in Falaba or Karene. Fixing that belongs with 2.5,
-> not with two more hand-typed coordinates.
+> not with two more hand-typed coordinates. **Since COD-AB landed** all 27
+> still resolve against its district names, character for character.
 
 **File:** `apps/web/src/lib/places.ts`
 
@@ -435,7 +446,9 @@ Convert COD-AB to vector PMTiles with `tippecanoe`, upload, and fill
 > **Done.** Automated rather than manual: `fetch_admin.py --write-manifest`
 > updates the counts, source, vintage and status, and removes the blocker, as
 > part of landing the data. Clearing a blocker should not be a step someone has
-> to remember afterwards.
+> to remember afterwards. It ran on 2026-11-25: provinces and districts `ok`,
+> chiefdoms set `blocked` with their reason — setting a blocker is part of
+> landing the data too.
 
 Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 `blocker`, set `source` and `vintage` to the COD-AB values.

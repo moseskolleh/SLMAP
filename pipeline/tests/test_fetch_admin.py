@@ -1,12 +1,15 @@
 """The COD-AB fetcher. ROADMAP 1.1.
 
-Nothing here touches the network. The service responses are synthetic, which is
-the point: what needs proving is that the script correctly *rejects* a bad
-boundary set, and the real service — when it is working — returns a good one.
-The failure paths are the ones that would otherwise never be exercised until
-the day they mattered.
+Nothing here touches the network. The archives are synthetic, which is the
+point: what needs proving is that the script correctly *rejects* a bad
+boundary set, lands the one it is given faithfully, and blocks the level that
+has not earned publication. The failure paths are the ones that would
+otherwise never be exercised until the day they mattered.
 """
+import hashlib
+import io
 import json
+import zipfile
 
 import boundaries.fetch_admin as fa
 import pytest
@@ -15,205 +18,361 @@ import pytest
 
 SQUARE = {"type": "Polygon", "coordinates": [[[-13, 8], [-12, 8], [-12, 9], [-13, 9], [-13, 8]]]}
 
+PROVINCES = [
+    ("SL01", "Eastern"), ("SL02", "Northern"), ("SL03", "Southern"),
+    ("SL04", "Western"), ("SL05", "North Western"),
+]
+DISTRICTS = [
+    ("SL0101", "Kailahun", "SL01"), ("SL0102", "Kenema", "SL01"), ("SL0103", "Kono", "SL01"),
+    ("SL0201", "Bombali", "SL02"), ("SL0203", "Koinadugu", "SL02"),
+    ("SL0205", "Tonkolili", "SL02"), ("SL0206", "Fabala", "SL02"),
+    ("SL0301", "Bo", "SL03"), ("SL0302", "Bonthe", "SL03"), ("SL0303", "Moyamba", "SL03"),
+    ("SL0304", "Pujehun", "SL03"), ("SL0401", "Western Area Rural", "SL04"),
+    ("SL0402", "Western Area Urban", "SL04"), ("SL0501", "Kambia", "SL05"),
+    ("SL0502", "Karene", "SL05"), ("SL0503", "Port Loko", "SL05"),
+]
 
-def arcgis_feature(level: int, pcode: str, name: str, parent: str | None) -> dict:
-    """What the ITOS COD-AB feature service actually returns: a property per
-    level, named ADM{n}_PCODE / ADM{n}_EN."""
-    props = {f"ADM{level}_PCODE": pcode, f"ADM{level}_EN": name, "ADM0_EN": "Sierra Leone"}
-    if parent:
-        props[f"ADM{level - 1}_PCODE"] = parent
-    return {"type": "Feature", "properties": props, "geometry": SQUARE}
 
-
-def good_collections() -> dict[str, dict]:
-    """A boundary set that should pass every check: post-2017 counts, unique
-    p-codes, and a hierarchy with no orphans."""
-    adm1 = [
-        ("SL1", "Eastern"), ("SL2", "Northern"), ("SL3", "North West"),
-        ("SL4", "Southern"), ("SL5", "Western"),
-    ]
-    adm2 = [(f"SL{1 + i // 4}{i:02d}", n, f"SL{1 + i // 4}") for i, n in enumerate(
-        ["Kailahun", "Kenema", "Kono", "Bombali", "Falaba", "Koinadugu", "Tonkolili",
-         "Kambia", "Karene", "Port Loko", "Bo", "Bonthe", "Moyamba", "Pujehun",
-         "Western Area Rural", "Western Area Urban"]
-    )]
-    adm3 = [
-        (f"C{i:03d}", f"Chiefdom {i}", adm2[i % len(adm2)][0]) for i in range(190)
-    ]
-    return {
-        "ADM1": {"type": "FeatureCollection", "features": [
-            fa.normalise(arcgis_feature(1, p, n, None), "ADM1") for p, n in adm1]},
-        "ADM2": {"type": "FeatureCollection", "features": [
-            fa.normalise(arcgis_feature(2, p, n, par), "ADM2") for p, n, par in adm2]},
-        "ADM3": {"type": "FeatureCollection", "features": [
-            fa.normalise(arcgis_feature(3, p, n, par), "ADM3") for p, n, par in adm3]},
+def hdx_feature(level: int, pcode: str, name: str, parent: str | None, geom=SQUARE) -> dict:
+    """What the HDX COD-AB GeoJSON actually carries: lower-case adm{n}_pcode /
+    adm{n}_name, plus a pile of language and date columns."""
+    props = {
+        f"adm{level}_pcode": pcode, f"adm{level}_name": name, f"adm{level}_name1": None,
+        "adm0_pcode": "SL", "adm0_name": "Sierra Leone", "version": "v02",
     }
+    if parent:
+        props[f"adm{level - 1}_pcode"] = parent
+    return {"type": "Feature", "properties": props, "geometry": geom}
+
+
+def raw_set(chiefdoms: int = 167) -> dict[str, list[dict]]:
+    return {
+        "ADM1": [hdx_feature(1, p, n, None) for p, n in PROVINCES],
+        "ADM2": [hdx_feature(2, p, n, par) for p, n, par in DISTRICTS],
+        "ADM3": [
+            hdx_feature(3, f"{DISTRICTS[i % 16][0]}{i:02d}", f"Chiefdom {i}", DISTRICTS[i % 16][0])
+            for i in range(chiefdoms)
+        ],
+    }
+
+
+def collections_of(raw) -> dict[str, dict]:
+    return fa.build(raw)
+
+
+def archive(raw: dict[str, list[dict]], extra: dict[str, bytes] | None = None) -> bytes:
+    """A zip laid out like HDX's sle_admin_boundaries.geojson.zip, including
+    the edge-matched decoys that must never be read."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for level, feats in raw.items():
+            n = level[-1]
+            fc = json.dumps({"type": "FeatureCollection", "features": feats})
+            z.writestr(f"sle_admin{n}.geojson", fc)
+            z.writestr(f"sle_admin{n}_em.geojson", json.dumps(
+                {"type": "FeatureCollection", "features": feats[:1]}
+            ))
+        for name, data in (extra or {}).items():
+            z.writestr(name, data)
+    return buf.getvalue()
 
 
 # --- normalisation ----------------------------------------------------------
 
 
 def test_normalise_keeps_the_pcode_and_the_parent():
-    f = fa.normalise(arcgis_feature(2, "SL04", "Falaba", "SL2"), "ADM2")
+    f = fa.normalise(hdx_feature(2, "SL0502", "Karene", "SL05"), "ADM2")
     assert f["properties"] == {
-        "pcode": "SL04", "name": "Falaba", "parent": "SL2", "level": "adm2"
+        "pcode": "SL0502", "name": "Karene", "parent": "SL05", "level": "adm2"
     }
-    assert f["geometry"] == SQUARE
 
 
 def test_normalise_has_no_parent_at_adm1():
-    assert fa.normalise(arcgis_feature(1, "SL3", "North West", None), "ADM1")["properties"][
-        "parent"
-    ] is None
+    f = fa.normalise(hdx_feature(1, "SL05", "North Western", None), "ADM1")
+    assert f["properties"]["parent"] is None
+
+
+def test_normalise_accepts_the_older_column_names():
+    for props in (
+        {"ADM2_PCODE": "SL0502", "ADM2_EN": "Karene", "ADM1_PCODE": "SL05"},
+        {"admin2Pcode": "SL0502", "admin2Name_en": "Karene", "admin1Pcode": "SL05"},
+    ):
+        f = fa.normalise({"type": "Feature", "properties": props, "geometry": SQUARE}, "ADM2")
+        assert (f["properties"]["pcode"], f["properties"]["parent"]) == ("SL0502", "SL05")
 
 
 def test_normalise_refuses_a_feature_with_no_pcode():
-    """A name is not a key. "Western Area Urban" is spelled several ways across
-    published Sierra Leone datasets, so a file with no p-codes cannot be joined
-    to anything and must not be written."""
-    bad = {"type": "Feature", "properties": {"ADM2_EN": "Falaba"}, "geometry": SQUARE}
+    """A name is not a key. A file with no p-codes cannot be joined to
+    anything and must not be written."""
+    bad = {"type": "Feature", "properties": {"adm2_name": "Karene"}, "geometry": SQUARE}
     with pytest.raises(RuntimeError, match="no p-code"):
         fa.normalise(bad, "ADM2")
 
 
-def test_normalise_accepts_the_alternate_hdx_column_names():
-    alt = {
-        "type": "Feature",
-        "properties": {"admin2Pcode": "SL04", "admin2Name_en": "Falaba", "admin1Pcode": "SL2"},
-        "geometry": SQUARE,
-    }
-    assert fa.normalise(alt, "ADM2")["properties"]["pcode"] == "SL04"
+def test_fabala_is_corrected_to_falaba_and_the_source_spelling_kept():
+    f = fa.normalise(hdx_feature(2, "SL0206", "Fabala", "SL02"), "ADM2")
+    assert f["properties"]["name"] == "Falaba"
+    assert f["properties"]["source_name"] == "Fabala"
+
+
+def test_a_correction_only_touches_the_pcode_it_was_written_for():
+    """Keyed by p-code so it cannot rename some other unit that happens to
+    share the misspelling — a chiefdom, say."""
+    f = fa.normalise(hdx_feature(3, "SL020601", "Fabala", "SL0206"), "ADM3")
+    assert f["properties"]["name"] == "Fabala"
+    assert "source_name" not in f["properties"]
+
+
+def test_a_correction_is_a_no_op_once_upstream_fixes_the_name():
+    f = fa.normalise(hdx_feature(2, "SL0206", "Falaba", "SL02"), "ADM2")
+    assert f["properties"]["name"] == "Falaba"
+    assert "source_name" not in f["properties"]
+    c = {"ADM2": {"features": [f]}}
+    assert fa.stale_corrections(c) == ["SL0206: source now says 'Falaba', not 'Fabala'"]
+
+
+def test_coordinates_are_rounded_to_six_decimals():
+    geom = {"type": "Polygon", "coordinates": [[
+        [-13.123456789012345, 8.987654321098765], [-12.0, 8.0], [-12.0, 9.0],
+        [-13.123456789012345, 8.987654321098765],
+    ]]}
+    ring = fa.round_geometry(geom)["coordinates"][0]
+    assert ring[0] == [-13.123457, 8.987654]
+
+
+def test_rounding_removes_the_zero_length_edges_it_creates():
+    geom = {"type": "Polygon", "coordinates": [[
+        [-13.0, 8.0], [-13.00000001, 8.00000001], [-12.0, 8.0], [-12.0, 9.0], [-13.0, 8.0],
+    ]]}
+    ring = fa.round_geometry(geom)["coordinates"][0]
+    assert ring == [[-13.0, 8.0], [-12.0, 8.0], [-12.0, 9.0], [-13.0, 8.0]]
+
+
+def test_rounding_keeps_multipolygon_structure():
+    geom = {"type": "MultiPolygon", "coordinates": [SQUARE["coordinates"], SQUARE["coordinates"]]}
+    out = fa.round_geometry(geom)
+    assert out["type"] == "MultiPolygon"
+    assert len(out["coordinates"]) == 2
+
+
+def test_a_ring_collapsed_by_rounding_is_degenerate():
+    sliver = {"type": "Polygon", "coordinates": [[[-13.0, 8.0], [-13.0, 8.0000001], [-13.0, 8.0]]]}
+    assert fa.degenerate(fa.round_geometry(sliver))
+    assert not fa.degenerate(SQUARE)
 
 
 # --- validation -------------------------------------------------------------
 
 
-def test_a_correct_boundary_set_passes():
-    assert fa.validate(good_collections()) == []
+def test_the_current_cod_ab_lands_with_chiefdoms_blocked():
+    """5 / 16 / 167: provinces and districts current, chiefdoms not."""
+    problems, blocked = fa.validate(collections_of(raw_set()))
+    assert problems == []
+    assert set(blocked) == {"ADM3"}
+    assert "190" in blocked["ADM3"]
 
 
-def test_rejects_the_pre_2017_counts():
-    c = good_collections()
-    c["ADM2"]["features"] = c["ADM2"]["features"][:14]
-    problems = fa.validate(c)
-    assert any("got 14 features, expected 16" in p for p in problems)
+def test_a_cod_ab_with_all_190_chiefdoms_lands_unblocked():
+    """The blocked state follows the count, not a flag. No code change is
+    needed the day upstream catches up."""
+    problems, blocked = fa.validate(collections_of(raw_set(chiefdoms=190)))
+    assert problems == []
+    assert blocked == {}
 
 
-def test_rejects_a_set_with_the_right_count_but_the_wrong_units():
-    """Counting alone would accept a file with sixteen districts, none of them
-    Falaba. The 2017 reorganisation is checked by name as well as by number."""
-    c = good_collections()
-    for f in c["ADM2"]["features"]:
-        if f["properties"]["name"] in ("Falaba", "Karene"):
-            f["properties"]["name"] = "Somewhere Else"
-    problems = fa.validate(c)
-    assert any("Falaba" in p for p in problems)
-    assert any("Karene" in p for p in problems)
+def test_rejects_the_pre_2017_districts():
+    raw = raw_set()
+    new = ("SL0206", "SL0502")
+    raw["ADM2"] = [f for f in raw["ADM2"] if f["properties"]["adm2_pcode"] not in new]
+    raw["ADM3"] = [f for f in raw["ADM3"] if f["properties"]["adm2_pcode"] not in new]
+    problems, _ = fa.validate(collections_of(raw))
+    assert "ADM2: got 14 features, expected 16" in problems
+
+
+def test_rejects_the_right_count_of_the_wrong_units():
+    """Counting alone would accept sixteen districts that are not Sierra
+    Leone's sixteen."""
+    raw = raw_set()
+    raw["ADM2"][6] = hdx_feature(2, "SL0206", "Koinadugu North", "SL02")
+    problems, _ = fa.validate(collections_of(raw))
+    assert any("'Falaba'" in p for p in problems)
 
 
 def test_rejects_a_missing_north_west_province():
-    c = good_collections()
-    c["ADM1"]["features"][2]["properties"]["name"] = "Northern"
-    assert any("North West" in p for p in fa.validate(c))
+    raw = raw_set()
+    raw["ADM1"][4] = hdx_feature(1, "SL05", "Northern Two", None)
+    problems, _ = fa.validate(collections_of(raw))
+    assert any("'North West'" in p for p in problems)
 
 
 def test_rejects_duplicate_pcodes():
-    c = good_collections()
-    feats = c["ADM2"]["features"]
-    feats[1]["properties"]["pcode"] = feats[0]["properties"]["pcode"]
-    assert any("duplicate p-codes" in p for p in fa.validate(c))
+    raw = raw_set()
+    raw["ADM2"][1] = hdx_feature(2, "SL0101", "Kenema", "SL01")
+    problems, _ = fa.validate(collections_of(raw))
+    assert any("duplicate p-codes ['SL0101']" in p for p in problems)
 
 
 def test_rejects_a_chiefdom_whose_district_does_not_exist():
-    """A dangling parent breaks every roll-up from chiefdom to district, which
-    is how every published statistic gets aggregated."""
-    c = good_collections()
-    c["ADM3"]["features"][7]["properties"]["parent"] = "NOT-A-DISTRICT"
-    assert any("no parent in ADM2" in p for p in fa.validate(c))
+    raw = raw_set()
+    raw["ADM3"][0] = hdx_feature(3, "SL999901", "Nowhere", "SL9999")
+    problems, _ = fa.validate(collections_of(raw))
+    assert any("ADM3: 1 units have no parent in ADM2" in p for p in problems)
 
 
 def test_rejects_a_feature_with_no_geometry():
-    c = good_collections()
-    c["ADM1"]["features"][0]["geometry"] = None
-    assert any("no geometry" in p for p in fa.validate(c))
+    raw = raw_set()
+    raw["ADM2"][0] = hdx_feature(2, "SL0101", "Kailahun", "SL01", geom=None)
+    problems, _ = fa.validate(collections_of(raw))
+    assert "ADM2: some features have no geometry" in problems
 
 
-# --- the service client -----------------------------------------------------
+def test_rejects_a_unit_rounding_has_collapsed():
+    raw = raw_set()
+    sliver = {"type": "Polygon", "coordinates": [[[-13.0, 8.0], [-13.0, 8.0000001], [-13.0, 8.0]]]}
+    raw["ADM2"][0] = hdx_feature(2, "SL0101", "Kailahun", "SL01", geom=sliver)
+    problems, _ = fa.validate(collections_of(raw))
+    assert any("fewer than 4 positions" in p and "SL0101" in p for p in problems)
 
 
-def test_discovers_layer_ids_by_name_not_by_position(monkeypatch):
-    """ArcGIS layer ordering is not guaranteed. Reading the ids rather than
-    assuming 0/1/2 is the difference between provinces and chiefdoms being
-    swapped silently."""
-    monkeypatch.setattr(fa, "get_json", lambda url: {
-        "layers": [
-            {"id": 7, "name": "Sierra Leone ADM3 Chiefdoms"},
-            {"id": 3, "name": "Sierra Leone ADM1 Provinces"},
-            {"id": 5, "name": "Sierra Leone ADM2 Districts"},
-        ]
-    })
-    assert fa.discover_layers() == {"ADM1": 3, "ADM2": 5, "ADM3": 7}
+# --- the archive ------------------------------------------------------------
 
 
-def test_discovery_fails_loudly_when_a_level_is_absent(monkeypatch):
-    monkeypatch.setattr(fa, "get_json", lambda url: {
-        "layers": [{"id": 0, "name": "ADM1"}, {"id": 1, "name": "ADM2"}]
-    })
-    with pytest.raises(RuntimeError, match="ADM3"):
-        fa.discover_layers()
+def test_reads_the_authoritative_files_not_the_edge_matched_ones():
+    """OCHA: the _em files do not replace the authoritative set. The decoys in
+    the fixture hold one feature each, so reading them would show."""
+    raw = fa.read_archive(archive(raw_set()))
+    assert [len(raw[lvl]) for lvl in ("ADM1", "ADM2", "ADM3")] == [5, 16, 167]
 
 
-def test_pages_through_a_capped_service(monkeypatch):
-    """Services cap a response and signal it by returning a full page. 190
-    chiefdoms fits today, but the cliff should not exist."""
-    monkeypatch.setattr(fa, "PAGE", 100)
-    calls: list[int] = []
-
-    def fake(url: str) -> dict:
-        offset = int(url.split("resultOffset=")[1].split("&")[0])
-        calls.append(offset)
-        remaining = max(0, 250 - offset)
-        n = min(100, remaining)
-        return {"features": [arcgis_feature(3, f"C{offset + i}", "x", "SL01") for i in range(n)]}
-
-    monkeypatch.setattr(fa, "get_json", fake)
-    assert len(fa.fetch_layer(0)) == 250
-    assert calls == [0, 100, 200]
+def test_an_archive_missing_a_level_is_refused():
+    raw = raw_set()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("sle_admin1.geojson", json.dumps({"features": raw["ADM1"]}))
+    with pytest.raises(RuntimeError, match="admin2"):
+        fa.read_archive(buf.getvalue())
 
 
-def test_surfaces_a_service_error_rather_than_returning_nothing(monkeypatch):
-    monkeypatch.setattr(fa, "get_json", lambda url: {"error": {"code": 500, "message": "boom"}})
-    with pytest.raises(RuntimeError, match="feature service error"):
-        fa.fetch_layer(0)
+def test_something_that_is_not_a_zip_is_refused():
+    with pytest.raises(RuntimeError, match="not a zip"):
+        fa.read_archive(b"<html>an error page from a proxy</html>")
 
 
-# --- manifest update (ROADMAP 1.5) -----------------------------------------
+def test_finds_the_one_geojson_bundle_among_the_resources():
+    pkg = {"resources": [
+        {"name": "sle_admin_boundaries.gdb.zip", "url": "https://x/sle_admin_boundaries.gdb.zip"},
+        {"name": "sle_admin_boundaries.geojson.zip", "url": "https://x/sle_admin_boundaries.geojson.zip"},
+        {"name": "sle_admin_boundaries.xlsx", "url": "https://x/sle_admin_boundaries.xlsx"},
+    ]}
+    assert fa.find_archive(pkg)["name"] == "sle_admin_boundaries.geojson.zip"
 
 
-def test_landing_codab_clears_the_manifest_blocker(monkeypatch, tmp_path, manifest):
-    """Clearing the blocker is part of landing the data, not a separate step
-    someone has to remember afterwards."""
-    path = tmp_path / "manifest.json"
-    path.write_text(json.dumps(manifest))
-    monkeypatch.setattr(fa, "DATA", tmp_path)
+@pytest.mark.parametrize("n", [0, 2])
+def test_refuses_to_guess_when_the_bundle_is_ambiguous_or_absent(n):
+    pkg = {"resources": [{"name": f"r{i}", "url": f"https://x/{i}.geojson.zip"} for i in range(n)]}
+    with pytest.raises(RuntimeError, match="exactly one"):
+        fa.find_archive(pkg)
 
-    fa.update_manifest(good_collections(), {"source": "OCHA COD-AB", "vintage": "post-2017"})
 
-    admin = json.loads(path.read_text())["admin"]
+def test_fetch_hdx_records_where_the_bytes_came_from(monkeypatch):
+    blob = archive(raw_set())
+    pkg = {"success": True, "result": {
+        "title": "Sierra Leone - Subnational Administrative Boundaries", "name": "cod-ab-sle",
+        "metadata_modified": "2026-11-23T09:39:04", "dataset_source": "Government of Sierra Leone",
+        "license_title": "CC BY-IGO",
+        "resources": [
+            {"name": "b.geojson.zip", "url": "https://h/b.geojson.zip", "last_modified": "x"}
+        ],
+    }}
+    monkeypatch.setattr(fa, "get_json", lambda url: pkg)
+    monkeypatch.setattr(fa, "get", lambda url: blob)
+    got, source = fa.fetch_hdx()
+    assert got == blob
+    assert source["resource_url"] == "https://h/b.geojson.zip"
+    assert source["dataset_source"] == "Government of Sierra Leone"
+
+
+def test_fetch_hdx_surfaces_an_api_error(monkeypatch):
+    monkeypatch.setattr(fa, "get_json", lambda url: {"success": False, "error": {"message": "no"}})
+    with pytest.raises(RuntimeError, match="HDX refused"):
+        fa.fetch_hdx()
+
+
+# --- landing ----------------------------------------------------------------
+
+
+@pytest.fixture
+def data_dir(tmp_path, monkeypatch, manifest):
+    """A throwaway data/ holding a copy of the committed manifest."""
+    d = tmp_path / "data"
+    d.mkdir()
+    (d / "manifest.json").write_text(json.dumps(manifest))
+    monkeypatch.setattr(fa, "DATA", d)
+    return d
+
+
+def run(monkeypatch, *argv) -> int:
+    monkeypatch.setattr("sys.argv", ["fetch_admin.py", *argv])
+    return fa.main()
+
+
+def test_landing_sets_each_level_status_in_the_manifest(monkeypatch, tmp_path, data_dir):
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set()))
+    assert run(monkeypatch, "--from-file", str(z), "--write-manifest") == 0
+
+    admin = json.loads((data_dir / "manifest.json").read_text())["admin"]
+    by_id = {lvl["id"]: lvl for lvl in admin["levels"]}
+    assert (by_id["adm1"]["status"], by_id["adm2"]["status"]) == ("ok", "ok")
+    assert by_id["adm3"]["status"] == "blocked"
+    assert "190" in by_id["adm3"]["blocker"]
+    assert [by_id[i]["count"] for i in ("adm1", "adm2", "adm3")] == [5, 16, 167]
     assert admin["status"] == "ok"
     assert "blocker" not in admin
-    assert [lvl["count"] for lvl in admin["levels"]] == [5, 16, 190]
+    assert admin["licence"] == "CC BY-IGO"
 
 
-def test_the_fallback_source_leaves_the_blocker_in_place(monkeypatch, tmp_path, manifest):
-    path = tmp_path / "manifest.json"
-    path.write_text(json.dumps(manifest))
-    monkeypatch.setattr(fa, "DATA", tmp_path)
+def test_landing_all_190_clears_every_blocker(monkeypatch, tmp_path, data_dir):
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set(chiefdoms=190)))
+    assert run(monkeypatch, "--from-file", str(z), "--write-manifest") == 0
+    admin = json.loads((data_dir / "manifest.json").read_text())["admin"]
+    assert all(lvl["status"] == "ok" and "blocker" not in lvl for lvl in admin["levels"])
+    assert admin["vintage"] == "post-2017"
 
-    c = good_collections()
-    c["ADM2"]["features"] = c["ADM2"]["features"][:14]
-    fa.update_manifest(c, {"source": "geoBoundaries gbOpen SLE", "vintage": "pre-2017"})
 
-    admin = json.loads(path.read_text())["admin"]
-    assert admin["status"] == "blocked"
-    assert [lvl["count"] for lvl in admin["levels"]] == [5, 14, 190]
+def test_landing_writes_provenance_that_pins_the_exact_file(monkeypatch, tmp_path, data_dir):
+    blob = archive(raw_set())
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(blob)
+    assert run(monkeypatch, "--from-file", str(z)) == 0
+
+    prov = json.loads((data_dir / "boundaries-provenance.json").read_text())
+    assert prov["sha256"] == hashlib.sha256(blob).hexdigest()
+    assert prov["counts"] == {"ADM1": 5, "ADM2": 16, "ADM3": 167}
+    assert prov["name_corrections"] == [
+        {"pcode": "SL0206", "source": "Fabala", "corrected": "Falaba"}
+    ]
+    assert prov["version"] == "v02"
+    adm2 = json.loads((data_dir / "sle-adm2.geojson").read_text())
+    assert {f["properties"]["name"] for f in adm2["features"]} >= {"Falaba", "Karene"}
+
+
+def test_a_rejected_set_writes_nothing(monkeypatch, tmp_path, data_dir):
+    raw = raw_set()
+    raw["ADM2"] = raw["ADM2"][:14]
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw))
+    before = (data_dir / "manifest.json").read_bytes()
+
+    assert run(monkeypatch, "--from-file", str(z), "--write-manifest") == 2
+    assert not (data_dir / "sle-adm2.geojson").exists()
+    assert not (data_dir / "boundaries-provenance.json").exists()
+    assert (data_dir / "manifest.json").read_bytes() == before
+
+
+def test_an_unreadable_file_fails_cleanly(monkeypatch, tmp_path, data_dir):
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(b"not a zip")
+    assert run(monkeypatch, "--from-file", str(z)) == 1
+    assert not (data_dir / "sle-adm1.geojson").exists()

@@ -84,8 +84,24 @@
                 "description": "What Sierra Leone actually has, post-2017. If count != expected the file is the wrong vintage.",
                 "type": "integer",
                 "minimum": 1
+              },
+              "status": {
+                "description": "Per level, because a boundary set can be current at one level and not another. A blocked level may be drawn for orientation; nothing may publish a per-unit number on it.",
+                "enum": ["ok", "blocked"]
+              },
+              "blocker": {
+                "description": "Present only when this level's status is \"blocked\". Why, in prose a human can act on.",
+                "type": "string",
+                "minLength": 1
               }
-            }
+            },
+            "allOf": [
+              {
+                "$comment": "A blocked level must say why.",
+                "if": { "properties": { "status": { "const": "blocked" } }, "required": ["status"] },
+                "then": { "required": ["blocker"] }
+              }
+            ]
           }
         }
       },
@@ -134,6 +150,11 @@
         "kind": { "enum": ["raster", "vector"] },
         "url": { "type": ["string", "null"] },
         "sourceLayer": { "type": "string", "minLength": 1 },
+        "adminLevel": {
+          "description": "The admin level a per-unit layer's numbers are keyed on. publish.py holds the layer at pending while that level is blocked; a per-unit layer that does not declare one is held while any level is.",
+          "type": "string",
+          "pattern": "^adm[1-9]$"
+        },
         "methods": {
           "description": "Slug of the docs/methods/ page. No layer ships without one.",
           "type": "string",

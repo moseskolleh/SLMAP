@@ -7,9 +7,10 @@ for the public and the press, versioned and citable for research.
 > **Status: pre-alpha.** The architecture is real and the documentation is
 > ahead of the code, which is the right way round. Phase 0 of the roadmap is
 > done — the build works, CI runs on every commit, and there are tests — but
-> **no data layer has shipped yet** (all four are `pending`) and the
-> administrative boundaries are still the wrong vintage, which blocks every
-> per-unit statistic. Read [`ROADMAP.md`](ROADMAP.md) before starting work — it
+> **no data layer has shipped yet** (all four are `pending`). The
+> administrative boundaries are now OCHA COD-AB: provinces and districts are
+> current, so per-district statistics are unblocked; chiefdoms are still
+> pre-2017 and stay blocked. Read [`ROADMAP.md`](ROADMAP.md) before starting work — it
 > lists every known defect and the order to fix them in.
 
 **Not a hydraulic model.** This publishes *observed* flooding — where satellites
@@ -141,7 +142,7 @@ Verified by running it, not by reading it:
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 137 web (Vitest), 103 pipeline (pytest) |
+| Tests | ✅ 153 web (Vitest), 138 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
@@ -149,24 +150,25 @@ Verified by running it, not by reading it:
 | Offline | ✅ shell, manifest and boundaries cached; basemap tiles are not, and the app says so |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
-| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB with p-codes; refuses anything that fails validation |
+| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, pinned by SHA-256; refuses anything that fails validation |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
-| Boundary **data** in `data/` | ⛔ still pre-2017 — run the fetcher where COD-AB is reachable, ROADMAP **1.1** |
+| Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
 | Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
 
 ### Two blockers you must not work around
 
-**The boundaries are the wrong vintage.** geoBoundaries gbOpen SLE returns the
-*pre-2017* structure: 4 provinces, 14 districts, 165 chiefdoms. Sierra Leone has
-5, 16 and 190. North West Province, Falaba and Karene are simply absent. This is
-the join key for every statistic the project will ever publish, and a boundary
-error is *quiet* — everything renders, every number computes, and the map looks
-completely fine. Replace with OCHA COD-AB before publishing any per-unit
-statistic. See [`docs/methods/admin-boundaries.md`](docs/methods/admin-boundaries.md).
+**Chiefdom boundaries are the wrong vintage.** OCHA COD-AB, now in `data/`,
+has the 2017 provinces and districts — 5 and 16, Falaba, Karene and North West
+included — so per-district statistics may be published. Its chiefdom level is
+the 149 pre-2017 chiefdoms, not the 190 Sierra Leone has had since 2017. That
+level is blocked: drawn for orientation, with a warning, and never joined to a
+number. A boundary error is *quiet* — everything renders, every number
+computes, and the map looks completely fine. See
+[`docs/methods/admin-boundaries.md`](docs/methods/admin-boundaries.md).
 
 **`exposure/zonal.py` raises `NotImplementedError` deliberately.** It produces
 the number most likely to be quoted in a headline, and it sits on top of a flood

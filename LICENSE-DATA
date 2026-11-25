@@ -9,7 +9,8 @@ Suggested citation is in CITATION.cff and on each dataset's Zenodo record.
 
 UPSTREAM SOURCES retain their own licences. See docs/methods/ for the
 provenance of every layer. In particular:
-  - geoBoundaries (admin boundaries)  — CC BY 4.0
+  - OCHA COD-AB (admin boundaries)   — CC BY-IGO; attribute OCHA and the
+                                       Government of Sierra Leone
   - Copernicus Sentinel-1 / Sentinel-2 — Copernicus open licence
   - Digital Earth Africa WOfS          — CC BY 4.0
   - WorldPop                           — CC BY 4.0

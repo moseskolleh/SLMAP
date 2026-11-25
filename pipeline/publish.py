@@ -134,16 +134,42 @@ def blocking_reasons(m: dict, layer: dict) -> list[str]:
         reasons.append(f"no methods page at docs/methods/{layer['methods']}.md")
     elif "TO BE WRITTEN" in doc.read_text():
         reasons.append(f"docs/methods/{layer['methods']}.md still says TO BE WRITTEN")
-    if layer["kind"] == "vector" and admin_blocked(m):
-        reasons.append("admin boundaries are the wrong vintage — per-unit numbers are unsafe")
+    if layer["kind"] == "vector":
+        level = layer.get("adminLevel")
+        if level is None and blocked_levels(m):
+            reasons.append(
+                f"admin levels {blocked_levels(m)} are blocked and this per-unit layer "
+                f"does not declare its adminLevel — say which level its numbers are on"
+            )
+        elif level is not None and level_blocked(m, level):
+            reasons.append(
+                f"its numbers are on {level}, and {level} boundaries are blocked — "
+                f"per-unit numbers there are unsafe"
+            )
     return reasons
 
 
-def admin_blocked(m: dict) -> bool:
+def level_blocked(m: dict, level: str) -> bool:
+    """A level is blocked when the whole admin set is, when it says so itself,
+    or when its file is the wrong vintage whatever it says. An unknown level is
+    blocked: there is nothing to join to."""
     a = m["admin"]
-    return a.get("status") == "blocked" or any(
-        l["count"] != l["expected"] for l in a["levels"]
+    lvl = next((l for l in a["levels"] if l["id"] == level), None)
+    return (
+        lvl is None
+        or a.get("status") == "blocked"
+        or lvl.get("status") == "blocked"
+        or lvl["count"] != lvl["expected"]
     )
+
+
+def blocked_levels(m: dict) -> list[str]:
+    return [l["id"] for l in m["admin"]["levels"] if level_blocked(m, l["id"])]
+
+
+def admin_blocked(m: dict) -> bool:
+    """True when any level is blocked."""
+    return bool(blocked_levels(m))
 
 
 def validate(m: dict) -> list[str]:
@@ -247,8 +273,8 @@ def main() -> int:
 
     if admin_blocked(m):
         print(
-            "\n  ADMIN BOUNDARIES BLOCKED — no per-unit statistic may be published.\n"
-            "  See docs/methods/admin-boundaries.md and ROADMAP 1.1."
+            f"\n  ADMIN BOUNDARIES BLOCKED at {blocked_levels(m)} — no per-unit statistic\n"
+            "  may be published on those levels. See docs/methods/admin-boundaries.md."
         )
 
     # --- write, then publish the manifest itself ---------------------------

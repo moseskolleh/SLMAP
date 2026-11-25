@@ -1,63 +1,73 @@
 # Administrative boundaries
 
-**Status:** BLOCKED — do not publish per-unit statistics on the current file.
+**Status:** provinces and districts current; **chiefdoms BLOCKED** — no
+per-chiefdom statistic may be published.
 
-## The problem
+## The question
 
-`pipeline/boundaries/fetch_admin.py` used to pull geoBoundaries gbOpen SLE, and
-what came back was the **pre-2017 administrative structure**. The files
-currently in `data/` are still that vintage:
+*Which administrative unit does this place belong to?*
 
-| Level | geoBoundaries returns | Sierra Leone actually has | Missing |
+Every per-unit number this project will ever publish — people in the flood
+zone by district, a ranking of the worst-affected areas — is a join between a
+raster and these polygons. Get the polygons wrong and the number lands in the
+wrong place.
+
+## Source
+
+**OCHA Common Operational Datasets — Administrative Boundaries (COD-AB)** for
+Sierra Leone, version 02, published on HDX by OCHA's Field Information Services
+from boundaries supplied by the Government of Sierra Leone. Reviewed for
+accuracy and completeness on 30 October 2025.
+
+| Property | Value |
+|---|---|
+| Dataset | [Sierra Leone - Subnational Administrative Boundaries](https://data.humdata.org/dataset/cod-ab-sle) |
+| File | `sle_admin_boundaries.geojson.zip` — the exact file is pinned by SHA-256 in `data/boundaries-provenance.json` |
+| Licence | **CC BY-IGO** — attribute OCHA and the Government of Sierra Leone |
+| Fetched by | `pipeline/boundaries/fetch_admin.py` |
+
+COD-AB is the humanitarian community's reference boundary set and is what NDMA
+and the UN clusters use, so a join to their figures works by construction.
+
+## What landed, and what did not
+
+| Level | Sierra Leone has | COD-AB v02 has | Status |
 |---|---|---|---|
-| ADM1 Province | 4 | 5 | North West Province |
-| ADM2 District | 14 | 16 | Falaba, Karene |
-| ADM3 Chiefdom | 165 | 190 | 25 chiefdoms |
+| ADM1 Province | 5 | 5 | ✅ current |
+| ADM2 District | 16 | 16 | ✅ current |
+| ADM3 Chiefdom | 190 | 167 | ⛔ **blocked** |
 
 Sierra Leone reorganised in 2017: **Falaba** was split from Koinadugu,
 **Karene** from Bombali, and **North West Province** was created from part of
-Northern Province. Chiefdom count rose from 149 to 190 across the same reform.
+Northern Province. The same reform restored 41 chiefdoms that colonial
+administration had merged, taking the count from **149 to 190**.
 
-## Why this matters more than it looks
+COD-AB has the 2017 provinces and districts. Its third level does not have the
+190 chiefdoms. It has 167 units: the 149 pre-2017 chiefdoms, re-parented into
+the 2017 districts, plus city councils and the Western Area's rural districts
+and urban wards. Counted per district, every province-side district holds its
+pre-2017 chiefdoms.
 
-This is the join key for every statistic the project will ever publish. Get it
-wrong and:
+So, as decided on 2026-11-25:
 
-- **Falaba and Karene do not exist.** Two districts of real people report as
-  part of their former parents. Any "district worst affected by flooding"
-  ranking is wrong, and wrong in a way nobody can see from the map.
-- **Population totals silently misallocate.** Exposure counts land in the wrong
-  administrative unit — and that is the number most likely to be quoted.
-- **It will not reconcile with government data.** Stats SL, NDMA and every
-  ministry use the post-2017 structure. A dataset that cannot be joined to
-  official figures is one a Sierra Leonean institution cannot use, which
-  defeats the purpose.
+- **Provinces and districts land, unblocked.** Per-district statistics may be
+  published on them.
+- **Chiefdoms land, blocked.** The file is written — it is still the only
+  chiefdom geometry with p-codes and a correct parent district — and the map
+  can draw it for orientation, with a warning. Nothing may report a figure
+  against it. The reason is in `data/manifest.json`, on the level itself.
+- The blocked state follows the **count**, not a flag. The day COD-AB carries
+  the 190, re-running the fetcher lands chiefdoms unblocked with no code
+  change, and `pipeline/tests/test_boundaries.py` fails its strict-xfail until
+  the marker is removed.
 
-A boundary error is quiet. Everything renders, every number computes, and the
-map looks completely fine. That is what makes it dangerous.
+A source with all 190 chiefdoms — Statistics Sierra Leone, the Electoral
+Commission, or the Ministry of Local Government — is the way to unblock the
+level sooner (ROADMAP 10.8). Do not build one by splitting COD-AB polygons.
 
-## The fix
+## Processing
 
-Use **OCHA Common Operational Datasets — Administrative Boundaries (COD-AB)**
-for Sierra Leone, published on HDX. COD-AB is the humanitarian community's
-reference boundary set, is maintained against the current structure, and is what
-NDMA and the UN clusters already use — so the join to official data works by
-construction.
-
-`pipeline/boundaries/fetch_admin.py` pulls it from the ITOS feature service that
-hosts COD-AB on OCHA's behalf. That route is chosen over the HDX shapefile
-bundle because it is plain HTTP and JSON, so the fetcher stays stdlib-only and
-runs before anyone has installed a GIS stack.
-
-### P-codes are the actual fix
-
-The count is the visible problem. The deeper one is that geoBoundaries has no
-**p-code** — the stable identifier that government and humanitarian data is
-keyed on. Its `shapeID` is not one, and a name is not a key: "Western Area
-Urban" is spelled several ways across published Sierra Leone datasets, so any
-join on a name is a join that silently drops rows.
-
-Every feature written by the fetcher carries four properties and nothing else:
+Every feature is reduced to four properties:
 
 | Property | Meaning |
 |---|---|
@@ -67,42 +77,74 @@ Every feature written by the fetcher carries four properties and nothing else:
 | `level` | `adm1`, `adm2` or `adm3`. |
 
 COD-AB ships a column per language and per level; keeping all of it would
-triple the file size for no benefit. The reduction is recorded in
-`data/boundaries-provenance.json`, written on every fetch alongside the source
-URL, the service layer ids and the fetch date.
+triple the file size for no benefit.
 
-### What is verified on arrival
+**A spelling correction.** COD-AB spells Falaba District "Fabala". The
+fetcher corrects it for display, keyed by p-code (`SL0206`) so the correction
+can only ever touch that unit, and keeps the source spelling on the feature as
+`source_name` and in the provenance file. If upstream fixes the spelling the
+correction becomes a no-op and the fetcher says so.
+
+**Coordinates are rounded to 6 decimal places** (about 0.1 m). COD-AB ships 15
+— nanometres — and the rounding roughly halves every file. Neighbouring units
+share identical source vertices, so their shared edges round identically and
+stay coincident. The fetcher removes the zero-length edges rounding can
+create and refuses a file in which rounding has collapsed any ring.
+
+**The `_em` files are not used.** The bundle also carries an edge-matched
+variant, clipped to agree with neighbouring countries for cartography. OCHA is
+explicit that it does not replace the authoritative set.
+
+The districts file is 0.86 MB of GeoJSON, against 0.32 MB for the simplified
+geoBoundaries file it replaced. That is a real cost on 3G; the fix is vector
+tiles (ROADMAP 1.4), not simplifying the geometry by hand.
+
+## Validation
+
+What is verified on arrival.
 
 The fetcher writes nothing unless all of the following hold. A partial write is
 worse than no write, because it looks like success.
 
-- Counts are exactly 5 / 16 / 190.
-- A unit named **Falaba**, one named **Karene**, and a province matching
-  **North West** are all present. Counting alone would accept a file with
-  sixteen districts, none of them the right ones.
+- Provinces and districts are exactly 5 and 16. Chiefdoms at any other count
+  than 190 land blocked, with the reason.
+- A province matching **North West**, and districts named **Falaba** and
+  **Karene**, are present. Counting alone would accept sixteen districts, none
+  of them the right ones.
 - Every p-code is present and unique.
 - Every ADM2 points at an ADM1 that exists, and every ADM3 at an ADM2 that
-  exists. A dangling parent breaks every roll-up from chiefdom to district,
-  which is how every published statistic gets aggregated.
-- Every feature has a geometry.
+  exists. A dangling parent breaks every roll-up from chiefdom to district.
+- Every feature has a geometry, and no ring has collapsed.
 
 `.github/workflows/ci.yml` runs `pipeline/boundaries/check_vintage.py` on every
-commit, which checks this, not a human. Its job is narrower and blunter: it
-fails when the repository could publish a per-unit statistic on boundaries of
-the wrong vintage — when the manifest's counts disagree with the files on disk,
-or when the counts are wrong and the manifest does not declare itself
-`blocked`. Wrong counts, honestly declared, pass with a warning, because a
-permanently red build is one nobody reads. `publish.py` enforces the other
-half by refusing to promote any layer carrying a per-unit number while the
-manifest is blocked.
+commit. It fails when a level's count disagrees with the file on disk, or when a
+level is the wrong vintage and neither the level nor the whole set is declared
+`blocked` with a reason. `publish.py` refuses to promote a per-unit layer whose
+`adminLevel` is blocked, or one that does not declare its `adminLevel` while
+any level is.
 
-Keep geoBoundaries as the fallback only — `--source geoboundaries`, which
-writes `pcode: null` on every feature rather than emitting a field that looks
-like a key and is not — and only with the vintage stated on the face of the
-map.
+## Known failure modes
+
+- **Chiefdoms are pre-2017.** The central limitation, stated above. A
+  chiefdom drawn on this map may since have been split in two.
+- **Names are not keys.** "Western Area Urban" is spelled several ways across
+  published Sierra Leone datasets; COD-AB itself misspells Falaba. Join on
+  p-codes.
+- **The Western Area is not chiefdoms.** At the third level it is rural
+  districts and urban wards. A "per-chiefdom" table that includes them is
+  comparing different kinds of unit.
+- **Upstream can change under us.** HDX is versioned by date, not pinned by
+  URL. The SHA-256 in the provenance file is what tells a re-run whether the
+  data moved.
 
 ## Do not
 
-Do not hand-patch the missing units by splitting existing polygons. The
-boundaries of Falaba and Karene are legally defined; approximating them would
+Do not hand-patch the missing chiefdoms by splitting existing polygons. The
+boundaries of the 2017 chiefdoms are legally defined; approximating them would
 produce a file that looks authoritative and isn't.
+
+## Citation
+
+OCHA Field Information Services Section, *Sierra Leone - Subnational
+Administrative Boundaries* (COD-AB v02), from the Government of Sierra Leone.
+Humanitarian Data Exchange, CC BY-IGO. https://data.humdata.org/dataset/cod-ab-sle

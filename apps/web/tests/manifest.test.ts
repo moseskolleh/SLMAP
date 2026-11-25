@@ -13,6 +13,8 @@ import {
   SCHEMA_VERSION,
   adminBlocked,
   basemapUrl,
+  levelBlocked,
+  levelBlocker,
   bundledManifest,
   cdnUrl,
   getLayer,
@@ -90,7 +92,16 @@ describe("schema validation refuses bad manifests", () => {
 
   it("rejects admin.status blocked with no explanation", () => {
     const m = clone();
+    m.admin.status = "blocked";
     delete m.admin.blocker;
+    expect(validateManifest(m).length).toBeGreaterThan(0);
+  });
+
+  it("rejects a level blocked with no explanation", () => {
+    const m = clone();
+    const adm3 = m.admin.levels.find((l) => l.id === "adm3")!;
+    expect(adm3.status).toBe("blocked");
+    delete adm3.blocker;
     expect(validateManifest(m).length).toBeGreaterThan(0);
   });
 
@@ -118,25 +129,59 @@ describe("a bad manifest degrades instead of throwing", () => {
     expect(problems.join(" ")).toContain("schemaVersion 99");
   });
 
-  it("reports boundaries of the wrong vintage", () => {
-    // True of the committed manifest today — ROADMAP 1.1.
-    expect(adminBlocked(bundledManifest)).toBe(true);
-    expect(manifestProblems(bundledManifest).join(" ")).toMatch(/2017|administrative/i);
+  it("blocks chiefdoms and nothing else in the committed manifest", () => {
+    // COD-AB landed (ROADMAP 1.1): provinces and districts are the 2017
+    // structure, chiefdoms are still the 149 pre-2017 ones.
+    expect(adminBlocked(bundledManifest)).toBe(false);
+    expect(levelBlocked(bundledManifest, "adm1")).toBe(false);
+    expect(levelBlocked(bundledManifest, "adm2")).toBe(false);
+    expect(levelBlocked(bundledManifest, "adm3")).toBe(true);
+    expect(levelBlocker(bundledManifest, "adm3")).toMatch(/190/);
+    expect(levelBlocker(bundledManifest, "adm2")).toBeUndefined();
   });
 
-  it("reports a count mismatch even when status says ok", () => {
+  it("does not put a declared, per-level gap in the global banner", () => {
+    // The chiefdom warning belongs on the chiefdom level. A banner saying no
+    // figure on the map can be trusted would be false about districts.
+    expect(manifestProblems(bundledManifest)).toEqual([]);
+  });
+
+  it("treats an undeclared count mismatch as the whole set being unsafe", () => {
+    // A level that is the wrong vintage and says it is fine is a data error,
+    // not a known gap. Warn everywhere.
     const m = clone();
-    m.admin.status = "ok";
-    delete m.admin.blocker;
+    const adm2 = m.admin.levels.find((l) => l.id === "adm2")!;
+    adm2.count = 14;
+    expect(adm2.status).toBe("ok");
     expect(adminBlocked(m)).toBe(true);
+    expect(levelBlocked(m, "adm1")).toBe(true);
+    expect(manifestProblems(m).join(" ")).toMatch(/2017|administrative/i);
+  });
+
+  it("blocks every level when the whole set is declared blocked", () => {
+    const m = clone();
+    m.admin.status = "blocked";
+    m.admin.blocker = "All of it is wrong.";
+    expect(levelBlocked(m, "adm2")).toBe(true);
+    expect(levelBlocker(m, "adm2")).toBe("All of it is wrong.");
+    expect(manifestProblems(m)).toContain("All of it is wrong.");
+  });
+
+  it("treats an unknown level as blocked", () => {
+    expect(levelBlocked(bundledManifest, "adm4")).toBe(true);
   });
 
   it("is quiet when nothing is wrong", () => {
     const m = clone();
     m.admin.status = "ok";
     delete m.admin.blocker;
-    for (const l of m.admin.levels) l.count = l.expected;
+    for (const l of m.admin.levels) {
+      l.count = l.expected;
+      l.status = "ok";
+      delete l.blocker;
+    }
     expect(manifestProblems(m)).toEqual([]);
+    expect(levelBlocked(m, "adm3")).toBe(false);
   });
 
   it("flags a ready layer with nowhere to read bytes from", () => {

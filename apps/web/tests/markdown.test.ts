@@ -33,8 +33,59 @@ describe("renderMarkdown over the real methods docs", () => {
     const md = fs.readFileSync(path.join(DOCS, "admin-boundaries.md"), "utf8");
     const html = renderMarkdown(md);
     expect(html).toContain("Administrative boundaries");
-    // Line 7 opens with a single backtick. That is the exact trigger.
     expect(html).toContain("<code>pipeline/boundaries/fetch_admin.py</code>");
+  });
+
+  it.each(docs)("renders every bullet of %s whole, with nothing leaking out", (file) => {
+    // The bug: a bullet wrapped onto an indented line ended at the wrap, the
+    // rest became a stray paragraph, and the next bullet opened a new list.
+    // In the source, an indented continuation line never starts a paragraph.
+    const md = fs.readFileSync(path.join(DOCS, file), "utf8");
+    const html = renderMarkdown(md);
+    for (const line of md.split("\n").filter((l) => /^\s{2,}\S/.test(l))) {
+      expect(html, `"${line.trim()}" became its own paragraph`).not.toContain(
+        `<p>${line.trim().split(" ")[0]}`,
+      );
+    }
+    expect(html).not.toMatch(/<\/ul>\s*<p>[^<]*<\/p>\s*<ul>/);
+  });
+});
+
+describe("wrapped list items", () => {
+  it("joins an indented continuation onto its bullet", () => {
+    const html = renderMarkdown("- **Dense urban.** SAR backscatter in built-up areas\n  is unreliable.\n- Next.");
+    expect(html).toBe(
+      "<ul><li><strong>Dense urban.</strong> SAR backscatter in built-up areas is unreliable.</li><li>Next.</li></ul>",
+    );
+  });
+
+  it("joins continuations in a numbered list too", () => {
+    const html = renderMarkdown("1. First item\n   continues here.\n2. Second.");
+    expect(html).toBe("<ol><li>First item continues here.</li><li>Second.</li></ol>");
+  });
+
+  it("still ends the list at a blank line", () => {
+    const html = renderMarkdown("- One\n  two.\n\nA paragraph.");
+    expect(html).toBe("<ul><li>One two.</li></ul>\n<p>A paragraph.</p>");
+  });
+
+  it("does not treat an unindented line after a bullet as part of it", () => {
+    const html = renderMarkdown("- One.\nNot indented.");
+    expect(html).toBe("<ul><li>One.</li></ul>\n<p>Not indented.</p>");
+  });
+});
+
+describe("a sentence that wraps onto an inline code span", () => {
+  it("stays one paragraph", () => {
+    // Only a three-backtick fence opens a block. The single-backtick rule
+    // split docs/methods/vegetation-anomaly.md mid-sentence.
+    const html = renderMarkdown("Where the baseline count\n`n_baseline` is low, it is soft.");
+    expect(html).toBe("<p>Where the baseline count <code>n_baseline</code> is low, it is soft.</p>");
+  });
+
+  it("still ends a paragraph at a code fence", () => {
+    const html = renderMarkdown("Some text\n```\ncode\n```");
+    expect(html).toBe("<p>Some text</p>\n<pre><code>code</code></pre>");
   });
 });
 

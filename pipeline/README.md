@@ -9,7 +9,7 @@ pip install -r pipeline/requirements.txt
 
 | Script | Does | State |
 |---|---|---|
-| `boundaries/fetch_admin.py` | geoBoundaries ADM1/2/3 | **works, stdlib only** |
+| `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
 | `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
 | `vegetation/ndvi_anomaly.py` | NDVI z-score vs seasonal baseline | drafted, build after cron proven |
 | `exposure/zonal.py` | People in the flood zone | deliberately unimplemented |

@@ -26,29 +26,32 @@
         "id": "adm1",
         "label": "Province",
         "sourceLayer": "adm1",
-        "count": 4,
-        "expected": 5
+        "count": 5,
+        "expected": 5,
+        "status": "ok"
       },
       {
         "id": "adm2",
         "label": "District",
         "sourceLayer": "adm2",
-        "count": 14,
-        "expected": 16
+        "count": 16,
+        "expected": 16,
+        "status": "ok"
       },
       {
         "id": "adm3",
         "label": "Chiefdom",
         "sourceLayer": "adm3",
-        "count": 165,
-        "expected": 190
+        "count": 167,
+        "expected": 190,
+        "status": "blocked",
+        "blocker": "Chiefdoms are not yet the current structure. Sierra Leone has 190 chiefdoms since the 2017 reorganisation; the authoritative boundary set (OCHA COD-AB) still carries the 149 pre-2017 chiefdoms, re-parented into the 2017 districts. Per-chiefdom statistics must not be published until a source with all 190 exists. See docs/methods/admin-boundaries.md."
       }
     ],
-    "source": "geoBoundaries gbOpen SLE",
-    "licence": "CC BY 4.0",
-    "vintage": "pre-2017",
-    "blocker": "Counts do not match the current administrative structure. geoBoundaries gbOpen SLE predates the 2017 reorganisation: it is missing North West Province, the districts of Falaba and Karene, and 25 chiefdoms. Replace with OCHA COD-AB before publishing any per-unit statistic. See docs/methods/admin-boundaries.md",
-    "status": "blocked"
+    "source": "OCHA COD-AB via HDX; boundaries by the Government of Sierra Leone",
+    "licence": "CC BY-IGO",
+    "vintage": "2017 provinces and districts; pre-2017 chiefdoms",
+    "status": "ok"
   },
   "layers": [
     {
