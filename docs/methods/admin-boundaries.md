@@ -22,7 +22,7 @@ accuracy and completeness on 30 October 2025.
 | Property | Value |
 |---|---|
 | Dataset | [Sierra Leone - Subnational Administrative Boundaries](https://data.humdata.org/dataset/cod-ab-sle) |
-| File | `sle_admin_boundaries.geojson.zip` — the exact file is pinned by SHA-256 in `data/boundaries-provenance.json` |
+| File | `sle_admin_boundaries.geojson.zip` — the exact file landed is recorded by SHA-256 in `data/boundaries-provenance.json` |
 | Licence | **CC BY-IGO** — attribute OCHA and the Government of Sierra Leone |
 | Fetched by | `pipeline/boundaries/fetch_admin.py` |
 
@@ -57,9 +57,9 @@ So, as decided on 2026-11-25:
   can draw it for orientation, with a warning. Nothing may report a figure
   against it. The reason is in `data/manifest.json`, on the level itself.
 - The blocked state follows the **count**, not a flag. The day COD-AB carries
-  the 190, re-running the fetcher lands chiefdoms unblocked with no code
-  change, and `pipeline/tests/test_boundaries.py` fails its strict-xfail until
-  the marker is removed.
+  the 190, re-running the fetcher lands chiefdoms unblocked with no change to
+  the fetcher. The tests that record today's blocked state then fail on
+  purpose and must be updated in the same commit — see below.
 
 A source with all 190 chiefdoms — Statistics Sierra Leone, the Electoral
 Commission, or the Ministry of Local Government — is the way to unblock the
@@ -76,8 +76,10 @@ Every feature is reduced to four properties:
 | `parent` | The parent unit's p-code. `null` at ADM1. |
 | `level` | `adm1`, `adm2` or `adm3`. |
 
-COD-AB ships a column per language and per level; keeping all of it would
-triple the file size for no benefit.
+COD-AB ships a column per language and per level, most of them empty for
+Sierra Leone. They are dropped so that the p-code is the only key a consumer
+can find. Keeping them would add under 1% to the province and district files
+and about 5% to the chiefdoms.
 
 **A spelling correction.** COD-AB spells Falaba District "Fabala". The
 fetcher corrects it for display, keyed by p-code (`SL0206`) so the correction
@@ -89,7 +91,11 @@ correction becomes a no-op and the fetcher says so.
 — nanometres — and the rounding roughly halves every file. Neighbouring units
 share identical source vertices, so their shared edges round identically and
 stay coincident. The fetcher removes the zero-length edges rounding can
-create and refuses a file in which rounding has collapsed any ring.
+create, and refuses a file in which rounding has left a ring with fewer than
+four positions, a repeated vertex, or no area. A vertex rounded onto another
+edge of its own ring is not detected — that needs a segment test too slow for
+pure Python on rings this size — and the landed files were checked for it once,
+externally, and have none.
 
 **The `_em` files are not used.** The bundle also carries an edge-matched
 variant, clipped to agree with neighbouring countries for cartography. OCHA is
@@ -114,7 +120,13 @@ worse than no write, because it looks like success.
 - Every p-code is present and unique.
 - Every ADM2 points at an ADM1 that exists, and every ADM3 at an ADM2 that
   exists. A dangling parent breaks every roll-up from chiefdom to district.
-- Every feature has a geometry, and no ring has collapsed.
+- Every feature has a geometry, and no ring has collapsed to fewer than four
+  positions, a repeated vertex, or zero area.
+- A level that lands blocked has at least as many units as Sierra Leone had
+  before 2017 (149 chiefdoms). Fewer is a broken file, not an older vintage,
+  and is refused.
+- Every archive member is a GeoJSON FeatureCollection, and the admin level ids
+  in the manifest are unique.
 
 `.github/workflows/ci.yml` runs `pipeline/boundaries/check_vintage.py` on every
 commit. It fails when a level's count disagrees with the file on disk, or when a
@@ -134,8 +146,30 @@ any level is.
   districts and urban wards. A "per-chiefdom" table that includes them is
   comparing different kinds of unit.
 - **Upstream can change under us.** HDX is versioned by date, not pinned by
-  URL. The SHA-256 in the provenance file is what tells a re-run whether the
-  data moved.
+  URL. The fetcher compares the file's SHA-256 with the one recorded last time
+  and says loudly when it has changed; it does not refuse, because upstream
+  corrections are the point of re-fetching. Review `git diff data/` before
+  committing a changed landing.
+
+## When COD-AB carries the 190
+
+Re-run `python3 pipeline/boundaries/fetch_admin.py --write-manifest`. The
+chiefdom level lands `ok` with no change to the fetcher. These tests pin
+today's blocked state and must be updated in the same commit — they fail on
+purpose so the change cannot be made by accident:
+
+- `pipeline/tests/test_boundaries.py`: delete the strict-xfail on
+  `test_chiefdoms_are_the_current_vintage`; update
+  `test_chiefdoms_are_blocked_and_districts_are_not` and the `blocked_levels`
+  assertion in `test_provenance_records_exactly_what_was_landed`.
+- `pipeline/tests/test_manifest.py`: the "a level blocked with no
+  explanation" case.
+- `pipeline/tests/test_publish.py`: the tests that hold a layer on `adm3`.
+- `apps/web/tests/manifest.test.ts`: "blocks chiefdoms and nothing else" and
+  "rejects a level blocked with no explanation".
+
+Then update this page, `MAY_LAND_BLOCKED`'s reason in `fetch_admin.py` if it
+is still needed at all, and ROADMAP 1.1.
 
 ## Do not
 

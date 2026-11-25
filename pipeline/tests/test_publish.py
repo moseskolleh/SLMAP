@@ -114,6 +114,38 @@ def test_an_unknown_level_is_blocked(manifest):
     assert publish.level_blocked(manifest, "adm4") is True
 
 
+def test_a_duplicated_level_id_fails_closed(manifest):
+    """A shadow "ok" entry ahead of the real, blocked one must not unblock it.
+    The second review's case: before this, a per-chiefdom layer was promoted."""
+    m = json.loads(json.dumps(manifest))
+    shadow = {"id": "adm3", "label": "Chiefdom", "sourceLayer": "adm3",
+              "count": 190, "expected": 190, "status": "ok"}
+    m["admin"]["levels"].insert(2, shadow)
+    assert publish.level_blocked(m, "adm3") is True
+    assert publish.blocked_levels(m) == ["adm3"]
+    reasons = publish.blocking_reasons(m, per_unit_layer(m, adminLevel="adm3"))
+    assert reasons
+
+
+def test_an_undeclared_mismatch_blocks_every_level(manifest):
+    """A level that is the wrong vintage and says it is fine is a data error,
+    not a known gap — the same rule the app applies."""
+    m = json.loads(json.dumps(manifest))
+    adm2 = next(l for l in m["admin"]["levels"] if l["id"] == "adm2")
+    adm2["count"] = 14
+    assert publish.level_blocked(m, "adm1") is True
+    assert publish.blocked_levels(m) == ["adm1", "adm2", "adm3"]
+
+
+def test_the_exposure_layer_declares_the_district_level(manifest):
+    """Its methods page says it publishes per district; the manifest must say
+    so too, or publish.py holds it for not saying."""
+    exposure = next(l for l in manifest["layers"] if l["id"] == "population-exposure")
+    assert exposure["adminLevel"] == "adm2"
+    assert not any("adminLevel" in r or "boundaries" in r
+                   for r in publish.blocking_reasons(manifest, exposure))
+
+
 def test_a_level_whose_count_is_wrong_is_blocked_whatever_it_says(manifest):
     m = json.loads(json.dumps(manifest))
     adm2 = next(l for l in m["admin"]["levels"] if l["id"] == "adm2")

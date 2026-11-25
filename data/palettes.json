@@ -1,0 +1,31 @@
+{
+  "$comment": "THE colour ramps, and the only copy of them. apps/web/src/lib/palettes.ts imports this file for the legend; pipeline/palettes.py reads it to colour raster tiles. The two must agree to the pixel or the legend describes a map that is not on screen. Stops are spread evenly across a layer's manifest `domain` and interpolated per channel in gamma-encoded sRGB, exactly as a CSS linear-gradient with unpositioned legacy-hex stops is. Stops must stay legacy #rrggbb: an oklch() or lab() stop would switch browsers to Oklab interpolation and the tiles would no longer match.",
+  "interpolation": "srgb",
+  "sequential": [
+    "water",
+    "terrain"
+  ],
+  "palettes": {
+    "water": [
+      "#f0f9ff",
+      "#bae6fd",
+      "#7dd3fc",
+      "#0ea5e9",
+      "#0369a1"
+    ],
+    "terrain": [
+      "#1a4d2e",
+      "#4f772d",
+      "#90a955",
+      "#ecf39e",
+      "#ffffff"
+    ],
+    "diverging": [
+      "#8c510a",
+      "#d8b365",
+      "#f5f5f5",
+      "#5ab4ac",
+      "#01665e"
+    ]
+  }
+}

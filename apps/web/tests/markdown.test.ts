@@ -42,12 +42,12 @@ describe("renderMarkdown over the real methods docs", () => {
     // In the source, an indented continuation line never starts a paragraph.
     const md = fs.readFileSync(path.join(DOCS, file), "utf8");
     const html = renderMarkdown(md);
-    for (const line of md.split("\n").filter((l) => /^\s{2,}\S/.test(l))) {
-      expect(html, `"${line.trim()}" became its own paragraph`).not.toContain(
-        `<p>${line.trim().split(" ")[0]}`,
-      );
-    }
-    expect(html).not.toMatch(/<\/ul>\s*<p>[^<]*<\/p>\s*<ul>/);
+    // A continuation that leaked out of its list item keeps its indent, so it
+    // opens a paragraph with whitespace. Checked to fail on the old renderer
+    // for five of the methods pages and to pass on this one.
+    // (A paragraph between two lists is legitimate Markdown, so the split is
+    // detected by the leftover indent, not by the shape of the HTML around it.)
+    expect(html, "an indented continuation became its own paragraph").not.toMatch(/<p>\s/);
   });
 });
 

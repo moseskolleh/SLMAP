@@ -356,7 +356,7 @@ does not see them. Move or duplicate to the root.
 > **Landed for provinces and districts; chiefdoms blocked.** The ITOS feature
 > service the fetcher was written for no longer answers, so `fetch_admin.py`
 > now reads COD-AB from HDX — still stdlib-only, from the GeoJSON bundle,
-> pinned by SHA-256 in `data/boundaries-provenance.json`, with `--from-file` for
+> recorded by SHA-256 in `data/boundaries-provenance.json`, with `--from-file` for
 > a machine with no route to HDX. COD-AB v02 (reviewed 30 October 2025) has the
 > 2017 provinces and districts, **5 and 16**. Its third level is **not** the 190
 > chiefdoms: it is 167 units — the 149 pre-2017 chiefdoms re-parented into the
@@ -366,7 +366,11 @@ does not see them. Move or duplicate to the root.
 > COD-AB carries 190 a re-run unblocks it. COD-AB spells Falaba "Fabala"; that
 > is corrected by p-code, with the source spelling kept. Licence is CC BY-IGO,
 > recorded in `LICENSE-DATA`. **Remaining:** a source with all 190 chiefdoms
-> (10.8).
+> (10.8). A second review hardened the landing: duplicate level ids fail the
+> gate, an undeclared mismatch blocks every level in Python as it does in the
+> app, a short or malformed chiefdom file is refused rather than landed blocked,
+> rings collapsed to zero area are caught, and a changed source file is
+> reported.
 
 **Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
 
@@ -909,6 +913,11 @@ Institutional adoption is what turns this from a side project into
 infrastructure — and COD-AB boundaries (1.1) are precisely what makes the data
 joinable to theirs. Approach once one layer is validated and published, not
 before: the conversation goes better with a working map than with a roadmap.
+
+Separately, and not gated on a published layer: ask Statistics Sierra Leone,
+the Electoral Commission and the Ministry of Local Government for chiefdom
+boundaries covering all 190 chiefdoms, with p-codes. It is the only way to
+unblock the chiefdom level (1.1) before OCHA's COD-AB carries the 190.
 
 ---
 

@@ -80,6 +80,11 @@ MAY_LAND_BLOCKED = {
     ),
 }
 
+# Fewer units than this is a broken file, not an older vintage, and is refused
+# rather than landed blocked. 149 is the pre-2017 chiefdom count: an empty
+# archive member or an error object must never pass as "the old chiefdoms".
+MIN_BLOCKED_COUNT = {"ADM3": 149}
+
 # The 2017 reorganisation, as a presence check on names after correction.
 # Counting alone would accept a file with the right number of wrong units.
 MUST_CONTAIN = {
@@ -198,7 +203,9 @@ def read_archive(blob: bytes) -> dict[str, list[dict]]:
     for level in LEVELS:
         member = member_for(names, int(level[-1]))
         gj = json.loads(z.read(member))
-        raw[level] = gj.get("features", [])
+        if not isinstance(gj, dict) or not isinstance(gj.get("features"), list):
+            raise RuntimeError(f"{member} is not a GeoJSON FeatureCollection")
+        raw[level] = gj["features"]
     return raw
 
 
@@ -228,11 +235,34 @@ def round_geometry(geom: dict | None, ndigits: int = COORD_DECIMALS) -> dict | N
     return {"type": geom["type"], "coordinates": round_coords(geom["coordinates"], ndigits)}
 
 
+def _twice_area(ring: list, ndigits: int = COORD_DECIMALS) -> int:
+    """Twice the ring's signed area, exactly, on the rounded integer grid."""
+    s = 10**ndigits
+    pts = [(round(p[0] * s), round(p[1] * s)) for p in ring]
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:], strict=False))
+
+
 def degenerate(geom: dict) -> bool:
-    """A polygon ring needs four positions, first equal to last. Rounding that
-    collapses one has destroyed a unit, however small."""
+    """True if rounding has collapsed any ring: fewer than four positions, not
+    closed, a vertex repeated other than the closing one, or no area at all —
+    or if there are no rings to begin with.
+
+    A vertex rounded onto another edge of its own ring is NOT detected: that
+    needs a segment test per vertex, too slow in pure Python for rings of tens
+    of thousands of vertices. The landed files were checked for it once,
+    externally, and had none.
+    """
     polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
-    return any(len(ring) < 4 or ring[0] != ring[-1] for poly in polys for ring in poly)
+    if not polys or any(not poly for poly in polys):
+        return True
+    return any(
+        len(ring) < 4
+        or ring[0] != ring[-1]
+        or len({tuple(p) for p in ring[:-1]}) != len(ring) - 1
+        or _twice_area(ring) == 0
+        for poly in polys
+        for ring in poly
+    )
 
 
 def _first(props: dict, *keys: str):
@@ -246,9 +276,10 @@ def normalise(feature: dict, level: str) -> dict:
     """Reduce COD-AB's property soup to the fields the rest of the project
     uses, and fail loudly if the p-code is not there.
 
-    COD-AB ships a column per language and per level. Keeping all of it would
-    triple the file for no benefit; keeping none of the p-codes would throw
-    away the only stable key. Names are kept for display only — never join on
+    COD-AB ships a column per language and per level, most of them empty for
+    Sierra Leone. They are dropped so that the p-code is the only key a
+    consumer can find; keeping none of the p-codes would throw away the only
+    stable key. Names are kept for display only — never join on
     them. Accepts the current HDX schema (adm2_pcode / adm2_name) and the
     older ones (ADM2_PCODE / ADM2_EN, admin2Pcode / admin2Name_en).
     """
@@ -331,7 +362,7 @@ def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
     for level, expected in EXPECTED.items():
         feats = collections[level]["features"]
         if len(feats) != expected:
-            if level in MAY_LAND_BLOCKED:
+            if level in MAY_LAND_BLOCKED and len(feats) >= MIN_BLOCKED_COUNT[level]:
                 blocked[level] = MAY_LAND_BLOCKED[level]
             else:
                 problems.append(f"{level}: got {len(feats)} features, expected {expected}")
@@ -357,8 +388,8 @@ def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
             thin = sorted(f["properties"]["pcode"] for f in feats if degenerate(f["geometry"]))
             if thin:
                 problems.append(
-                    f"{level}: rings with fewer than 4 positions after rounding to "
-                    f"{COORD_DECIMALS} decimals: {thin[:5]}"
+                    f"{level}: rings collapsed by rounding to {COORD_DECIMALS} decimals "
+                    f"(too few positions, a repeated vertex, or zero area): {thin[:5]}"
                 )
 
     # Every child must point at a parent that exists. A dangling parent means
@@ -384,6 +415,20 @@ def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
 
 
 # --- output -----------------------------------------------------------------
+
+
+def source_changed(digest: str) -> str | None:
+    """The previous landing's SHA-256, if it differs from this one.
+
+    HDX is versioned by date, not pinned by URL, so the hash recorded last time
+    is what says whether the data moved. A change is not refused — upstream
+    corrections are the point of re-fetching — but it is never silent.
+    """
+    try:
+        old = json.loads((DATA / "boundaries-provenance.json").read_text()).get("sha256")
+    except (OSError, ValueError):
+        return None
+    return old if old and old != digest else None
 
 
 def write(collections: dict[str, dict], provenance: dict) -> None:
@@ -482,12 +527,20 @@ def main() -> int:
     for note in stale_corrections(collections):
         print(f"  ! name correction no longer needed — {note}")
 
+    digest = hashlib.sha256(blob).hexdigest()
+    previous = source_changed(digest)
+    if previous:
+        print(
+            f"  ! the source file has changed since the last landing: sha256 {previous}\n"
+            f"    -> {digest}. Review `git diff data/` before committing."
+        )
+
     provenance = {
         "source": "OCHA Common Operational Datasets — Administrative Boundaries (COD-AB)",
         "attribution": ATTRIBUTION,
         "licence": LICENCE,
         **source,
-        "sha256": hashlib.sha256(blob).hexdigest(),
+        "sha256": digest,
         "version": next(
             (f["properties"].get("version") for f in raw["ADM1"] if f.get("properties")),
             None,

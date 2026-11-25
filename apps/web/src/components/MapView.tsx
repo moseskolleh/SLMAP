@@ -10,8 +10,8 @@ import { basemapUrl, cdnUrl, getLayer, levelBlocked, usingDemoBasemap } from "@/
 import { useManifest } from "@/lib/manifest-context";
 import type { AdminLevelId, ViewState } from "@/lib/url-state";
 
-/** What a click on a boundary hands back. `pcode` is null on the
- *  geoBoundaries fallback, which has no p-codes — see ROADMAP 1.1. */
+/** What a click on a boundary hands back. COD-AB gives every unit a p-code;
+ *  `pcode` is nullable only as a guard against a feature without one. */
 export interface AdminUnit {
   pcode: string | null;
   name: string;
@@ -197,9 +197,11 @@ export default function MapView({ view, onMove, onSelectUnit }: Props) {
       m.addSource(ADMIN_SOURCE, {
         type: "geojson",
         data: `/api/boundaries/${level}`,
-        // The fallback file may have no p-codes to promote, so let MapLibre
-        // assign ids. Feature state needs an id; it does not need a good one.
-        generateId: true,
+        // The committed COD-AB files carry a unique pcode on every feature
+        // (fetch_admin.py refuses a file that does not), so key feature state
+        // on it, as the PMTiles path does. The selected unit is held in the
+        // URL as a p-code; with generated ids its highlight matched nothing.
+        promoteId: "pcode",
         attribution: manifest.admin.source,
       });
     }
@@ -275,8 +277,8 @@ export default function MapView({ view, onMove, onSelectUnit }: Props) {
       const props = e.features?.[0]?.properties;
       if (!props) return;
       onSelectUnitRef.current({
-        // geoBoundaries writes shapeName and has no p-code; the COD-AB fetcher
-        // normalises to name/pcode. Read either — ROADMAP 1.1.
+        // fetch_admin.py normalises COD-AB to name/pcode. shapeName is a
+        // leftover guard for boundary files that predate it.
         pcode: (props.pcode as string) ?? null,
         name: (props.name as string) ?? (props.shapeName as string) ?? "",
         level: (props.level as AdminLevelId) ?? view.admin ?? "adm2",
