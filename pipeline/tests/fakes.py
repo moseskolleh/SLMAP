@@ -147,6 +147,8 @@ class FakeS3:
              **fields) -> S3Object:
         """Put an object in the bucket without recording a call, as if an
         earlier run had published it."""
+        if "Metadata" in fields:
+            fields["Metadata"] = {k.lower(): v for k, v in fields["Metadata"].items()}
         obj = S3Object(body=body, LastModified=last_modified or self._tick(), **fields)
         self.objects[key] = obj
         return obj
@@ -199,10 +201,14 @@ class FakeS3:
     def delete_objects(self, *, Bucket, Delete):
         keys = [o["Key"] for o in Delete["Objects"]]
         self._record("delete_objects", Bucket=Bucket, Keys=keys)
+        if not 1 <= len(keys) <= 1000:
+            raise _client_error("MalformedXML", "DeleteObjects takes 1 to 1000 keys",
+                                "DeleteObjects", 400)
         for k in keys:
             # S3 reports a missing key as deleted, not as an error.
             self.objects.pop(k, None)
-        return {"Deleted": [{"Key": k} for k in keys], "Errors": []}
+        # Quiet mode reports only failures, and there are none here.
+        return {} if Delete.get("Quiet") else {"Deleted": [{"Key": k} for k in keys]}
 
     def list_objects_v2(self, *, Bucket, Prefix="", ContinuationToken=None, MaxKeys=1000):
         self._record("list_objects_v2", Bucket=Bucket, Prefix=Prefix,

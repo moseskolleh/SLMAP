@@ -182,15 +182,19 @@ def test_main_refuses_without_a_staging_bucket(monkeypatch, capsys):
     assert "GCS_STAGING_BUCKET" in capsys.readouterr().err
 
 
-def test_main_ignores_the_test_runners_argv(monkeypatch, capsys):
+def test_main_ignores_the_test_runners_argv(monkeypatch):
     """main() with no arguments means no arguments, never sys.argv. Inside
     pytest that is pytest's own command line: parsed, '--weird' would end the
-    call with exit 2 instead of the refusal the test above checks for."""
+    call with SystemExit(2). The config is set so the call gets as far as
+    argparse, and `ee` is made unimportable, so getting past argparse shows
+    up as ImportError instead. (With the config unset, main() returns before
+    argparse runs, and the test would pass whatever it parsed.)"""
     monkeypatch.setattr(sys, "argv", ["pytest", "-q", "--weird"])
     monkeypatch.setattr(C, "GEE_PROJECT", "some-project")
-    monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "")
-    assert wofs.main() == 1
-    assert "GCS_STAGING_BUCKET" in capsys.readouterr().err
+    monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "some-bucket")
+    monkeypatch.setitem(sys.modules, "ee", None)
+    with pytest.raises(ImportError):
+        wofs.main()
 
 
 def test_an_unknown_flag_is_refused_before_earth_engine(monkeypatch):
