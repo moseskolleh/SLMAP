@@ -22,7 +22,10 @@ mercantile>=1.2.1
 exactextract>=0.2.0
 
 # object storage (S3-compatible — points at Cloudflare R2)
-boto3>=1.35.0
+# 1.36+: r2.client() passes botocore Config(request_checksum_calculation=...,
+# response_checksum_validation=...), which older botocore rejects with
+# TypeError. boto3 1.36 pins botocore 1.36, so this floor covers both.
+boto3>=1.36.0
 
 # utilities
 requests>=2.32.0

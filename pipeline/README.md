@@ -54,13 +54,51 @@ python3 pipeline/publish.py --dry-run   # say what would happen
 python3 pipeline/publish.py             # do it
 ```
 
-It walks `pipeline/out/`, matches each file to the manifest entry it belongs to
-**by filename** — `flood-frequency.pmtiles` belongs to the layer with id
-`flood-frequency`; `sle-admin.pmtiles`, `sierra-leone-basemap.pmtiles` and
-`stats.json` are the three non-layer artefacts — uploads each one, and writes
-the URL the upload returned into the manifest. A file nobody claims is reported
-as an orphan and not uploaded, because an artefact with no manifest entry is
-invisible to the app and is almost always a naming mistake.
+It walks `pipeline/out/` and matches each file to the manifest entry it belongs
+to **by name and place**:
+
+| In `pipeline/out/` | Is | Goes into the manifest as |
+|---|---|---|
+| `<id>.pmtiles` | a layer's tiles | the layer's `url` |
+| `downloads/<id>.tif` | a layer's download, a COG (ROADMAP 7.4) | the layer's `downloads` |
+| `sle-admin.*`, `sierra-leone-basemap.*`, `stats.*` | the three artefacts that are not layers | `admin`, `basemap`, `stats` |
+
+A file named for a layer anywhere else — a top-level `flood-frequency.tif`,
+`sub/flood-frequency.pmtiles` — is refused: it was meant for that layer and
+would otherwise silently not ship. So are two files for one entry. A file
+nobody claims is reported as an orphan and not uploaded, because an artefact
+with no manifest entry is invisible to the app and is almost always a naming
+mistake; `--fail-on-orphans` makes it an error.
+
+Before anything is uploaded — and in a dry run, which needs no credentials —
+every artefact is checked. Every `.pmtiles` must be a PMTiles v3 archive. A
+raster layer's tiles must be PNG, and the `slmap` block the tiler writes into
+their metadata must carry exactly the palette, domain and unit the manifest
+gives the layer, which are what the legend draws: edit the domain or a colour
+stop and the tiles must be rendered again before they can ship. The app
+draws the legend of the first entry with a layer's id, whichever entry the
+tiles were checked against, so a manifest listing one id twice is refused. A
+download must be published with its layer's tiles, and its own tags must name
+the layer, carry the data licence and the same source digest as the tiles, so
+the file a reader downloads holds the numbers the map draws. It must also pass
+rio-cogeo's strict COG validation, since the manifest calls it a COG and
+readers fetch it by Range request. Reading the tags needs rasterio and
+rio-cogeo, which are imported only when a download is present.
+
+Each artefact is uploaded to a key named for its content —
+`flood-frequency.<first 16 hex of its sha256>.pmtiles` — and never
+overwritten. PMTiles and COGs are read with HTTP Range requests, so bytes
+changing under a key a reader is part-way through would draw a map that is
+neither version; under content keys, the manifest switches every reader to the
+new files in one write, and the previous version stays on R2 to roll back to.
+A key that already holds the same bytes is skipped, so a re-run uploads
+nothing new; one holding different bytes stops the run. Every upload is read
+back (size and sha256) before `manifest.json` moves. Afterwards each published
+layer's older versions are pruned to the live one plus `R2_KEEP_PREVIOUS`
+(`--no-prune` keeps them all). The version the replaced manifest named is
+always the first of those kept, whatever its age: readers go on using it long
+after the switch, and after a rollback, or a run whose artefacts went up but
+whose manifest did not, newer keys on R2 are not the ones readers are on.
 
 A successful upload is necessary but not sufficient for `status: "ready"`. The
 three machine-checkable items from the roadmap's definition of done are
@@ -70,8 +108,19 @@ the right vintage. A layer that fails any of them is uploaded and **held at
 `pending`**, with the reason printed. That is the normal, correct outcome for a
 layer that has not earned publication yet.
 
-Finally it validates the whole manifest against `data/manifest.schema.json` and
-refuses to write anything if it fails, then uploads `manifest.json` itself —
-which is what `apps/web` fetches at runtime through `/api/manifest`. Without
-that last step the app keeps serving whatever was committed at build time and
-the decoupling is theatre.
+The whole manifest is validated against `data/manifest.schema.json` before
+anything is uploaded, and nothing goes up if it fails. `manifest.json` itself
+goes last — it is what `apps/web` fetches at runtime through `/api/manifest` —
+and is read back; `data/manifest.json` is then written with the same bytes.
+R2 serves it with `max-age=300`, but that bounds only clients that fetch it
+directly: `/api/manifest` caches it for an hour (`revalidate = 3600`,
+`s-maxage=3600`) with `stale-while-revalidate=86400`, and an open tab keeps the
+manifest it loaded. Without that upload the app keeps serving
+whatever was committed at build time and the decoupling is theatre.
+
+A real run refuses to start (exit 5) while `CDN_BASE` is the placeholder or
+anything but an absolute `https://` URL (a variable set but empty included),
+`R2_ENDPOINT` is unset, or `jsonschema` is missing. Exit 4 is a refused
+artefact, 3 a manifest that would not validate — all three before any upload.
+Exit 1 is a failed upload or prune, or a live manifest that could not be read
+before the switch, and the message says whether the new manifest went live.

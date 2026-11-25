@@ -23,6 +23,20 @@ export const SCHEMA_VERSION = 1;
 export type Lang = "en" | "kri";
 export type Localised = Record<Lang, string>;
 
+/** A file behind a layer that a reader can download (ROADMAP 7.4). Written
+ *  by publish.py only beside the tiles in `url` it was published with, and
+ *  carrying its licence and citation in its own metadata. Nothing renders
+ *  these yet. */
+export interface LayerDownload {
+  /** Resolved against `cdn` with `cdnUrl`, like the layer's url. */
+  url: string;
+  format: "COG" | "GeoJSON" | "CSV";
+  bytes: number;
+  /** Of the whole file, lower-case hex. */
+  sha256: string;
+  licence: string;
+}
+
 export interface Layer {
   id: string;
   title: Localised;
@@ -41,6 +55,7 @@ export interface Layer {
    *  honest about what isn't built instead of hiding it. */
   status: "ready" | "pending" | "retired";
   citation: string | null;
+  downloads?: LayerDownload[];
 }
 
 export interface AdminLevel {
@@ -124,6 +139,17 @@ export function manifestProblems(m: Manifest): string[] {
     if (l.status === "ready" && !l.url) {
       problems.push(`Layer "${l.id}" is marked ready but has no URL, so it cannot be drawn.`);
     }
+  }
+
+  // getLayer takes the first entry with an id, so the Legend draws that
+  // entry's palette and domain whichever entry the tiles were rendered for.
+  // publish.py refuses such a manifest; one edited by hand still gets here.
+  const ids = m.layers.map((l) => l.id);
+  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) {
+    problems.push(
+      `Layer "${id}" is listed more than once in the manifest. Which entry its tiles ` +
+        `belong to cannot be known, so its legend may not describe what is on the map.`,
+    );
   }
 
   return problems;

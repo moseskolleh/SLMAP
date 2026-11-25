@@ -82,3 +82,77 @@ def test_schema_rejects(schema, manifest, mutate, why):
     broken = json.loads(json.dumps(manifest))
     mutate(broken)
     assert errors(schema, broken), f"schema accepted {why}"
+
+
+# --- downloads, ROADMAP 7.4 -----------------------------------------------------
+
+DOWNLOAD = {
+    "url": "downloads/flood-frequency.0123456789abcdef.tif",
+    "format": "COG",
+    "bytes": 123456,
+    "sha256": "ab" * 32,
+    "licence": "CC BY 4.0",
+}
+
+
+def layer(m: dict, lid: str) -> dict:
+    return next(l for l in m["layers"] if l["id"] == lid)
+
+
+def with_download(manifest: dict, lid: str = "flood-frequency", **change) -> dict:
+    m = json.loads(json.dumps(manifest))
+    layer(m, lid)["url"] = f"{lid}.0123456789abcdef.pmtiles"
+    layer(m, lid)["downloads"] = [{**DOWNLOAD, **change}]
+    return m
+
+
+def cleared(manifest: dict, lid: str = "flood-frequency", *, drop: str | None = None) -> dict:
+    """A copy in which this layer has passed the definition-of-done gate,
+    less the field `drop`."""
+    m = json.loads(json.dumps(manifest))
+    layer(m, lid).update(status="ready", url=f"{lid}.0123456789abcdef.pmtiles",
+                         updated="2026-11-06T09:00:00+00:00", citation="test citation")
+    if drop:
+        del layer(m, lid)[drop]
+    return m
+
+
+def no_downloads(manifest: dict) -> dict:
+    m = with_download(manifest)
+    layer(m, "flood-frequency")["downloads"] = []
+    return m
+
+
+def test_schema_accepts_a_layer_with_a_download(schema, manifest):
+    """What publish.py writes when pipeline/out/downloads/ holds the layer's
+    COG. An app deployed before this field existed rejects such a manifest
+    and falls back to its bundled copy, so this schema ships first."""
+    assert errors(schema, with_download(manifest)) == []
+    vector = with_download(manifest, "population-exposure", format="GeoJSON",
+                           url="downloads/population-exposure.0123456789abcdef.geojson")
+    assert errors(schema, vector) == []
+
+
+def test_schema_accepts_a_ready_raster_with_its_legend(schema, manifest):
+    """The control for the case below: the committed raster layers carry a
+    palette and a domain, so clearing the gate is all they need."""
+    assert errors(schema, cleared(manifest)) == []
+
+
+@pytest.mark.parametrize(
+    "broken,why",
+    [
+        (lambda m: with_download(m, sha256="AB" * 32), "an upper-case sha256"),
+        (lambda m: with_download(m, sha256="ab" * 31), "a short sha256"),
+        (lambda m: with_download(m, format="GTiff"), "a format that is not COG, GeoJSON or CSV"),
+        (lambda m: with_download(m, bytes=0), "an empty file"),
+        (lambda m: with_download(m, citation="x"), "a field the schema does not know"),
+        (lambda m: with_download(m, url=""), "a download with no url"),
+        (no_downloads, "an empty list"),
+        (lambda m: with_download(m, "population-exposure"), "a COG behind a vector layer"),
+        (lambda m: cleared(m, drop="palette"), "a ready raster with no palette"),
+        (lambda m: cleared(m, drop="domain"), "a ready raster with no domain"),
+    ],
+)
+def test_schema_rejects_a_malformed_download_or_legend(schema, manifest, broken, why):
+    assert errors(schema, broken(manifest)), f"schema accepted {why}"

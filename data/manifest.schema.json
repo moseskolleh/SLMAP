@@ -170,7 +170,32 @@
         "palette": { "enum": ["water", "terrain", "diverging"] },
         "updated": { "type": ["string", "null"], "format": "date-time" },
         "status": { "enum": ["ready", "pending", "retired"] },
-        "citation": { "type": ["string", "null"] }
+        "citation": { "type": ["string", "null"] },
+        "downloads": {
+          "description": "Downloadable files behind this layer, each carrying its licence and citation in its own metadata. Written by publish.py from pipeline/out/downloads/, only beside the tiles in `url` they were published with. ROADMAP 7.4.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["url", "format", "bytes", "sha256", "licence"],
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "description": "Resolved against `cdn`, like the layer's url. A content key: the file under it never changes.",
+                "type": "string",
+                "minLength": 1
+              },
+              "format": { "enum": ["COG", "GeoJSON", "CSV"] },
+              "bytes": { "type": "integer", "minimum": 1 },
+              "sha256": {
+                "description": "Of the whole file, so a reader can check what they downloaded.",
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "licence": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
       },
       "allOf": [
         {
@@ -193,6 +218,27 @@
             ]
           },
           "then": { "required": ["sourceLayer"] }
+        },
+        {
+          "$comment": "A COG is a raster. A vector layer's downloads are GeoJSON or CSV.",
+          "if": { "properties": { "kind": { "const": "vector" } }, "required": ["kind"] },
+          "then": {
+            "properties": {
+              "downloads": {
+                "items": { "properties": { "format": { "not": { "const": "COG" } } } }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "A ready raster layer's tiles are painted from exactly its palette and domain, which are also what the legend draws. Without them the legend falls back to colours nobody rendered the tiles in.",
+          "if": {
+            "allOf": [
+              { "properties": { "kind": { "const": "raster" } }, "required": ["kind"] },
+              { "properties": { "status": { "const": "ready" } }, "required": ["status"] }
+            ]
+          },
+          "then": { "required": ["domain", "palette"] }
         }
       ]
     }
