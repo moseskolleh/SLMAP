@@ -149,22 +149,34 @@ def blocking_reasons(m: dict, layer: dict) -> list[str]:
     return reasons
 
 
-def level_blocked(m: dict, level: str) -> bool:
-    """A level is blocked when the whole admin set is, when it says so itself,
-    or when its file is the wrong vintage whatever it says. An unknown level is
-    blocked: there is nothing to join to."""
+def admin_unsafe(m: dict) -> bool:
+    """The boundary set as a whole cannot be trusted: the manifest says so, or
+    some level is the wrong vintage and nothing declares it. The second case is
+    a data error, not a known gap, so it blocks every level. The same rule as
+    `adminBlocked` in apps/web/src/lib/manifest.ts."""
     a = m["admin"]
-    lvl = next((l for l in a["levels"] if l["id"] == level), None)
+    return a.get("status") == "blocked" or any(
+        l["count"] != l["expected"] and l.get("status") != "blocked" for l in a["levels"]
+    )
+
+
+def level_blocked(m: dict, level: str) -> bool:
+    """A level is blocked when the whole set is unsafe, when it says so itself,
+    or when its file is the wrong vintage whatever it says. An unknown level is
+    blocked: there is nothing to join to. So is a level id that appears more
+    than once — which entry is meant cannot be known, so fail closed. The same
+    rule as `levelBlocked` in apps/web/src/lib/manifest.ts."""
+    lvls = [l for l in m["admin"]["levels"] if l["id"] == level]
     return (
-        lvl is None
-        or a.get("status") == "blocked"
-        or lvl.get("status") == "blocked"
-        or lvl["count"] != lvl["expected"]
+        len(lvls) != 1
+        or admin_unsafe(m)
+        or any(l.get("status") == "blocked" or l["count"] != l["expected"] for l in lvls)
     )
 
 
 def blocked_levels(m: dict) -> list[str]:
-    return [l["id"] for l in m["admin"]["levels"] if level_blocked(m, l["id"])]
+    ids = dict.fromkeys(l["id"] for l in m["admin"]["levels"])
+    return [i for i in ids if level_blocked(m, i)]
 
 
 def admin_blocked(m: dict) -> bool:

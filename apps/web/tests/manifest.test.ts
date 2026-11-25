@@ -167,8 +167,29 @@ describe("a bad manifest degrades instead of throwing", () => {
     expect(manifestProblems(m)).toContain("All of it is wrong.");
   });
 
-  it("treats an unknown level as blocked", () => {
+  it("treats an unknown level as blocked, and says why", () => {
     expect(levelBlocked(bundledManifest, "adm4")).toBe(true);
+    expect(levelBlocker(bundledManifest, "adm4")).toMatch(/no boundary level/);
+  });
+
+  it("fails closed on a duplicated level id", () => {
+    // A shadow "ok" entry ahead of the real, blocked adm3 must not unblock it.
+    const m = clone();
+    m.admin.levels.splice(2, 0, {
+      id: "adm3", label: "Chiefdom", sourceLayer: "adm3", count: 190, expected: 190, status: "ok",
+    });
+    expect(levelBlocked(m, "adm3")).toBe(true);
+    expect(levelBlocker(m, "adm3")).toMatch(/more than once/);
+  });
+
+  it("always gives a reason when a level is blocked", () => {
+    const m = clone();
+    const adm2 = m.admin.levels.find((l) => l.id === "adm2")!;
+    adm2.count = 14;
+    for (const id of ["adm1", "adm2", "adm3", "adm9"]) {
+      expect(levelBlocked(m, id)).toBe(true);
+      expect(levelBlocker(m, id)).toBeTruthy();
+    }
   });
 
   it("is quiet when nothing is wrong", () => {

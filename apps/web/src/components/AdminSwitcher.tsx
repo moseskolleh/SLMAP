@@ -4,7 +4,7 @@
  * Province / District / Chiefdom, or none. ROADMAP 2.4.
  *
  * Weight is shown next to each level on purpose. The reader this is built for
- * has a phone and patchy 3G, and chiefdom boundaries are roughly three times
+ * has a phone and patchy 3G, and chiefdom boundaries are roughly twice
  * the bytes of district ones. Making the cost visible is the difference
  * between a considered choice and an ambush.
  */

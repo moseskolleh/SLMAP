@@ -118,8 +118,11 @@ anything:
 python3 pipeline/boundaries/fetch_admin.py
 ```
 
-It will exit non-zero and tell you the boundaries are the wrong vintage. That is
-correct behaviour, not a bug — see below.
+It writes provinces and districts, lands chiefdoms BLOCKED with a warning
+(COD-AB has 167 units at that level, not the legal 190 — see below), and exits
+0. A non-zero exit is a real failure: 1 means the data could not be fetched or
+read (download the bundle from HDX and re-run with `--from-file`), 2 means
+validation rejected it and nothing was written.
 
 Run the checks, and inspect the manifest without writing or uploading anything:
 
@@ -150,7 +153,7 @@ Verified by running it, not by reading it:
 | Offline | ✅ shell, manifest and boundaries cached; basemap tiles are not, and the app says so |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
-| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, pinned by SHA-256; refuses anything that fails validation |
+| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |

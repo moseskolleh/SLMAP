@@ -47,6 +47,7 @@ def test_only_chiefdoms_may_land_blocked():
 
     assert set(fetch_admin.REQUIRED) == {"ADM1", "ADM2"}
     assert set(fetch_admin.MAY_LAND_BLOCKED) == {"ADM3"}
+    assert set(fetch_admin.MIN_BLOCKED_COUNT) == set(fetch_admin.MAY_LAND_BLOCKED)
 
 
 def test_manifest_expects_the_post_2017_structure(manifest):
@@ -155,7 +156,8 @@ def test_provinces_and_districts_are_the_current_vintage(level, root):
     reason=(
         "ROADMAP 1.1 — OCHA COD-AB v02 carries the 149 pre-2017 chiefdoms (167 "
         "units with the Western Area and city units), not the 190 of 2017. When "
-        "this starts passing, delete this marker and the adm3 blocker."
+        "this starts passing, follow 'When COD-AB carries the 190' in "
+        "docs/methods/admin-boundaries.md."
     ),
 )
 def test_chiefdoms_are_the_current_vintage(root):

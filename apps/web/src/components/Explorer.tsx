@@ -98,8 +98,8 @@ export default function Explorer() {
     (u: AdminUnit | null) => {
       setUnit(u);
       // Only a p-code can be put in a URL and mean the same thing tomorrow.
-      // On the geoBoundaries fallback there is none, so the selection is
-      // local to this session and the link does not pretend otherwise.
+      // If a unit somehow has none, the selection stays local to this
+      // session and the link does not pretend otherwise.
       update({ unit: u?.pcode ?? null });
     },
     [update],

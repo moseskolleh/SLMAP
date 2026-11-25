@@ -161,6 +161,34 @@ def test_a_ring_collapsed_by_rounding_is_degenerate():
     assert not fa.degenerate(SQUARE)
 
 
+def test_a_ring_flattened_to_zero_area_is_degenerate():
+    """Four closed positions, but rounding has put the third vertex on the
+    line through the other two. The first review's case: a count of positions
+    alone let this through."""
+    sliver = {"type": "Polygon", "coordinates": [[
+        [-11.0, 8.0], [-10.99, 8.0], [-10.995, 8.0000004], [-11.0, 8.0],
+    ]]}
+    ring = sliver["coordinates"][0]
+    real_area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:], strict=False))
+    assert real_area != 0  # a real, if thin, triangle before rounding
+    assert fa.degenerate(fa.round_geometry(sliver))
+
+
+def test_a_ring_that_doubles_back_on_itself_is_degenerate():
+    back_and_forth = {"type": "Polygon", "coordinates": [[
+        [-11.0, 8.0], [-10.0, 8.0], [-11.0, 8.0], [-10.0, 8.0], [-11.0, 8.0],
+    ]]}
+    assert fa.degenerate(back_and_forth)
+
+
+@pytest.mark.parametrize(
+    "geom",
+    [{"type": "Polygon", "coordinates": []}, {"type": "MultiPolygon", "coordinates": [[]]}],
+)
+def test_a_polygon_with_no_rings_is_degenerate(geom):
+    assert fa.degenerate(geom)
+
+
 # --- validation -------------------------------------------------------------
 
 
@@ -226,12 +254,21 @@ def test_rejects_a_feature_with_no_geometry():
     assert "ADM2: some features have no geometry" in problems
 
 
+def test_a_chiefdom_file_with_too_few_units_is_refused_not_landed_blocked():
+    """Fewer than the 149 pre-2017 chiefdoms is a broken file, not an older
+    vintage. An empty member must not pass as "the old chiefdoms"."""
+    for n in (0, 148):
+        problems, blocked = fa.validate(collections_of(raw_set(chiefdoms=n)))
+        assert f"ADM3: got {n} features, expected 190" in problems, n
+        assert "ADM3" not in blocked
+
+
 def test_rejects_a_unit_rounding_has_collapsed():
     raw = raw_set()
     sliver = {"type": "Polygon", "coordinates": [[[-13.0, 8.0], [-13.0, 8.0000001], [-13.0, 8.0]]]}
     raw["ADM2"][0] = hdx_feature(2, "SL0101", "Kailahun", "SL01", geom=sliver)
     problems, _ = fa.validate(collections_of(raw))
-    assert any("fewer than 4 positions" in p and "SL0101" in p for p in problems)
+    assert any("collapsed by rounding" in p and "SL0101" in p for p in problems)
 
 
 # --- the archive ------------------------------------------------------------
@@ -250,6 +287,21 @@ def test_an_archive_missing_a_level_is_refused():
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("sle_admin1.geojson", json.dumps({"features": raw["ADM1"]}))
     with pytest.raises(RuntimeError, match="admin2"):
+        fa.read_archive(buf.getvalue())
+
+
+@pytest.mark.parametrize(
+    "member",
+    [{"error": "not found"}, [], {"type": "FeatureCollection"}, {"features": "none"}],
+)
+def test_an_archive_member_that_is_not_a_feature_collection_is_refused(member):
+    raw = raw_set()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("sle_admin1.geojson", json.dumps({"features": raw["ADM1"]}))
+        z.writestr("sle_admin2.geojson", json.dumps({"features": raw["ADM2"]}))
+        z.writestr("sle_admin3.geojson", json.dumps(member))
+    with pytest.raises(RuntimeError, match="not a GeoJSON FeatureCollection"):
         fa.read_archive(buf.getvalue())
 
 
@@ -356,6 +408,26 @@ def test_landing_writes_provenance_that_pins_the_exact_file(monkeypatch, tmp_pat
     assert prov["version"] == "v02"
     adm2 = json.loads((data_dir / "sle-adm2.geojson").read_text())
     assert {f["properties"]["name"] for f in adm2["features"]} >= {"Falaba", "Karene"}
+
+
+def test_a_changed_source_file_is_reported(monkeypatch, tmp_path, data_dir, capsys):
+    """HDX is versioned by date, not pinned by URL. A different file from last
+    time is not refused, but it is never silent."""
+    (data_dir / "boundaries-provenance.json").write_text(json.dumps({"sha256": "0" * 64}))
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set()))
+    assert run(monkeypatch, "--from-file", str(z)) == 0
+    assert "the source file has changed since the last landing" in capsys.readouterr().out
+
+
+def test_the_same_source_file_is_not_reported_as_changed(data_dir):
+    (data_dir / "boundaries-provenance.json").write_text(json.dumps({"sha256": "a" * 64}))
+    assert fa.source_changed("a" * 64) is None
+    assert fa.source_changed("b" * 64) == "a" * 64
+
+
+def test_a_first_landing_has_nothing_to_compare_with(data_dir):
+    assert fa.source_changed("a" * 64) is None
 
 
 def test_a_rejected_set_writes_nothing(monkeypatch, tmp_path, data_dir):

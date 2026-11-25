@@ -30,6 +30,8 @@ export interface Layer {
   kind: "raster" | "vector";
   url: string | null;
   sourceLayer?: string;
+  /** The admin level a per-unit layer's numbers are keyed on. */
+  adminLevel?: string;
   methods: string;
   unit: string;
   domain?: [number, number];
@@ -115,11 +117,7 @@ export function manifestProblems(m: Manifest): string[] {
   }
 
   if (adminBlocked(m)) {
-    problems.push(
-      m.admin.blocker ??
-        "The administrative boundary file does not match Sierra Leone's current structure. " +
-          "No per-unit statistic on this map can be trusted.",
-    );
+    problems.push(m.admin.blocker ?? DEFAULT_ADMIN_BLOCKER);
   }
 
   for (const l of m.layers) {
@@ -172,17 +170,35 @@ export const adminBlocked = (m: Manifest) =>
 /**
  * True when no figure may be reported against this level. A blocked level may
  * still be drawn, for orientation, with a warning. An unknown level is blocked:
- * there is nothing to join to.
+ * there is nothing to join to. So is an id that appears more than once — which
+ * entry is meant cannot be known, so fail closed. The same rule as
+ * `level_blocked` in pipeline/publish.py.
  */
 export function levelBlocked(m: Manifest, id: string): boolean {
-  const l = m.admin.levels.find((x) => x.id === id);
-  return !l || adminBlocked(m) || l.status === "blocked" || l.count !== l.expected;
+  const ls = m.admin.levels.filter((x) => x.id === id);
+  return (
+    ls.length !== 1 ||
+    adminBlocked(m) ||
+    ls.some((l) => l.status === "blocked" || l.count !== l.expected)
+  );
 }
 
-/** Why `levelBlocked` says what it does, for the reader. */
+export const DEFAULT_ADMIN_BLOCKER =
+  "The administrative boundary file does not match Sierra Leone's current structure. " +
+  "No per-unit statistic on this map can be trusted.";
+
+/** Why `levelBlocked` says what it does, for the reader. Never empty while
+ *  `levelBlocked` is true. */
 export function levelBlocker(m: Manifest, id: string): string | undefined {
   if (!levelBlocked(m, id)) return undefined;
-  return m.admin.levels.find((x) => x.id === id)?.blocker ?? m.admin.blocker;
+  const ls = m.admin.levels.filter((x) => x.id === id);
+  if (ls.length === 0) {
+    return `There is no boundary level "${id}" in the manifest, so there is nothing to join a figure to.`;
+  }
+  if (ls.length > 1) {
+    return `The manifest lists boundary level "${id}" more than once, so which one is meant cannot be known.`;
+  }
+  return ls[0].blocker ?? m.admin.blocker ?? DEFAULT_ADMIN_BLOCKER;
 }
 
 export const readyLayers = (m: Manifest) => m.layers.filter((l) => l.status === "ready");

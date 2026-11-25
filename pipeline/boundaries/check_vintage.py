@@ -30,8 +30,10 @@ publishing *around* the problem. So:
     now publishable on boundaries that would put real people in the wrong unit.
   * a level declared blocked with no reason -> exit 1.
   * counts that disagree with the files on disk -> exit 1.
-  * all counts right -> exit 0, and pipeline/tests/test_boundaries.py will fail
-    its strict-xfail until the now-obsolete marker is removed.
+  * all counts right -> exit 0. The tests that record today's blocked chiefdom
+    level then fail until they are updated with it — see "When COD-AB carries
+    the 190" in docs/methods/admin-boundaries.md.
+  * the same level id twice -> exit 1.
 
 publish.py enforces the other half: no layer carrying a per-unit number can
 reach status "ready" on a blocked level.
@@ -62,6 +64,15 @@ def main() -> int:
 
     failures: list[str] = []
     mismatched: list[str] = []
+
+    # One entry per level. A second entry with the same id would be read by
+    # this script (last wins), publish.py and the app (first wins) as different
+    # levels — a shadow "ok" entry could hide a blocked one from both.
+    ids = [lvl["id"] for lvl in admin["levels"]]
+    if len(set(ids)) != len(ids):
+        failures.append(
+            f"admin level ids are not unique: {sorted({i for i in ids if ids.count(i) > 1})}"
+        )
 
     print(f"{'Level':10s} {'on disk':>8s} {'manifest':>9s} {'expected':>9s}")
     for level, (label, expected) in EXPECTED.items():
@@ -122,10 +133,17 @@ def main() -> int:
         return 1
 
     if mismatched:
-        ok = [lvl for lvl in EXPECTED if lvl not in mismatched and not all_blocked]
-        print(f"BLOCKED at {mismatched}, and correctly declared.")
+        declared = [
+            lvl for lvl in EXPECTED
+            if lvl not in mismatched and by_id[lvl].get("status") == "blocked"
+        ]
+        ok = [
+            lvl for lvl in EXPECTED
+            if lvl not in mismatched and lvl not in declared and not all_blocked
+        ]
+        print(f"BLOCKED at {mismatched + declared}, and correctly declared.")
         print(f"  {admin.get('source')} — {admin.get('vintage')}.")
-        for level in mismatched:
+        for level in mismatched + declared:
             print(f"  {level}: {by_id[level].get('blocker') or admin.get('blocker')}")
         if ok:
             print(f"  Current, and safe to publish per-unit numbers on: {ok}.")

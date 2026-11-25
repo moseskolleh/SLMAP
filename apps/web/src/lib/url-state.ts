@@ -36,7 +36,7 @@ export const DEFAULT_VIEW: ViewState = {
   layer: null,
   place: null,
   // District is the level Sierra Leonean reporting is done at, and it is the
-  // middle of the three by weight. Chiefdom is roughly three times the bytes,
+  // middle of the three by weight. Chiefdom is roughly twice the bytes,
   // which matters on the connection this is built for — so it is opt-in.
   admin: "adm2",
   unit: null,
