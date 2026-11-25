@@ -159,10 +159,17 @@ def test_the_stdlib_reader_agrees_with_the_pmtiles_package(tmp_path, compression
 
 def test_the_r2_client_is_configured_for_an_s3_compatible_store(monkeypatch):
     """boto3 from 1.36 adds checksum headers to every request unless told
-    not to, and S3-compatible stores do not all accept them. Building the
-    client makes no request, so this needs no network and no credentials."""
+    not to, and S3-compatible stores do not all accept them.
+
+    Building the client sends no request only if it finds credentials
+    without asking the cloud metadata service, so the test gives it dummy
+    ones the way the publish workflow gives it real ones: in the
+    environment. conftest.py has removed any the machine had."""
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test-key-id")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test-secret")
     monkeypatch.setattr(C, "R2_ENDPOINT", "https://account.r2.test")
     c = r2.client()
+    assert c._request_signer._credentials.access_key == "test-key-id"
     assert c.meta.endpoint_url == "https://account.r2.test"
     assert c.meta.region_name == "auto"
     assert c.meta.config.request_checksum_calculation == "when_required"

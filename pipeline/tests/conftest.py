@@ -1,6 +1,7 @@
 """Shared fixtures. `pythonpath = ["pipeline"]` in pyproject.toml is what lets
 these tests `import config` the same way the scripts do."""
 import json
+import os
 import socket
 from pathlib import Path
 
@@ -49,6 +50,32 @@ def no_network():
         mp.setattr(socket.socket, "connect_ex", connect_ex)
         for lookup in ("getaddrinfo", "gethostbyname", "gethostbyname_ex"):
             mp.setattr(socket, lookup, refuse)
+        yield
+
+
+#: Where botocore would otherwise read a profile from. Pointed at a path that
+#: cannot exist, so a ~/.aws on the machine running the tests is not read.
+NO_AWS_FILE = "/nonexistent/slmap-tests/aws"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_ambient_aws():
+    """Every test sees the AWS environment a CI runner has: none.
+
+    boto3 resolves credentials when a client is built, from the environment,
+    then ~/.aws, then the cloud metadata service at 169.254.169.254. A machine
+    with AWS_* variables or a ~/.aws stops at the first two; a runner has
+    neither, reaches the metadata service, and the network guard refuses it.
+    So a test that built a client without saying which credentials to use
+    passed here and failed on CI. With every AWS_* variable removed and the
+    config files pointed at nothing, it fails here too. A test that needs
+    credentials sets dummy ones itself.
+    """
+    with pytest.MonkeyPatch.context() as mp:
+        for name in [n for n in os.environ if n.startswith("AWS_")]:
+            mp.delenv(name)
+        mp.setenv("AWS_CONFIG_FILE", NO_AWS_FILE)
+        mp.setenv("AWS_SHARED_CREDENTIALS_FILE", NO_AWS_FILE)
         yield
 
 

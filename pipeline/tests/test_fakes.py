@@ -41,6 +41,17 @@ def test_network_is_blocked():
         s.connect(("192.0.2.1", 80))  # an address, so no lookup happens first
 
 
+def test_tests_see_no_aws_settings_from_the_machine_running_them():
+    """A CI runner has no AWS credentials or profile. A laptop or container
+    with them would let a boto3 client built without credentials pass here
+    and fail on CI, as the R2 client test once did. conftest.py removes them
+    for every test."""
+    files = ("AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE")
+    assert [n for n in os.environ if n.startswith("AWS_") and n not in files] == []
+    for name in files:
+        assert not os.path.exists(os.environ[name]), f"{name} points at a real file"
+
+
 def test_test_module_basenames_are_unique_and_shadow_nothing():
     """pytest imports test files and their helpers by basename: there is no
     __init__.py, and the default import mode puts each directory on sys.path.
