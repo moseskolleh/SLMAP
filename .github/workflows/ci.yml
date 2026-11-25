@@ -26,6 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
+        # `shell: bash` is `bash --noprofile --norc -eo pipefail {0}`. Left
+        # implicit, a step runs under `bash -e {0}`: no pipefail, so a pipe's
+        # exit status is its last command's. Stated in every job, beside this
+        # job's working directory, so no job depends on how defaults merge.
+        shell: bash
         working-directory: apps/web
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -57,6 +62,9 @@ jobs:
   pipeline:
     name: pipeline — lint and test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash  # pipefail; see the web job
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -71,17 +79,71 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Lint workflows
+        # actionlint (from requirements-dev.txt) checks every workflow's
+        # syntax, expressions and action inputs, and runs the runner's
+        # preinstalled shellcheck over each run: block. A mistake in a
+        # workflow otherwise shows only when it runs, and a scheduled
+        # workflow runs with nobody watching.
+        run: actionlint
+
       - name: Compile
         run: python -m compileall -q pipeline
 
       - name: Test
         # Includes the config.py-to-methods-doc threshold check. config.py:
         # "Divergence between the two is how a dataset quietly becomes a lie."
+        # pipeline/tests/geo/ is not collected here: it needs GDAL and the
+        # Google libraries, and runs in pipeline-geo.
         run: pytest
+
+  pipeline-geo:
+    name: pipeline — geo tests against the flood lock
+    # The tests that need GDAL, numpy and the Google client libraries, run
+    # against requirements-flood.txt: the exact, hashed bytes the scheduled
+    # flood pipeline installs, so what publishes data is what was tested. The
+    # runner image is pinned for the same reason: the lock holds manylinux
+    # wheels, and the unattended run uses this image too.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash  # pipefail; see the web job
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false  # nothing here pushes
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-flood.txt
+
+      - name: Install the flood lock
+        run: pip install --require-hashes -r pipeline/requirements-flood.txt
+
+      - name: Install pytest
+        # A separate install: --require-hashes covers one pip invocation, and
+        # the test runner is not part of what the pipeline runs on.
+        run: pip install pytest
+
+      - name: Test
+        # SLMAP_REQUIRE_GEO=1 makes a missing module, or any skipped test, a
+        # failure (pipeline/tests/geo/conftest.py). Without it, this job could
+        # collect nothing and go green.
+        env:
+          SLMAP_REQUIRE_GEO: "1"
+        run: pytest pipeline/tests/geo
 
   contract:
     name: contract — manifest schema and boundary gate
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The boundary gate pipes into tee. Under the implicit `bash -e {0}`
+        # the step's exit status was tee's, so a failing check_vintage.py
+        # could never fail this job. See the web job.
+        shell: bash
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6

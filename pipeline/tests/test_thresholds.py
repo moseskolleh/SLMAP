@@ -67,6 +67,29 @@ THRESHOLDS: list[Threshold] = [
     # repr, not :g — six significant figures would let 30.6399 pass for 30.63993.
     Threshold("S1_EDGE_MIN_ANGLE", "flood-frequency", repr, pending=True),
     Threshold("S1_EDGE_MAX_ANGLE", "flood-frequency", repr, pending=True),
+    # A phrase, not a bare "30m": the Source table's "30m (WOfS)" would
+    # satisfy that while the S1 resolution beside it still read 10m.
+    Threshold(
+        "EXPORT_SCALE_M",
+        "flood-frequency",
+        lambda v: f"exported at {v} m",
+        pending=True,
+        note="The table says 10m (S1); the S1 export is 30 m.",
+    ),
+    Threshold(
+        "PERMANENT_WATER_MAX_OCCURRENCE",
+        "flood-frequency",
+        lambda v: f"{v}% occurrence",
+        pending=True,
+        note="The JRC occurrence at which a pixel is masked as permanent water.",
+    ),
+    Threshold(
+        "OVERVIEW_MIN_VALID_FRACTION",
+        "flood-frequency",
+        lambda v: f"{v:.0%} of its footprint",
+        pending=True,
+        note="How much of a zoomed-out tile pixel must be observed for it to be drawn.",
+    ),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(
@@ -122,13 +145,19 @@ def test_every_config_threshold_is_registered():
     Otherwise the check quietly stops covering the thing it was written for.
     """
     documented = {t.name for t in THRESHOLDS}
-    # Constants that are not thresholds: geography, output plumbing, and
-    # anything read from the environment.
+    # Constants that are not thresholds: geography, output plumbing, anything
+    # read from the environment, and the flood pipeline's operational settings,
+    # which decide when and how a run happens but never what a pixel says.
     not_a_threshold = {
         "BBOX", "CENTER", "ISO3", "EPSG", "FREETOWN_BBOX",
         "SCHEMA_VERSION", "R2_BUCKET", "R2_ENDPOINT", "CDN_BASE", "GEE_PROJECT",
         "GCS_STAGING_BUCKET", "EXPORT_NODATA",
         "ROOT", "OUT", "DATA", "MANIFEST",
+        "FLOOD_ALGORITHM_VERSION", "RASTER_PACKAGER_VERSION", "EXPORT_FILE_DIM",
+        "S1_INGEST_LAG_DAYS", "EXPORT_MAX_HOURS", "EXPORT_MAX_ATTEMPTS",
+        "EXPORT_MIN_VALID_FRACTION", "STAGING_LIFECYCLE_DAYS", "STALE_AFTER_DAYS",
+        "TILE_MIN_ZOOM", "MAX_ARTEFACT_BYTES", "R2_KEEP_PREVIOUS",
+        "DATA_LICENCE", "REPO_URL", "WORK", "HANDOFF",
     }
     actual = {
         n for n in dir(C)

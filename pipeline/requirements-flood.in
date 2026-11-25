@@ -1,0 +1,33 @@
+# What the unattended flood pipeline runs on, pinned exactly. ROADMAP 3.2, 3.6.
+#
+# This is the input to a hashed lock, not something to install directly:
+#
+#   cd pipeline
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras \
+#       -o requirements-flood.txt requirements-flood.in
+#
+# Compile on Linux under Python 3.11, the runner's platform. The scheduled
+# workflows and the pipeline-geo CI job install requirements-flood.txt with
+# --require-hashes, so the run that publishes data and the tests that check it
+# use the same bytes, and a new GDAL inside a rasterio wheel cannot arrive
+# without a reviewed change to that file. requirements.txt keeps its ranges for
+# developers; nothing unattended reads it.
+#
+# Every line is `==`: a range here would let the lock drift from what this file
+# says on the next compile. test_config_contract.py checks both files.
+
+# Earth Engine and the GCS staging bucket its exports land in
+earthengine-api==1.7.53
+google-auth==2.63.1
+google-cloud-storage==3.17.2
+
+# staged GeoTIFFs -> verified download COG -> raster PMTiles
+rasterio==1.4.4
+rio-cogeo==7.0.4
+pmtiles==3.8.1
+mercantile==1.2.1
+numpy==2.4.6
+
+# R2 upload and manifest validation (publish.py)
+boto3==1.44.11
+jsonschema==4.26.0

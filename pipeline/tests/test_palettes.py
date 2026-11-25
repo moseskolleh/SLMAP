@@ -6,7 +6,9 @@ ever disagree the legend describes colours that are not on the map — a wrong
 reading with nothing on screen to show it. These tests hold the pipeline's
 colouring to the CSS rule and the file to the shape both sides assume.
 """
+import itertools
 import json
+import math
 
 import config as C
 import palettes as P
@@ -160,3 +162,112 @@ def test_the_flood_layer_is_painted_on_its_manifest_domain(manifest):
     assert flood["domain"] == [0, 100]
     assert flood["unit"] == "% of observations"
     assert C.EXPORT_NODATA < 0
+
+
+# --- every colour the ramp can produce ---------------------------------------
+
+
+def test_a_single_channel_ramp_produces_each_level_once():
+    """Ramps whose answer is known by hand. A set that lost an end level or
+    invented one would fail here before any subtler case."""
+    assert P.ramp_colours([(0, 0, 0), (255, 0, 0)]) == {(r, 0, 0) for r in range(256)}
+    assert P.ramp_colours([(9, 9, 9), (9, 9, 9)]) == {(9, 9, 9)}
+
+
+def test_ramp_colours_includes_what_only_floating_point_produces(doc):
+    """At t = 1/16 water's red and blue both cross a rounding point in exact
+    arithmetic, so a real-valued ramp goes straight from (227, 244, 255) to
+    (226, 244, 254). colour_at, in doubles, moves red 6 floats above 1/16 and
+    blue 129 floats above it, and paints (226, 244, 255) for the 123 floats
+    between. A set built from exact breakpoints or a sampled grid misses it,
+    and the tile check would then reject a correct pixel whose value happened
+    to land in that sliver."""
+    water = P.stops("water", doc)
+    sliver = 0.06250000000000008
+    assert P.colour_at(water, 0.0625) == (227, 244, 255)
+    assert P.colour_at(water, sliver) == (226, 244, 255)
+    assert P.colour_at(water, 0.0626) == (226, 244, 254)
+    assert (226, 244, 255) in P.ramp_colours(water)
+
+
+def test_ramp_colours_has_the_ends_and_nothing_off_the_ramp(doc):
+    """Both directions. Missing a colour colour_at paints would fail a correct
+    tile; holding one it never paints would pass a wrong one. Every colour on
+    the ramp lies, channel by channel, between the two stops of some segment,
+    so a member outside all of them was invented. That is necessary, not
+    sufficient: geo/test_colour_array.py::test_ramp_colours_is_exact checks
+    the set exactly, but only in the geo tier, and this one runs in the light
+    job most changes rely on."""
+    for pid in doc["palettes"]:
+        s = P.stops(pid, doc)
+        members = P.ramp_colours(s)
+        assert set(s) <= members, pid
+        samples = {P.colour_at(s, i / 997) for i in range(998)}
+        assert samples <= members, (pid, sorted(samples - members)[:5])
+        off = [m for m in members
+               if not any(all(min(a[c], b[c]) <= m[c] <= max(a[c], b[c]) for c in range(3))
+                          for a, b in itertools.pairwise(s))]
+        assert not off, (pid, sorted(off)[:5])
+
+
+# --- the render contract: what the legend promises the tiles ----------------
+
+
+def test_render_contract_shape_and_refusals(doc):
+    """The tiler embeds this in every raster PMTiles and publish.py compares
+    the embedded copy with the manifest's. So it has to be plain JSON that
+    comes back equal, carry the stops exactly as the browser reads them, and
+    refuse anything the legend could not draw rather than fall back."""
+    c = P.render_contract("water", (0, 100), doc)
+    assert c == {
+        "palette": "water",
+        "stops": doc["palettes"]["water"],
+        "domain": [0, 100],
+        "interpolation": P.IMPLEMENTS,
+    }
+    assert json.loads(json.dumps(c)) == c
+    assert c["stops"] is not doc["palettes"]["water"], "a caller's edit must not reach the doc"
+
+    edited = json.loads(json.dumps(doc))
+    edited["palettes"]["water"][2] = "#7dd3fd"
+    assert P.render_contract("water", [0, 100], edited) != c, "one stop changed, same contract"
+    assert P.render_contract("water", [100, 0], doc)["domain"] == [100, 0]
+
+    with pytest.raises(P.PaletteError, match="unknown palette"):
+        P.render_contract("chartreuse", [0, 100], doc)
+    for domain in ([0], [0, 50, 100], None, 100, ["0", "100"], [True, 2], [0, math.nan]):
+        with pytest.raises(P.PaletteError, match="not two finite numbers"):
+            P.render_contract("water", domain, doc)
+    with pytest.raises(P.PaletteError, match="no width"):
+        P.render_contract("water", [3, 3], doc)
+
+
+def test_every_raster_layer_has_a_renderable_legend(doc, manifest):
+    """Tiles are painted from exactly the palette and domain the legend reads.
+    A raster layer missing either would leave the Legend to its silent
+    water/[0, 1] fallback, describing tiles nobody rendered."""
+    rasters = [l for l in manifest["layers"] if l["kind"] == "raster"]
+    assert rasters
+    for l in rasters:
+        assert "palette" in l and "domain" in l, f"{l['id']} has no palette or domain"
+        P.render_contract(l["palette"], l["domain"], doc)
+
+
+def test_legend_draws_the_gradient_the_tiler_implements(root):
+    """colour_at and colour_array reproduce one CSS rule: unpositioned stops,
+    left to right, spread over the manifest domain, interpolated in sRGB. They
+    match the legend only while Legend.tsx draws exactly that. Stop positions,
+    an `in oklab` interpolation hint, another direction, or a palette or
+    domain from anywhere but the manifest layer would break the match without
+    failing any other test."""
+    legend = (root / "apps" / "web" / "src" / "components" / "Legend.tsx").read_text()
+    for expected in (
+        "linear-gradient(to right, ${ramp.join(\",\")})",
+        "paletteFor(layer.palette)",
+        "layer.domain",
+    ):
+        assert expected in legend, (
+            f"Legend.tsx no longer contains {expected!r}. pipeline/palettes.py paints "
+            f"raster tiles with exactly that gradient; change both together, or the "
+            f"legend will describe colours that are not on the map."
+        )

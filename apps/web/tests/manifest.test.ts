@@ -119,6 +119,64 @@ describe("schema validation refuses bad manifests", () => {
   });
 });
 
+describe("downloads, ROADMAP 7.4", () => {
+  // publish.py writes these beside a layer's tiles. The validator compiles
+  // data/manifest.schema.json itself, so the field is accepted with no change
+  // to manifest-validate.ts. An app deployed before the schema change would
+  // reject such a manifest and fall back to the bundled copy: deploy first.
+  const download = {
+    url: "downloads/flood-frequency.0123456789abcdef.tif",
+    format: "COG" as const,
+    bytes: 123456,
+    sha256: "ab".repeat(32),
+    licence: "CC BY 4.0",
+  };
+  const withDownloads = (id: string, downloads: unknown[]): Manifest => {
+    const m = clone();
+    Object.assign(getLayer(m, id)!, { url: `${id}.0123456789abcdef.pmtiles`, downloads });
+    return m;
+  };
+
+  it("accepts a layer with a download", () => {
+    expect(validateManifest(withDownloads("flood-frequency", [download]))).toEqual([]);
+  });
+
+  it("rejects a malformed download", () => {
+    for (const broken of [
+      { ...download, sha256: "AB".repeat(32) },
+      { ...download, format: "GTiff" },
+      { ...download, bytes: 0 },
+      { ...download, citation: "an extra field" },
+    ]) {
+      expect(
+        validateManifest(withDownloads("flood-frequency", [broken])).length,
+        JSON.stringify(broken),
+      ).toBeGreaterThan(0);
+    }
+    expect(validateManifest(withDownloads("flood-frequency", [])).length).toBeGreaterThan(0);
+  });
+
+  it("rejects a COG behind a vector layer", () => {
+    expect(validateManifest(withDownloads("population-exposure", [download])).length)
+      .toBeGreaterThan(0);
+    const geojson = { ...download, format: "GeoJSON" };
+    expect(validateManifest(withDownloads("population-exposure", [geojson]))).toEqual([]);
+  });
+
+  it("rejects a ready raster layer with no palette to paint it with", () => {
+    const m = clone();
+    Object.assign(m.layers[0], {
+      status: "ready",
+      url: "flood-frequency.0123456789abcdef.pmtiles",
+      updated: "2026-01-01T00:00:00Z",
+      citation: "Digital Earth Africa WOfS, CC BY 4.0",
+    });
+    expect(validateManifest(m)).toEqual([]);
+    delete m.layers[0].palette;
+    expect(validateManifest(m).length).toBeGreaterThan(0);
+  });
+});
+
 describe("a bad manifest degrades instead of throwing", () => {
   it("reports a schemaVersion mismatch as a problem, not an exception", () => {
     // This is the whole point of ROADMAP 0.10: the old code threw at module
@@ -127,6 +185,18 @@ describe("a bad manifest degrades instead of throwing", () => {
     m.schemaVersion = 99;
     const problems = manifestProblems(m);
     expect(problems.join(" ")).toContain("schemaVersion 99");
+  });
+
+  it("warns, once, about a layer listed more than once", () => {
+    // getLayer returns the first entry, so the Legend would draw the first
+    // copy's domain over tiles that may have been rendered for another. The
+    // schema cannot say ids are unique, so nothing else catches it.
+    const m = clone();
+    const twin = { ...m.layers[0], domain: [0, 50] as [number, number] };
+    m.layers.push(twin, { ...twin });
+    const dupes = manifestProblems(m).filter((p) => p.includes("listed more than once"));
+    expect(dupes).toEqual([expect.stringContaining(`Layer "${m.layers[0].id}"`)]);
+    expect(manifestProblems(bundledManifest)).toEqual([]);
   });
 
   it("blocks chiefdoms and nothing else in the committed manifest", () => {

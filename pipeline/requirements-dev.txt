@@ -7,7 +7,13 @@
 # job would make CI slow and give it a way to go red for reasons that have
 # nothing to do with the change under review.
 #
-# The workflow that actually runs the pipeline installs requirements.txt.
+# The geo tests (pipeline/tests/geo/) run in the pipeline-geo CI job, against
+# requirements-flood.txt; here they are not collected.
 pytest>=8.3.0
 ruff>=0.8.0
 jsonschema>=4.23.0
+# the tests read YAML: CITATION.cff, and the workflow files
+pyyaml>=6.0
+# Pinned exactly, unlike the rest: each actionlint release adds checks, and a
+# new one must not turn CI red on a change that never touched a workflow.
+actionlint-py==1.7.12.25
