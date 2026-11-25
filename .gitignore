@@ -38,6 +38,10 @@ next-env.d.ts
 # --- pipeline outputs ------------------------------------------------------
 # Geodata never goes in git. It goes to R2 and the manifest points at it.
 pipeline/out/
+# The flood pipeline's scratch space and the record one workflow job hands the
+# next (config.WORK and config.HANDOFF).
+pipeline/work/
+pipeline/handoff/
 *.tif
 *.tiff
 *.pmtiles

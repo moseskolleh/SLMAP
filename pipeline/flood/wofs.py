@@ -12,6 +12,7 @@ Only the second is implemented so far (ROADMAP 3.1).
 
 Read docs/methods/flood-frequency.md before changing any threshold here.
 """
+import argparse
 import math
 import sys
 from datetime import UTC, date, datetime
@@ -240,14 +241,19 @@ def s1_water_frequency(start: str, end: str):
 
 
 def permanent_water_mask():
-    """JRC Global Surface Water. Rivers and the estuary are not floods."""
+    """JRC Global Surface Water. Rivers and the estuary are not floods.
+
+    1 where a pixel was water less often than PERMANENT_WATER_MAX_OCCURRENCE
+    percent of the time, and where JRC has no occurrence at all (never seen as
+    water); 0 on permanent water.
+    """
     import ee
 
     jrc = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence")
-    return jrc.lt(80).unmask(1)
+    return jrc.lt(C.PERMANENT_WATER_MAX_OCCURRENCE).unmask(1)
 
 
-def export_to_staging(image, name: str, scale: int = 30):
+def export_to_staging(image, name: str, scale: int = C.EXPORT_SCALE_M):
     """Start an Earth Engine export of `image` to the GCS staging bucket.
 
     ROADMAP 3.2: Earth Engine has no R2 target. `toCloudStorage` means Google
@@ -292,7 +298,13 @@ def export_to_staging(image, name: str, scale: int = 30):
     return task
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    """Start the export to the staging bucket. ROADMAP 3.2.
+
+    `argv` is parsed only as given, and None means no arguments, never
+    sys.argv: the tests call main() inside pytest, whose own flags would
+    otherwise be read as this script's.
+    """
     if not C.GEE_PROJECT:
         print(
             "GEE_PROJECT is unset.\n\n"
@@ -312,6 +324,13 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
+
+    # No options yet. Parsed anyway so that --help answers, and so that a flag
+    # this script does not have — a hoped-for --dry-run — is refused before an
+    # eleven-year export starts rather than silently ignored.
+    argparse.ArgumentParser(
+        description="Start the Sentinel-1 flood-frequency export to GCS_STAGING_BUCKET.",
+    ).parse_args([] if argv is None else argv)
 
     import ee
 
@@ -334,4 +353,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

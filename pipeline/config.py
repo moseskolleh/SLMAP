@@ -76,3 +76,87 @@ GCS_STAGING_BUCKET = os.getenv("GCS_STAGING_BUCKET", "")
 # GeoTIFF no-data value. Outside every band's range: frequency is 0..1 and an
 # unmasked n_obs is at least MIN_VALID_OBSERVATIONS.
 EXPORT_NODATA = -1.0
+
+# --- Flood export, packaging and operations -------------------------------
+# ROADMAP 3.2, 3.6, 10.1. The path from an Earth Engine export to the
+# artefacts publish.py uploads, and the schedule that drives it.
+#
+# These three change what a published pixel says, so the methods page owes
+# each of them, in words test_thresholds.py looks for.
+#
+# Pixel size the Sentinel-1 export is written at, metres. Sentinel-1 GRD is
+# 10 m native and the methods table says "10m (S1)"; the export has always
+# been 30 m.
+EXPORT_SCALE_M = 30
+# JRC Global Surface Water occurrence, percent. A pixel water this often or
+# more is permanent water (a river, the estuary) and is masked out: it is not
+# a flood. Was a bare literal in flood/wofs.py, where nothing checked it.
+PERMANENT_WATER_MAX_OCCURRENCE = 80
+# Below the native zoom, a tile pixel covers many exported pixels. It is drawn,
+# as the area-weighted mean of the valid ones, only if they cover at least
+# this fraction of its footprint; otherwise it is transparent. Any valid pixel
+# would paint a 2.4 km pixel over mostly unobserved ground at z6; all valid
+# would erode every coast and river bank.
+OVERVIEW_MIN_VALID_FRACTION = 0.5
+#
+# The rest decide when and how a run happens, never what a pixel says.
+#
+# Bump by hand when the Earth Engine graph in flood/wofs.py changes in a way
+# that changes pixels. It is hashed into the run identity, so the next run
+# re-exports. Source code is not hashed: a docstring fix must never cost an
+# eleven-year re-export.
+FLOOD_ALGORITHM_VERSION = 1
+# Bump by hand when the tiler's output changes for the same input. It is
+# hashed into the packager digest, so published tiles are re-rendered from the
+# published download without a new export.
+RASTER_PACKAGER_VERSION = 1
+# Earth Engine splits an export into files at most this many pixels a side.
+# Stated rather than left to Earth Engine, so splitting and merging is the
+# routine path, not a surprise at some size. Layout only: it is deliberately
+# not part of the run identity.
+EXPORT_FILE_DIM = 4096
+# Days into a month before the previous month counts as complete. Earth Engine
+# ingests Sentinel-1 scenes some days after acquisition; a run on the 1st would
+# label a month complete before its last passes had arrived.
+S1_INGEST_LAG_DAYS = 5
+# An export still pending or running after this long is reported as stuck. It
+# is never cancelled automatically. A guess until the first real run is timed.
+EXPORT_MAX_HOURS = 72
+# Export attempts per run before the pipeline stops retrying and asks for a
+# person. Every attempt costs noncommercial Earth Engine quota, and every
+# failed one still alerts.
+EXPORT_MAX_ATTEMPTS = 3
+# A country export with a smaller valid fraction than this is refused. An
+# all-masked export passes every other check and would replace a good layer
+# with an empty one.
+EXPORT_MIN_VALID_FRACTION = 0.25
+# Age at which the staging bucket's lifecycle rule deletes exports under
+# flood/ and canary/. Must match the bucket's rule (docs/hosting.md): an
+# export that vanished after this long was reaped, not lost.
+STAGING_LIFECYCLE_DAYS = 14
+# The watchdog alerts when the live flood layer was last updated longer ago
+# than this. ROADMAP 10.1.
+STALE_AFTER_DAYS = 45
+# Lowest zoom raster tiles are rendered at: MapView's minZoom, below which the
+# map never asks. test_config_contract.py holds the two together.
+TILE_MIN_ZOOM = 6
+# No single artefact is uploaded above this size. R2's free tier is 10 GB and
+# holds the live version plus R2_KEEP_PREVIOUS more; a file this large means
+# something upstream went wrong.
+MAX_ARTEFACT_BYTES = 1_500_000_000
+# Previous versions of each layer's artefacts kept on R2 after a publish, as
+# rollback targets. Everything older is pruned.
+R2_KEEP_PREVIOUS = 2
+# The licence of the data this project produces, written into every download
+# and its manifest entry. Must be the one LICENSE-DATA states.
+DATA_LICENCE = "CC BY 4.0"
+# Linked from inside every download, so a file found on its own leads back to
+# its methods page. Must be CITATION.cff's repository-code.
+REPO_URL = "https://github.com/moseskolleh/slmap"
+# Scratch space for downloading, merging and tiling: a few GB for a country
+# export. Never under OUT, because publish.py uploads everything in OUT. The
+# scheduled workflow sets SLMAP_WORK to $RUNNER_TEMP/slmap.
+WORK = Path(os.getenv("SLMAP_WORK") or ROOT / "pipeline" / "work")
+# What the job that builds artefacts hands the jobs that publish them and
+# clean up after them, besides the artefacts themselves.
+HANDOFF = ROOT / "pipeline" / "handoff"

@@ -1,6 +1,12 @@
+# For developers: ranges, so a laptop can resolve them. Nothing unattended
+# installs this file. The scheduled flood workflow and the pipeline-geo CI job
+# install requirements-flood.txt, an exact, hashed lock.
+
 # Earth Engine — free for research / non-commercial use
 earthengine-api>=1.4.0
 google-auth>=2.35.0
+# the GCS bucket Earth Engine exports stage in (ROADMAP 3.2)
+google-cloud-storage>=3.0.0
 
 # raster / vector
 rasterio>=1.4.0
@@ -8,6 +14,9 @@ rio-cogeo>=5.4.0
 geopandas>=1.0.0
 shapely>=2.0.0
 numpy>=1.26.0
+# raster PMTiles, written and read in Python (ROADMAP 3.6)
+pmtiles>=3.4.0
+mercantile>=1.2.1
 
 # zonal stats
 exactextract>=0.2.0
@@ -19,8 +28,9 @@ boto3>=1.35.0
 requests>=2.32.0
 python-dotenv>=1.0.0
 
-# NOTE: PMTiles conversion uses `tippecanoe` (vector) and `rio-pmtiles`/`pmtiles`
-# CLI (raster). Both are installed in the Actions workflow, not via pip.
+# NOTE: Raster PMTiles need neither tippecanoe nor the pmtiles CLI:
+# pipeline/rastertiles.py writes them with the pip pmtiles package. tippecanoe
+# remains for vector layers (1.4, 5.x).
 
 # manifest validation (publish.py refuses to write an invalid manifest)
 jsonschema>=4.23.0

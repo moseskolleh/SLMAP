@@ -26,6 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
+        # `shell: bash` is `bash --noprofile --norc -eo pipefail {0}`. Left
+        # implicit, a step runs under `bash -e {0}`: no pipefail, so a pipe's
+        # exit status is its last command's. Stated in every job, beside this
+        # job's working directory, so no job depends on how defaults merge.
+        shell: bash
         working-directory: apps/web
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -57,6 +62,9 @@ jobs:
   pipeline:
     name: pipeline — lint and test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash  # pipefail; see the web job
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -82,6 +90,12 @@ jobs:
   contract:
     name: contract — manifest schema and boundary gate
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The boundary gate pipes into tee. Under the implicit `bash -e {0}`
+        # the step's exit status was tee's, so a failing check_vintage.py
+        # could never fail this job. See the web job.
+        shell: bash
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
