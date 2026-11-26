@@ -12,7 +12,6 @@ Only the second is implemented so far (ROADMAP 3.1).
 
 Read docs/methods/flood-frequency.md before changing any threshold here.
 """
-import argparse
 import math
 import sys
 from datetime import UTC, date, datetime
@@ -20,6 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
+
+#: The export's coordinate system. Hashed into the run identity in run.py.
+EXPORT_CRS = f"EPSG:{C.EPSG}"
 
 # --- pure helpers: no Earth Engine, so they are testable offline -------------
 
@@ -173,7 +175,7 @@ def flatten_vv(img, alpha_r, theta):
     return power.divide(factor).log10().multiply(10)
 
 
-def s1_water_frequency(start: str, end: str):
+def s1_water_frequency(start: str, end: str, bbox=C.BBOX):
     """Sentinel-1 VV water-observation frequency over Sierra Leone.
 
     Returns an ee.Image with two bands:
@@ -190,10 +192,13 @@ def s1_water_frequency(start: str, end: str):
 
     Pixels with fewer than MIN_VALID_OBSERVATIONS are masked out. A pixel seen
     twice is not evidence; rendering it as 0% flooded would be a lie of omission.
+
+    `bbox` (west, south, east, north) is the whole country unless a smaller
+    run, the Freetown canary, asks for less.
     """
     import ee
 
-    aoi = ee.Geometry.Rectangle(list(C.BBOX))
+    aoi = ee.Geometry.Rectangle(list(bbox))
     dem = ee.Image("USGS/SRTMGL1_003")
 
     s1 = (
@@ -253,7 +258,21 @@ def permanent_water_mask():
     return jrc.lt(C.PERMANENT_WATER_MAX_OCCURRENCE).unmask(1)
 
 
-def export_to_staging(image, name: str, scale: int = C.EXPORT_SCALE_M):
+def build_image(end: str, bbox=C.BBOX):
+    """The image a run exports: water frequency from FLOOD_START up to `end`
+    (exclusive) over `bbox`, with permanent water masked out."""
+    return s1_water_frequency(C.FLOOD_START, end, bbox).updateMask(permanent_water_mask())
+
+
+def export_to_staging(
+    image,
+    name: str,
+    scale: int = C.EXPORT_SCALE_M,
+    *,
+    prefix: str | None = None,
+    region_bbox=C.BBOX,
+    file_dim: int = C.EXPORT_FILE_DIM,
+):
     """Start an Earth Engine export of `image` to the GCS staging bucket.
 
     ROADMAP 3.2: Earth Engine has no R2 target. `toCloudStorage` means Google
@@ -263,8 +282,10 @@ def export_to_staging(image, name: str, scale: int = C.EXPORT_SCALE_M):
         Earth Engine -> GCS_STAGING_BUCKET -> workflow downloads
                      -> rio-cogeo repackages -> publish.py uploads to R2
 
-    Only the first hop exists so far. Exports are asynchronous and can take a
-    long time; the workflow polls for completion rather than blocking on it.
+    `name` is the task's description and, unless `prefix` says otherwise, the
+    object names: flood/<name>/<name>.tif. Exports are asynchronous and can
+    take days; flood/run.py finds them again by description rather than
+    blocking on them.
     """
     if not C.GCS_STAGING_BUCKET:
         raise RuntimeError(
@@ -286,11 +307,18 @@ def export_to_staging(image, name: str, scale: int = C.EXPORT_SCALE_M):
         image=image.toFloat().unmask(C.EXPORT_NODATA),
         description=name,
         bucket=C.GCS_STAGING_BUCKET,
-        fileNamePrefix=f"flood/{name}",
-        region=ee.Geometry.Rectangle(list(C.BBOX)),
+        fileNamePrefix=prefix or f"flood/{name}/{name}",
+        region=ee.Geometry.Rectangle(list(region_bbox)),
         scale=scale,
-        crs="EPSG:4326",
+        crs=EXPORT_CRS,
         maxPixels=1e10,
+        # Stated, not left to Earth Engine's size limit: a country export
+        # always arrives as several files, so collecting it always merges,
+        # and a split is never a surprise that only a large month triggers.
+        fileDimensions=file_dim,
+        # After unmask nothing is masked, so no file is empty and every one
+        # exists. Said explicitly: a skipped file would read as a gap.
+        skipEmptyTiles=False,
         fileFormat="GeoTIFF",
         formatOptions={"cloudOptimized": True, "noData": C.EXPORT_NODATA},
     )
@@ -298,8 +326,46 @@ def export_to_staging(image, name: str, scale: int = C.EXPORT_SCALE_M):
     return task
 
 
+def start_export(run, creds) -> str:
+    """Start the export of `run`, a flood.run.RunId, as `creds`, and return
+    Earth Engine's task id. ROADMAP 3.2.
+
+    Every name comes from the run, so the next tick finds the export again by
+    its description alone. Earth Engine is then asked for the new operation,
+    and it must carry that description: one recorded under any other name
+    would never be found, and every tick would start another eleven-year
+    export.
+    """
+    import ee
+    import gcp
+
+    gcp.init_ee(creds)
+    task = export_to_staging(
+        build_image(run.end, run.bbox),
+        run.description,
+        prefix=run.object_stem,
+        region_bbox=run.bbox,
+        file_dim=run.file_dim,
+    )
+    # getOperation, not getTaskStatus: deprecated in earthengine-api 1.7.53.
+    recorded = (ee.data.getOperation(task.name).get("metadata") or {}).get("description")
+    if recorded != run.description:
+        raise RuntimeError(
+            f"Earth Engine recorded export {task.name} under the description "
+            f"{recorded!r}, not {run.description!r}. The pipeline finds exports by "
+            f"description, so it would never collect this one; cancel it in the "
+            f"Earth Engine task manager."
+        )
+    return task.id
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Start the export to the staging bucket. ROADMAP 3.2.
+    """Start the export of the run due today, unless something says not to.
+    ROADMAP 3.2.
+
+    The same as `flood/run.py start`: refused while an export of that run is
+    running, once it is published, or while its files wait to be collected,
+    so running this twice never starts two eleven-year exports.
 
     `argv` is parsed only as given, and None means no arguments, never
     sys.argv: the tests call main() inside pytest, whose own flags would
@@ -325,31 +391,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    # No options yet. Parsed anyway so that --help answers, and so that a flag
-    # this script does not have — a hoped-for --dry-run — is refused before an
-    # eleven-year export starts rather than silently ignored.
-    argparse.ArgumentParser(
-        description="Start the Sentinel-1 flood-frequency export to GCS_STAGING_BUCKET.",
-    ).parse_args([] if argv is None else argv)
+    # Here, not at the top: run.py imports this module. Its parser refuses a
+    # flag this script does not have — a hoped-for --dry-run — before Earth
+    # Engine is imported, rather than ignoring it while an eleven-year export
+    # starts.
+    from flood import run
 
-    import ee
-
-    ee.Initialize(project=C.GEE_PROJECT)
-
-    end = default_end()
-    label = period_label(C.FLOOD_START, end)
-    print(f"Flood frequency, {C.FLOOD_START} -> {end} (exclusive)")
-    print(f"  water threshold      {C.S1_WATER_THRESHOLD_DB} dB")
-    print(f"  min valid obs        {C.MIN_VALID_OBSERVATIONS}")
-
-    img = s1_water_frequency(C.FLOOD_START, end)
-    img = img.updateMask(permanent_water_mask())
-
-    task = export_to_staging(img, f"flood-frequency_{label}")
-    print(f"  export task started: {task.id} -> gs://{C.GCS_STAGING_BUCKET}/flood/")
-    print("\n  TODO before this ships: validate against known August inundation")
-    print("  in Kroo Bay, Susan's Bay, Culvert and Lumley. See the methods doc.")
-    return 0
+    return run.main(["start", *([] if argv is None else argv)])
 
 
 if __name__ == "__main__":

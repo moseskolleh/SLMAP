@@ -3,15 +3,19 @@ ROADMAP 3.2, 3.4, 3.5.
 
 The Earth Engine graph itself cannot run here. What can is the arithmetic it
 rests on: which months a run covers, the layover/shadow geometry, the slope
-correction, and the refusal to export anywhere Earth Engine cannot reach.
+correction, and the refusal to export anywhere Earth Engine cannot reach. And,
+against a stand-in `ee` module that records every call, exactly what the
+export asks Earth Engine for.
 """
 import math
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
+from unittest import mock
 
 import config as C
+import fakes
 import pytest
-from flood import wofs
+from flood import run, wofs
 
 # --- 3.5: the end date follows the run ------------------------------------
 
@@ -207,3 +211,159 @@ def test_an_unknown_flag_is_refused_before_earth_engine(monkeypatch):
     with pytest.raises(SystemExit) as exit_:
         wofs.main(["--no-such-flag"])
     assert exit_.value.code == 2
+
+
+# --- 3.2: what the export asks Earth Engine for -------------------------------
+
+
+class FakeTask:
+    """What Export.image.toCloudStorage returns: a task that records start()."""
+
+    def __init__(self):
+        self.id = "ABCDEFGHIJKLMNOPQRSTUVWX"
+        self.name = f"projects/slmap-test/operations/{self.id}"
+        self.started = 0
+
+    def start(self):
+        self.started += 1
+
+
+@pytest.fixture
+def fake_ee(monkeypatch):
+    """An `ee` module in sys.modules that records every call and builds no
+    graph. Export.image.toCloudStorage returns a FakeTask, and getOperation
+    reports it under whatever description it was started with, as Earth
+    Engine does."""
+    ee = mock.MagicMock(name="ee")
+    task = FakeTask()
+
+    def export(**kwargs):
+        task.description = kwargs["description"]
+        return task
+
+    def get_operation(name):
+        assert name == task.name, "asked about an operation nobody started"
+        [op] = fakes.fake_ops(task.description, ("PENDING", datetime.now(UTC), None, None))
+        return {**op, "name": name}
+
+    ee.batch.Export.image.toCloudStorage.side_effect = export
+    ee.data.getOperation.side_effect = get_operation
+    ee.task = task
+    monkeypatch.setitem(sys.modules, "ee", ee)
+    monkeypatch.setattr(C, "GEE_PROJECT", "slmap-test")
+    monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "slmap-staging")
+    return ee
+
+
+def exported(ee) -> dict:
+    [call] = ee.batch.Export.image.toCloudStorage.call_args_list
+    return call.kwargs
+
+
+def rectangles(ee) -> set[tuple]:
+    return {tuple(c.args[0]) for c in ee.Geometry.Rectangle.call_args_list}
+
+
+def test_the_export_is_named_split_and_placed_by_its_run(fake_ee):
+    """Everything the next tick needs to find this export again comes from
+    the run: its description, its objects under flood/<description>/, and a
+    split into files no larger than EXPORT_FILE_DIM, said explicitly so that
+    collecting a country export always merges."""
+    creds = object()
+    r = run.expected_run(date(2026, 11, 25))
+    assert wofs.start_export(r, creds) == fake_ee.task.id
+
+    fake_ee.Initialize.assert_called_once_with(credentials=creds, project="slmap-test")
+    kw = exported(fake_ee)
+    assert kw["description"] == r.description
+    assert kw["fileNamePrefix"] == r.object_stem
+    assert kw["fileNamePrefix"].startswith(f"flood/{r.description}/")
+    assert kw["bucket"] == "slmap-staging"
+    assert kw["fileDimensions"] == C.EXPORT_FILE_DIM
+    assert kw["skipEmptyTiles"] is False
+    assert kw["scale"] == C.EXPORT_SCALE_M == 30
+    assert kw["crs"] == "EPSG:4326"
+    # The 1-arc-second grid pin is deferred until the owner signs it off.
+    assert "crsTransform" not in kw
+    assert kw["formatOptions"] == {"cloudOptimized": True, "noData": C.EXPORT_NODATA}
+    assert rectangles(fake_ee) == {C.BBOX}
+    assert fake_ee.task.started == 1
+    fake_ee.data.getOperation.assert_called_once_with(fake_ee.task.name)
+
+
+def test_the_export_covers_the_runs_period_without_permanent_water(fake_ee, monkeypatch):
+    """The pixels must be the run's: Sentinel-1 from FLOOD_START up to
+    run.end (exclusive), with JRC permanent water masked. Otherwise the
+    description, params_hash and SLMAP_PERIOD name an image Earth Engine
+    never built, and no offline test downstream can see the Earth Engine
+    graph to notice. A run from 2021, well away from today, so code that
+    ignored the run's end (default_end(), with no ingest lag) cannot pass by
+    coincidence."""
+    seen = {}
+    real_freq, real_mask = wofs.s1_water_frequency, wofs.permanent_water_mask
+    monkeypatch.setattr(wofs, "s1_water_frequency",
+                        lambda *a: seen.setdefault("freq", real_freq(*a)))
+    monkeypatch.setattr(wofs, "permanent_water_mask",
+                        lambda: seen.setdefault("mask", real_mask()))
+    r = run.expected_run(date(2021, 3, 3))
+    assert r.end == "2021-02-01" != wofs.default_end()
+    wofs.start_export(r, object())
+
+    s1 = fake_ee.ImageCollection.return_value.filterBounds.return_value
+    s1.filterDate.assert_called_once_with(C.FLOOD_START, r.end)
+    fake_ee.ImageCollection.assert_called_once_with("COPERNICUS/S1_GRD")
+    fake_ee.Image.assert_any_call("JRC/GSW1_4/GlobalSurfaceWater")
+    seen["freq"].updateMask.assert_called_once_with(seen["mask"])
+    assert exported(fake_ee)["image"] is (
+        seen["freq"].updateMask.return_value.toFloat.return_value.unmask.return_value)
+
+
+def test_masked_pixels_are_exported_as_no_data(fake_ee):
+    image = mock.MagicMock(name="image")
+    wofs.export_to_staging(image, "x")
+    image.toFloat.return_value.unmask.assert_called_once_with(C.EXPORT_NODATA)
+    assert exported(fake_ee)["image"] is image.toFloat.return_value.unmask.return_value
+
+
+def test_a_bare_export_gets_a_prefix_of_its_own(fake_ee):
+    wofs.export_to_staging(mock.MagicMock(name="image"), "x")
+    kw = exported(fake_ee)
+    assert kw["fileNamePrefix"] == "flood/x/x"
+    assert kw["fileDimensions"] == C.EXPORT_FILE_DIM
+    assert rectangles(fake_ee) == {C.BBOX}
+
+
+def test_the_canary_exports_freetown_in_small_files_under_canary(fake_ee):
+    r = run.expected_run(date(2026, 11, 25), canary=True, nonce="9876543210")
+    wofs.start_export(r, object())
+    kw = exported(fake_ee)
+    assert kw["fileDimensions"] == run.CANARY_FILE_DIM
+    assert kw["fileNamePrefix"].startswith(f"canary/flood/{r.description}/")
+    assert rectangles(fake_ee) == {C.FREETOWN_BBOX}
+
+
+def test_an_export_earth_engine_files_under_another_name_is_an_error(fake_ee):
+    """The pipeline finds exports by description. One recorded under any
+    other name would never be collected, and every tick would start another."""
+    [op] = fakes.fake_ops("myExportImageTask", ("PENDING", datetime.now(UTC), None, None))
+    fake_ee.data.getOperation.side_effect = None
+    fake_ee.data.getOperation.return_value = op
+    r = run.expected_run(date(2026, 11, 25))
+    with pytest.raises(RuntimeError, match="myExportImageTask"):
+        wofs.start_export(r, object())
+
+
+def test_main_is_run_start_after_its_own_config_checks(monkeypatch):
+    """wofs.py starts the run due today through the reconciler, which refuses
+    while an export of it is running, published or waiting to be collected."""
+    calls = []
+    monkeypatch.setattr(run, "main", lambda argv: calls.append(argv) or 7)
+    monkeypatch.setattr(C, "GEE_PROJECT", "some-project")
+    monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "some-bucket")
+    assert wofs.main() == 7
+    assert wofs.main(["--help-me"]) == 7
+    assert calls == [["start"], ["start", "--help-me"]]
+
+    monkeypatch.setattr(C, "GCS_STAGING_BUCKET", "")
+    assert wofs.main() == 1
+    assert len(calls) == 2, "the config checks come first"

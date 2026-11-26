@@ -11,6 +11,8 @@ instead:
   fake_pmtiles    a minimal, valid PMTiles v3 archive carrying the `slmap`
                   metadata block the tiler writes
   fake_ops        ee.data.listOperations() results for one export
+  FakeGitHub      the REST calls pipeline/ops/ makes: alert issues, workflow
+                  state and runs, and an empty commit
 
 Stdlib only, so both test tiers can use it: the light CI job has no boto3,
 google libraries or GDAL. Where the real exception classes are importable they
@@ -30,11 +32,13 @@ import hashlib
 import io
 import json
 import math
+import re
 import struct
 import zlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
 import config as C
 
@@ -704,3 +708,190 @@ def fake_ops(description: str, *ops: tuple, project: str = "slmap-test") -> list
         out.append(op)
     return out
 
+
+
+# --- GitHub's REST API ---------------------------------------------------------------
+
+
+class FakeGitHub:
+    """The slice of GitHub's REST API that pipeline/ops/ calls, as an
+    alert.GitHub transport: alert issues with their label and comments, a
+    workflow's state and runs, and the git data calls of an empty commit.
+
+    Statuses are GitHub's: 201 for a created label, issue, comment or commit,
+    422 for a label that exists, an assignee who cannot be assigned, or a ref
+    update a protection rule or a non-fast-forward refuses, 204 for an
+    enable, 401 for a wrong token. A route it does not model raises
+    AssertionError, so a mistyped path can never pass as a 404.
+
+    `fail` is a queue consumed one per request before anything else: an int
+    is answered as that status, an exception is raised as the network would,
+    and None lets that request through.
+    `calls` records (method, path, query, body) for every request.
+    """
+
+    API = "https://api.github.com"
+
+    def __init__(self, repo: str = "owner/slmap", token: str = "ghs_test", *,
+                 now: datetime | None = None, assignable=("maintainer",),
+                 default_branch: str = "main"):
+        self.repo = repo
+        self.token = token
+        self.now = now or datetime(2026, 11, 30, 7, 53, tzinfo=UTC)
+        self.assignable = set(assignable)
+        self.labels: set[str] = set()
+        self.issues: dict[int, dict] = {}
+        self.comments: dict[int, list[str]] = {}
+        self.workflows: dict[str, str] = {"flood.yml": "active", "watchdog.yml": "active"}
+        self.runs: list[dict] = []
+        self.branch = default_branch
+        self.refs: dict[str, str] = {}
+        self.commits: dict[str, dict] = {}
+        self.protected = False
+        self.fail: list = []
+        self.calls: list[tuple[str, str, dict, dict | None]] = []
+
+    # --- arranging a world ---
+
+    def add_issue(self, title: str, *, created: datetime, label: str = "pipeline-failure",
+                  state: str = "open") -> int:
+        n = len(self.issues) + 1
+        self.issues[n] = {"number": n, "title": title, "state": state, "body": "",
+                          "labels": [{"name": label}], "assignees": [],
+                          "created_at": _rfc3339(created).replace(".000000", "")}
+        self.comments[n] = []
+        return n
+
+    def add_run(self, workflow: str, *, started: datetime, event: str = "schedule",
+                conclusion: str = "success") -> None:
+        t = _rfc3339(started).replace(".000000", "")
+        self.runs.append({"workflow": workflow, "event": event, "conclusion": conclusion,
+                          "created_at": t, "run_started_at": t,
+                          "html_url": f"https://github.com/{self.repo}/actions/runs/"
+                                      f"{len(self.runs) + 1}"})
+
+    def add_commit(self, *, date: datetime, message: str = "a commit") -> str:
+        parent = self.refs.get(self.branch)
+        sha = hashlib.sha1(f"{parent}{message}{date}".encode()).hexdigest()
+        self.commits[sha] = {"tree": hashlib.sha1(message.encode()).hexdigest(),
+                             "parents": [parent] if parent else [], "message": message,
+                             "date": _rfc3339(date).replace(".000000", "")}
+        self.refs[self.branch] = sha
+        return sha
+
+    def paths(self, method: str | None = None) -> list[str]:
+        return [f"{m} {p}" for m, p, _q, _b in self.calls if method in (None, m)]
+
+    # --- the transport ---
+
+    def __call__(self, method: str, url: str, headers: dict, body: bytes | None,
+                 timeout: float) -> tuple[int, bytes]:
+        assert url.startswith(self.API + "/"), url
+        parts = urlsplit(url)
+        query = dict(parse_qsl(parts.query))
+        data = json.loads(body) if body else None
+        self.calls.append((method, parts.path, query, data))
+        x = self.fail.pop(0) if self.fail else None
+        if isinstance(x, BaseException):
+            raise x
+        if x is not None:
+            return x, json.dumps({"message": f"injected {x}"}).encode()
+        if headers.get("Authorization") != f"Bearer {self.token}":
+            return 401, b'{"message": "Bad credentials"}'
+        prefix = f"/repos/{self.repo}"
+        assert parts.path.startswith(prefix), f"FakeGitHub serves {self.repo} only: {url}"
+        status, out = self._route(method, parts.path[len(prefix):], query, data)
+        return status, b"" if out is None else json.dumps(out).encode()
+
+    def _route(self, method: str, path: str, query: dict, data):
+        def match(pattern):
+            return re.fullmatch(pattern, path)
+
+        if method == "GET" and path == "":
+            return 200, {"full_name": self.repo, "default_branch": self.branch}
+        if method == "POST" and path == "/labels":
+            if data["name"] in self.labels:
+                return 422, {"message": "Validation Failed",
+                             "errors": [{"resource": "Label", "code": "already_exists"}]}
+            self.labels.add(data["name"])
+            return 201, {"name": data["name"]}
+        if method == "GET" and path == "/issues":
+            want = query.get("labels")
+            found = [i for i in self.issues.values()
+                     if i["state"] == query.get("state", "open")
+                     and (want is None or want in [x["name"] for x in i["labels"]])]
+            return 200, sorted(found, key=lambda i: -i["number"])
+        if method == "POST" and path == "/issues":
+            who = data.get("assignees") or []
+            if any(w not in self.assignable for w in who):
+                return 422, {"message": "Validation Failed",
+                             "errors": [{"field": "assignees", "code": "invalid"}]}
+            n = len(self.issues) + 1
+            self.issues[n] = {
+                "number": n, "title": data["title"], "body": data.get("body", ""),
+                "state": "open", "labels": [{"name": x} for x in data.get("labels", [])],
+                "assignees": [{"login": w} for w in who],
+                "created_at": _rfc3339(self.now).replace(".000000", ""),
+            }
+            self.comments[n] = []
+            return 201, self.issues[n]
+        if m := match(r"/issues/(\d+)/comments"):
+            n = int(m[1])
+            if method != "POST" or n not in self.issues:
+                return 404, {"message": "Not Found"}
+            self.comments[n].append(data["body"])
+            return 201, {"id": len(self.comments[n])}
+        if (m := match(r"/issues/(\d+)")) and method == "PATCH":
+            issue = self.issues.get(int(m[1]))
+            if issue is None:
+                return 404, {"message": "Not Found"}
+            issue.update({k: data[k] for k in ("state", "state_reason") if k in data})
+            return 200, issue
+        if m := match(r"/actions/workflows/([\w.-]+)(/enable|/runs)?"):
+            wf, what = m[1], m[2]
+            if wf not in self.workflows:
+                return 404, {"message": "Not Found"}
+            if what is None and method == "GET":
+                return 200, {"path": f".github/workflows/{wf}", "state": self.workflows[wf]}
+            if what == "/enable" and method == "PUT":
+                self.workflows[wf] = "active"
+                return 204, None
+            if what == "/runs" and method == "GET":
+                runs = [r for r in self.runs if r["workflow"] == wf
+                        and r["event"] == query.get("event", r["event"])
+                        and r["conclusion"] == query.get("status", r["conclusion"])]
+                runs.sort(key=lambda r: r["created_at"], reverse=True)
+                runs = runs[:int(query.get("per_page", 30))]
+                return 200, {"total_count": len(runs), "workflow_runs": runs}
+        if (m := match(r"/git/ref/heads/(.+)")) and method == "GET":
+            sha = self.refs.get(m[1])
+            if sha is None:
+                return 404, {"message": "Not Found"}
+            return 200, {"ref": f"refs/heads/{m[1]}", "object": {"sha": sha, "type": "commit"}}
+        if (m := match(r"/git/commits/([0-9a-f]{40})")) and method == "GET":
+            c = self.commits.get(m[1])
+            if c is None:
+                return 404, {"message": "Not Found"}
+            return 200, {"sha": m[1], "message": c["message"], "tree": {"sha": c["tree"]},
+                         "parents": [{"sha": p} for p in c["parents"]],
+                         "committer": {"date": c["date"]}}
+        if method == "POST" and path == "/git/commits":
+            if any(p not in self.commits for p in data["parents"]):
+                return 422, {"message": "Parent SHA does not exist"}
+            sha = hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()
+            self.commits[sha] = {"tree": data["tree"], "parents": data["parents"],
+                                 "message": data["message"],
+                                 "date": _rfc3339(self.now).replace(".000000", "")}
+            return 201, {"sha": sha}
+        if (m := match(r"/git/refs/heads/(.+)")) and method == "PATCH":
+            if self.protected:
+                return 422, {"message": "Protected branch update failed for refs/heads/"
+                                        f"{m[1]}."}
+            new = self.commits.get(data["sha"])
+            if new is None:
+                return 422, {"message": "Object does not exist"}
+            if not data.get("force") and self.refs.get(m[1]) not in new["parents"]:
+                return 422, {"message": "Update is not a fast forward"}
+            self.refs[m[1]] = data["sha"]
+            return 200, {"ref": f"refs/heads/{m[1]}", "object": {"sha": data["sha"]}}
+        raise AssertionError(f"FakeGitHub does not model {method} {path}")

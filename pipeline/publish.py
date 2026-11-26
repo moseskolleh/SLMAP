@@ -39,11 +39,12 @@ sub/<id>.pmtiles — is an error, not an orphan: it was meant for that layer
 and would otherwise silently not ship. Anything else is an orphan, reported
 and not uploaded.
 
-Exit codes: 0 done; 1 an upload or the prune failed, or the live manifest
-could not be read before the switch (the message says whether the new
-manifest went live); 3 the manifest would not validate; 4 an
-artefact was refused, or an orphan with --fail-on-orphans; 5 preflight
-refused a real run. 3, 4 and 5 happen before anything is uploaded.
+Exit codes: 0 done; 1 an upload failed, or the live manifest could not be
+read before the switch (the message says whether the new manifest went
+live); 3 the manifest would not validate; 4 an artefact was refused, or an
+orphan with --fail-on-orphans; 5 preflight refused a real run; 6 the new
+manifest is live and only the prune after it failed. 3, 4 and 5 happen
+before anything is uploaded.
 
 Before ROADMAP 0.4, upload() existed, was correct, and was never called: main()
 stamped the manifest, printed a summary and exited. No code path in the
@@ -68,6 +69,12 @@ import pmtiles_meta  # noqa: E402
 import r2  # noqa: E402
 
 PLACEHOLDER_CDN = "https://data.example.org"
+
+#: The exit code of a publish that went live and then failed to prune. It is
+#: a failure, so it alerts, but not one that left readers anywhere but on the
+#: new version: flood.yml's finalize still writes the done-marker after it,
+#: and the next publish retries the prune.
+EXIT_LIVE_PRUNE_FAILED = 6
 
 CONTENT_TYPES = {
     ".pmtiles": "application/vnd.pmtiles",
@@ -672,14 +679,14 @@ def prune(c, bucket: str, m: dict, layer_ids, keep: int | None = None,
     return doomed
 
 
-def _failed(headline: str, e: BaseException) -> int:
-    """Report a failure once uploading has begun; exit 1. An r2.R2Error says
-    all there is to say. Anything else, a client error or a bug, gets its
-    traceback too."""
+def _failed(headline: str, e: BaseException, code: int = 1) -> int:
+    """Report a failure once uploading has begun; exit `code`. An r2.R2Error
+    says all there is to say. Anything else, a client error or a bug, gets
+    its traceback too."""
     print(f"\n{headline}:\n  {type(e).__name__}: {e}", file=sys.stderr)
     if not isinstance(e, r2.R2Error):
         traceback.print_exception(e, file=sys.stderr)
-    return 1
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -870,7 +877,8 @@ def main(argv: list[str] | None = None) -> int:
                 prune(c, C.R2_BUCKET, m, layer_ids, protect=was_live)
             except Exception as e:
                 return _failed("PRUNE FAILED — the new manifest is live and consistent; "
-                               "only older versions were not cleaned up", e)
+                               "only older versions were not cleaned up", e,
+                               EXIT_LIVE_PRUNE_FAILED)
 
     if C.CDN_BASE == PLACEHOLDER_CDN:
         print(
