@@ -39,16 +39,118 @@ internet egress, and its free tier applies only in certain US regions.
 The intended use should fit, but that is an estimate, not a measurement. The
 flood-frequency export covers the whole bounding box at 30m — about 139 million
 pixels in two float32 bands, roughly 1.1 GB before GeoTIFF compression — and it
-only needs to stay in the bucket until it has been copied to R2. Nothing deletes
-it yet; the download step does not exist. Confirm the current GCS free tier, create the
-bucket in a region it covers, set a lifecycle rule that deletes objects after a
-few days, and record the first real month's bill here. ROADMAP 3.2.
+only needs to stay in the bucket until it has been published. The pipeline
+that does this is built (`.github/workflows/flood.yml`, ROADMAP 3.2) but has
+never run: it stays inert until the repository variable `GEE_PROJECT` is set,
+after the setup below and in the order `docs/runbook.md` gives under "First
+run".
+
+What keeps the bucket small:
+
+- **Deleted after publish.** Earth Engine writes a run's export under
+  `flood/<run>/`. The `tick` job downloads exactly the object generations it
+  listed, and builds and checks the artefacts from them; the `finalize` job
+  deletes those generations, each delete conditional on the generation, and
+  only after `publish` put the manifest live. An object a newer export has
+  rewritten under the same name is kept. A failed check deletes nothing, so a
+  fix to the code never costs a re-export.
+- **A lifecycle rule as the backstop:** delete at 14 days of age
+  (`STAGING_LIFECYCLE_DAYS` in `pipeline/config.py`), under `flood/` and
+  `canary/` only. `state/` holds the done-markers, the record of what was
+  published, and must never be reaped. The rule and the constant must agree:
+  the pipeline takes a succeeded export that has vanished after 14 days to be
+  the rule's doing, and exports again.
+- **Soft delete off.** New buckets keep deleted objects for 7 days by default,
+  and bill for them, so each month's export would be paid for again after
+  `finalize` deleted it.
+- **An Always Free region:** us-central1, us-east1 or us-west1, Standard
+  storage. The free tier applies nowhere else; confirm its current terms when
+  you create the bucket.
+- **Uniform bucket-level access and public access prevention.** Nothing in the
+  bucket is for readers; they fetch from R2.
+
+One service account does both Google jobs: it starts the exports, Earth Engine
+writes them to the bucket as that account, and the same account lists,
+downloads and deletes them. It needs:
+
+- on the project: `roles/earthengine.writer`, to start exports, and
+  `roles/serviceusage.serviceUsageConsumer`, to use the project's APIs;
+- on the staging bucket only: `roles/storage.objectAdmin`. No storage role on
+  the project, so a leaked key reaches one bucket of temporary files.
+
+The project must be registered for noncommercial Earth Engine use, with the
+Earth Engine API enabled. The account's JSON key goes into the data-pipeline
+environment secret `GEE_SERVICE_ACCOUNT_KEY` (`pipeline/README.md`), and
+nowhere else; `pipeline/gcp.py` builds credentials from it in memory. Workload
+Identity Federation would remove the long-lived key, and `gcp.py` already
+falls through to Application Default Credentials for it, but it is not set up.
+
+The setup, as commands. None of it has been run; check each flag against the
+command's `--help` as you go:
+
+```bash
+gcloud storage buckets create "gs://$GCS_STAGING_BUCKET" --project="$GEE_PROJECT" \
+  --location=us-central1 --default-storage-class=STANDARD \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update "gs://$GCS_STAGING_BUCKET" --clear-soft-delete
+gcloud storage buckets update "gs://$GCS_STAGING_BUCKET" --lifecycle-file=lifecycle.json
+
+gcloud iam service-accounts create slmap-pipeline --project="$GEE_PROJECT"
+SA="slmap-pipeline@$GEE_PROJECT.iam.gserviceaccount.com"
+for role in roles/earthengine.writer roles/serviceusage.serviceUsageConsumer; do
+  gcloud projects add-iam-policy-binding "$GEE_PROJECT" \
+    --member="serviceAccount:$SA" --role="$role"
+done
+gcloud storage buckets add-iam-policy-binding "gs://$GCS_STAGING_BUCKET" \
+  --member="serviceAccount:$SA" --role=roles/storage.objectAdmin
+```
+
+with `lifecycle.json`:
+
+```json
+{"lifecycle": {"rule": [{"action": {"type": "Delete"},
+                         "condition": {"age": 14, "matchesPrefix": ["flood/", "canary/"]}}]}}
+```
+
+Whenever `publish.py` uploads a layer it keeps that layer's live version and
+the 2 before it on R2 (`R2_KEEP_PREVIOUS`), so there is always a version to
+roll back to, and prunes anything older. For flood-frequency that should be a few
+GB at most inside the 10 GB free tier — an estimate until the first artefact
+sizes are in the table below.
+
+### What a run costs
+
+Every `tick` job's step summary carries the numbers: an **Earth Engine** row
+with the export's EECU-hours (Earth Engine's own `batchEecuUsageSeconds`), a
+**Staged** row with the bytes downloaded from the bucket, which is the egress,
+and an **Artefact** row per file built. After the first real month, fill this
+in from them and from the bills, then tune `EXPORT_MAX_HOURS`,
+`EXPORT_MIN_VALID_FRACTION` and `MAX_ARTEFACT_BYTES` in `pipeline/config.py`
+from the evidence:
+
+| Item | Measured from | First real month |
+|---|---|---|
+| Earth Engine EECU-hours, country export | step summary, "Earth Engine" | not yet run |
+| Export duration, start to SUCCEEDED | Earth Engine task | not yet run |
+| GCS storage, GB-months | GCS billing report | not yet run |
+| GCS operations, Class A and B | GCS billing report | not yet run |
+| GCS egress to the runner, GB | step summary, "Staged"; billing report | not yet run |
+| GCS bill, total | billing report | not yet run |
+| `tick` wall time; peak memory and disk | job log; memory and disk by hand on the first run | not yet run |
+| Download COG and PMTiles, bytes | step summary, "Artefact" | not yet run |
+| R2 storage after publish, GB | Cloudflare dashboard | not yet run |
 
 ## Traps
 
 - **Git LFS is 1GB free.** Never put geodata in Git. Object storage only.
-- **Scheduled Actions auto-disable after 60 days of repo inactivity.** A monthly
-  commit or a keepalive job prevents the silent death.
+- **Scheduled Actions auto-disable after 60 days of repo inactivity.** GitHub
+  does not document what resets the timer, so the defence is layered
+  (`pipeline/ops/watchdog.py`, ROADMAP 10.1): flood.yml and watchdog.yml
+  re-enable each other daily and weekly, the watchdog alerts once the flood
+  layer is 45 days stale whatever the cause, an empty commit goes in after 50
+  quiet days, and an optional healthchecks.io check hears about GitHub running
+  nothing at all. None of it has run yet; `docs/runbook.md` says what to check
+  after the first quiet stretch.
 - **Vercel Hobby is licensed non-commercial.** Once grant money is flowing you are
   in a grey area — move to Pro ($20/mo) or apply to their OSS programme. Don't
   discover this mid-grant.

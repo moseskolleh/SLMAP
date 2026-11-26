@@ -1011,6 +1011,10 @@ def test_prune_is_skipped_when_asked_and_in_a_dry_run(manifest, out_dir, live):
 
 
 def test_a_failed_prune_says_the_manifest_is_live(manifest, out_dir, live, monkeypatch, capsys):
+    """A failure, so it alerts, but with its own exit code: flood.yml's
+    finalize runs on it. Exit 1 there would leave the published run without
+    its done-marker, re-built every day, and re-exported once the lifecycle
+    rule reaped the staged export, all for a clean-up of old versions."""
     tiles(out_dir, manifest)
     versions(live, FLOOD, ".pmtiles", 5)
 
@@ -1018,7 +1022,7 @@ def test_a_failed_prune_says_the_manifest_is_live(manifest, out_dir, live, monke
         raise r2.R2Error("could not delete flood-frequency.x.pmtiles (AccessDenied)")
 
     monkeypatch.setattr(r2, "delete_keys", broken)
-    assert publish.main([]) == 1
+    assert publish.main([]) == publish.EXIT_LIVE_PRUNE_FAILED == 6
     assert "PRUNE FAILED — the new manifest is live and consistent" in capsys.readouterr().err
     assert "manifest.json" in live.objects
 
