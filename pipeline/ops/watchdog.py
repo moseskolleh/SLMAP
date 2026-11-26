@@ -52,6 +52,7 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
+
 from ops import alert  # noqa: E402
 
 #: Every workflow with a schedule. test_workflows.py holds this to the files
