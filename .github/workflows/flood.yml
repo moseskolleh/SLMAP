@@ -1,0 +1,333 @@
+# ROADMAP 3.2, 3.5, 10.1, 10.3. The flood-frequency layer, unattended: a
+# daily tick decides what the run due today needs (pipeline/flood/run.py),
+# builds and checks the artefacts, and hands them to a job that publishes
+# them, then to one that marks the run done and cleans up after it.
+#
+# INERT UNTIL CONFIGURED. Every job's `if:` starts with
+# `vars.GEE_PROJECT != ''`. Until the repository variable GEE_PROJECT is set,
+# each daily run skips every job: nothing is exported, uploaded, committed or
+# opened, and no run fails. test_workflows.py proves it by evaluating each
+# `if:` with the variable unset, for every trigger and input. Nothing keeps
+# the schedule alive meanwhile either: if GEE_PROJECT is set after 60 quiet
+# days, enable this workflow and watchdog.yml again in the Actions tab first.
+#
+# THE KEYS NEVER MEET. The Earth Engine key reaches tick and finalize, the R2
+# keys reach publish, each only in the one step that uses it, through env:.
+# Artefacts cross between jobs as workflow artifacts, checksummed on the way.
+#
+# Where things are set (docs/hosting.md):
+#   environment data-pipeline (deployment branches: main; no reviewers)
+#     secrets    GEE_SERVICE_ACCOUNT_KEY, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#     variables  GCS_STAGING_BUCKET, R2_BUCKET, R2_ENDPOINT
+#   repository
+#     variables  GEE_PROJECT, FLOOD_PAUSED, ALERT_MENTION, CDN_BASE
+#     secrets    HC_FLOOD_PING_URL (optional: healthchecks.io)
+# The job-level `if:`s are evaluated before an environment applies, so what
+# they read must be repository-level. CDN_BASE is repository-level too: it is
+# public (every manifest states it), and the watchdog, which holds no keys
+# and enters no environment, reads it.
+name: Flood frequency
+
+on:
+  schedule:
+    # Daily, off the hour: GitHub delays and drops scheduled runs at :00.
+    # Daily rather than monthly because the tick is level-triggered: a
+    # dropped run, a crash or a re-run is a no-op or a redo the next day.
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+    inputs:
+      force_export:
+        description: Start a new export of the run due today, even if it was done (moves its done-marker aside)
+        type: boolean
+        default: false
+      canary:
+        description: Canary instead - export Freetown, wait for it, build and check; never published
+        type: boolean
+        default: false
+      dry_run:
+        description: Dry run - start, delete and publish nothing; still build and check
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One flood run at a time. A second waits rather than cancelling the first,
+# which may be holding an export or half a publish.
+concurrency:
+  group: flood-pipeline
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash  # bash -eo pipefail: a failure inside a pipe fails the step
+
+jobs:
+  tick:
+    name: tick - decide and build (Google key only)
+    # FLOOD_PAUSED stops the schedule only, so the first-run protocol can
+    # still dispatch canaries and dry runs while the daily tick is held.
+    if: vars.GEE_PROJECT != '' && (github.event_name != 'schedule' || vars.FLOOD_PAUSED != 'true')
+    # Pinned: the lock holds manylinux wheels, tested on this image in ci.yml's
+    # pipeline-geo job. A runner-image roll is then a dated, deliberate change.
+    runs-on: ubuntu-24.04
+    # A canary waits up to 150 minutes for its export.
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    environment: data-pipeline
+    env:
+      GEE_PROJECT: ${{ vars.GEE_PROJECT }}
+      GCS_STAGING_BUCKET: ${{ vars.GCS_STAGING_BUCKET }}
+      CDN_BASE: ${{ vars.CDN_BASE }}
+    outputs:
+      action: ${{ steps.advance.outputs.action }}
+      built: ${{ steps.advance.outputs.built }}
+      canary: ${{ steps.advance.outputs.canary }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-flood.txt
+
+      - name: Install the flood lock
+        # The exact, hashed bytes ci.yml's pipeline-geo job tested.
+        run: pip install --require-hashes -r pipeline/requirements-flood.txt
+
+      - name: Advance
+        id: advance
+        env:
+          GEE_SERVICE_ACCOUNT_KEY: ${{ secrets.GEE_SERVICE_ACCOUNT_KEY }}
+          SLMAP_WORK: ${{ runner.temp }}/slmap
+          IN_FORCE: ${{ inputs.force_export }}
+          IN_CANARY: ${{ inputs.canary }}
+          IN_DRY: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [[ "$IN_FORCE" == "true" ]]; then args+=(--force-export); fi
+          if [[ "$IN_CANARY" == "true" ]]; then args+=(--canary --wait-minutes 150); fi
+          if [[ "$IN_DRY" == "true" ]]; then args+=(--dry-run); fi
+          python3 pipeline/flood/run.py advance "${args[@]}" \
+            --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Check what would ship, with no credentials
+        # publish.py's checks of every artefact against the manifest legend,
+        # before any R2 key is in play. A refusal stops the run here.
+        if: steps.advance.outputs.built == 'true'
+        run: |
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          python3 pipeline/publish.py --dry-run --fail-on-orphans 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checksum the artefacts for the jobs after
+        if: steps.advance.outputs.built == 'true'
+        run: |
+          mkdir -p pipeline/handoff
+          (cd pipeline/out && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) \
+            > pipeline/handoff/SHA256SUMS
+
+      - name: Keep the artefacts
+        # Seven days: long enough to re-run a failed publish from them without
+        # staging again, while no later run has published, and to inspect a
+        # canary's tiles.
+        if: steps.advance.outputs.built == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: flood-artefacts
+          path: pipeline/out/
+          retention-days: 7
+          compression-level: 0  # PMTiles and the COG are compressed already
+          if-no-files-found: error
+      - name: Keep the handoff
+        if: steps.advance.outputs.built == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: flood-handoff
+          path: pipeline/handoff/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: publish - upload to R2, move the manifest (R2 keys only)
+    needs: tick
+    # A canary is never published.
+    if: vars.GEE_PROJECT != '' && needs.tick.outputs.built == 'true' && needs.tick.outputs.canary != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    environment: data-pipeline
+    # The manifest is read, modified and written, so every job that runs
+    # publish.py for real joins this group. Until publish.py merges the live
+    # manifest, there may be only one such job (test_workflows.py).
+    concurrency:
+      group: slmap-manifest-writer
+      cancel-in-progress: false
+    env:
+      CDN_BASE: ${{ vars.CDN_BASE }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+      R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+    outputs:
+      # 'true' once the new manifest is live, even if the prune after it
+      # failed: finalize runs on this, not on the job's result, so a failed
+      # clean-up of old versions never costs the done-marker.
+      live: ${{ steps.publish.outputs.live }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-flood.txt
+
+      - name: Install the flood lock
+        run: pip install --require-hashes -r pipeline/requirements-flood.txt
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: flood-artefacts
+          path: pipeline/out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: flood-handoff
+          path: pipeline/handoff
+
+      - name: Check these are the bytes tick checked
+        run: (cd pipeline/out && sha256sum --check --strict ../handoff/SHA256SUMS)
+
+      - name: Refuse to put an older run back live
+        # 'Re-run failed jobs' on an old run would publish its artefacts, and
+        # its commit's manifest, over whatever a later run has published since.
+        # Reads only the public live manifest: no key is needed or given.
+        if: inputs.dry_run != true
+        run: python3 pipeline/flood/run.py check-publishable --handoff pipeline/handoff/handoff.json
+
+      - name: Publish
+        id: publish
+        # 'Re-run failed jobs' retries from here, on the same artefacts, but
+        # only while no later run has published (the step above checks).
+        # Exit 6 is a prune that failed after the manifest went live: still
+        # red, so it alerts, but live, so finalize still runs.
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          IN_DRY: ${{ inputs.dry_run }}
+        run: |
+          args=(--fail-on-orphans)
+          if [[ "$IN_DRY" == "true" ]]; then args+=(--dry-run); fi
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          python3 pipeline/publish.py "${args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$IN_DRY" != "true" && ( "$status" == 0 || "$status" == 6 ) ]]; then
+            echo "live=true" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+      - name: Keep the manifest that went live
+        if: ${{ !cancelled() && steps.publish.outputs.live == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: manifest-published
+          path: data/manifest.json
+          retention-days: 90
+          if-no-files-found: error
+
+  finalize:
+    name: finalize - done-marker, then delete the staged export (Google key only)
+    needs: [tick, publish]
+    # After a publish that put the manifest live (even if its prune then
+    # failed), or after a canary, which publishes nothing. Never on a dry
+    # run, and never after a cancel.
+    if: >-
+      vars.GEE_PROJECT != '' && !cancelled() && inputs.dry_run != true
+      && needs.tick.result == 'success' && needs.tick.outputs.built == 'true'
+      && (needs.publish.outputs.live == 'true' || needs.tick.outputs.canary == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    environment: data-pipeline
+    env:
+      GEE_PROJECT: ${{ vars.GEE_PROJECT }}
+      GCS_STAGING_BUCKET: ${{ vars.GCS_STAGING_BUCKET }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements-flood.txt
+
+      - name: Install the flood lock
+        run: pip install --require-hashes -r pipeline/requirements-flood.txt
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: flood-handoff
+          path: pipeline/handoff
+
+      - name: Finalize
+        env:
+          GEE_SERVICE_ACCOUNT_KEY: ${{ secrets.GEE_SERVICE_ACCOUNT_KEY }}
+        run: python3 pipeline/flood/run.py finalize --handoff pipeline/handoff/handoff.json
+
+  keepalive:
+    name: keepalive - keep both scheduled workflows enabled
+    if: vars.GEE_PROJECT != '' && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: pipeline/ops
+      - name: Enable flood.yml and watchdog.yml again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 pipeline/ops/watchdog.py keepalive
+
+  alert:
+    name: alert - one issue, opened on failure, closed on recovery
+    # Every other job, so none can fail without an alert (test_workflows.py).
+    needs: [tick, publish, finalize, keepalive]
+    if: vars.GEE_PROJECT != '' && always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # No setup-python and no pip install: the alert must go out when PyPI,
+      # the lock or the pipeline's own code is what broke.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: pipeline/ops
+      - name: Open, update or close the issue
+        env:
+          TICK: ${{ needs.tick.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          FINALIZE: ${{ needs.finalize.result }}
+          KEEPALIVE: ${{ needs.keepalive.result }}
+          ACTION: ${{ needs.tick.outputs.action }}
+          # From the request, not tick's output: a canary that failed before
+          # it decided anything is still a canary.
+          CANARY: ${{ inputs.canary }}
+          DRY: ${{ inputs.dry_run }}
+          MENTION: ${{ vars.ALERT_MENTION }}
+          GH_TOKEN: ${{ github.token }}
+          HC: ${{ secrets.HC_FLOOD_PING_URL }}
+        run: python3 pipeline/ops/alert.py flood

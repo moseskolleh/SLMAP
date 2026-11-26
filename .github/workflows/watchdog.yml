@@ -1,0 +1,105 @@
+# ROADMAP 10.1, 10.3. Weekly: keep the scheduled workflows alive, check that
+# the flood pipeline is succeeding and the live layer is fresh, and keep one
+# issue open while anything is wrong. pipeline/ops/watchdog.py says why each
+# layer of the keepalive exists.
+#
+# A separate workflow from flood.yml on purpose: a flood.yml that GitHub has
+# disabled cannot report its own silence, and the two re-enable each other.
+#
+# INERT UNTIL CONFIGURED, like flood.yml: every job's `if:` starts with
+# `vars.GEE_PROJECT != ''`, so before the pipeline exists this checks,
+# commits and opens nothing (test_workflows.py).
+#
+# Repository variables: GEE_PROJECT, CDN_BASE, FLOOD_PAUSED, ALERT_MENTION,
+# KEEPALIVE_COMMIT (set to false to turn the commit fallback off). Repository
+# secret, optional: HC_WATCHDOG_PING_URL (healthchecks.io). No job here enters
+# the data-pipeline environment or sees any pipeline key.
+name: Watchdog
+
+on:
+  schedule:
+    # Weekly, Monday, off the hour.
+    - cron: "53 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash  # bash -eo pipefail
+
+jobs:
+  watch:
+    name: watch - schedules, last success, freshness
+    if: vars.GEE_PROJECT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      findings: ${{ steps.check.outputs.findings }}
+    steps:
+      # Stdlib only, no pip install. The cone-mode sparse checkout brings the
+      # files directly under pipeline/ too, config.py among them.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: pipeline/ops
+      - name: Check
+        id: check
+        # Exits 1 on any finding, after writing them out for the alert job.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CDN_BASE: ${{ vars.CDN_BASE }}
+          FLOOD_PAUSED: ${{ vars.FLOOD_PAUSED }}
+        run: python3 pipeline/ops/watchdog.py check --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+
+  commit-fallback:
+    name: commit-fallback - an empty commit after 50 quiet days
+    if: vars.GEE_PROJECT != '' && vars.KEEPALIVE_COMMIT != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: pipeline/ops
+      - name: Commit if the default branch has been quiet for 50 days
+        # Through the API, so nothing is pushed from here. A protected branch
+        # refuses it and this job fails: allow the bot, or set
+        # KEEPALIVE_COMMIT=false and rely on the other layers.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 pipeline/ops/watchdog.py heartbeat-commit --quiet-days 50
+
+  alert:
+    name: alert - one issue, opened on findings, closed when clean
+    # Every other job, so none can fail without an alert (test_workflows.py).
+    needs: [watch, commit-fallback]
+    if: vars.GEE_PROJECT != '' && always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: pipeline/ops
+      - name: Open, update or close the issue; remind about old ones
+        env:
+          WATCH: ${{ needs.watch.result }}
+          COMMIT: ${{ needs.commit-fallback.result }}
+          FINDINGS: ${{ needs.watch.outputs.findings }}
+          MENTION: ${{ vars.ALERT_MENTION }}
+          GH_TOKEN: ${{ github.token }}
+          HC: ${{ secrets.HC_WATCHDOG_PING_URL }}
+        run: python3 pipeline/ops/alert.py watchdog
