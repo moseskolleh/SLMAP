@@ -144,8 +144,8 @@ Verified by running it, not by reading it:
 | Component | State |
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
-| CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 153 web (Vitest), 138 pipeline (pytest) |
+| CI (`.github/workflows/ci.yml`) | ✅ web, pipeline, pipeline-geo and contract jobs on every push and PR |
+| Tests | ✅ 160 web (Vitest); 893 pipeline (pytest), 675 of them without the geo stack |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
@@ -160,7 +160,7 @@ Verified by running it, not by reading it:
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
-| Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
+| Scheduled crons | ⚠ flood frequency daily and a weekly watchdog, built but inert until the cloud side exists; never run — ROADMAP **3.2**, **10.1**, [`docs/runbook.md`](docs/runbook.md). Vegetation: ❌ **6.3** |
 
 ### Two blockers you must not work around
 

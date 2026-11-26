@@ -24,20 +24,27 @@ the boundary rows updated 2026-11-25.
 | `npm run typecheck` | ✅ clean |
 | `npm run dev` | ✅ renders a live map |
 | `npm run lint` | ✅ clean, zero disables |
-| `npm test` | ✅ 153 passing, 2 expected failures |
+| `npm test` | ✅ 160 passing, 2 expected failures |
 | `npm run build` | ✅ clean |
 | `ruff check .` | ✅ clean |
-| `pytest` | ✅ 138 passing, 5 expected failures |
+| `actionlint` | ✅ clean |
+| `pytest` (light tier, `requirements-dev.txt`) | ✅ 675 passing, 8 expected failures |
+| `SLMAP_REQUIRE_GEO=1 pytest pipeline/tests/geo` (`requirements-flood.txt`) | ✅ 218 passing |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ provinces and districts current; chiefdoms blocked, and correctly declared |
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
-| CI | ✅ `.github/workflows/ci.yml`, three jobs |
+| CI | ✅ `.github/workflows/ci.yml`, four jobs |
+| Scheduled workflows | ⚠ `flood.yml` and `watchdog.yml` built, inert until `GEE_PROJECT` is set; never run |
 | `.gitignore` | ✅ exists |
 | Data layers published | **0 of 4** |
 
 Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
 built and the *documentation* is unusually good, but nothing downstream of the
 manifest has ever produced a pixel, and the architecture still has not been
-tested by a single end-to-end run against real object storage. Phase 1 is
+tested by a single end-to-end run against real object storage. The flood
+layer's unattended path (3.2, 3.6, 10.1, 10.3) is built and tested end to end
+offline, against stand-ins for Earth Engine, Cloud Storage and R2; it waits on
+the cloud setup and the first-run order in `docs/runbook.md`, and the layer
+stays held at pending until 3.7–3.9 are done. Phase 1 is
 mostly done: OCHA COD-AB is in `data/`, provinces and districts are the 2017
 structure, and per-district numbers are unblocked. Chiefdoms are not — COD-AB
 carries the 149 pre-2017 chiefdoms, not the 190 — and that level stays blocked
@@ -568,8 +575,26 @@ for the July–August cloud season, where the local contribution genuinely lies.
 > setting (config, `.env.example`), and `wofs.py` refuses to start without it
 > rather than handing Earth Engine an R2 bucket name. `docs/hosting.md` has a
 > section on the staging hop and says plainly that its cost is unmeasured.
-> **Not done:** the download-and-repackage step from GCS to `pipeline/out/`,
-> and a real month's GCS bill.
+>
+> **The download-and-repackage step is built, in code, and has never run
+> against Earth Engine, Cloud Storage or R2.** `pipeline/flood/run.py` names
+> each run for what it computes (its months and a hash of every setting that
+> changes a pixel) and, once a day, decides one action from Earth Engine's
+> operations, the staged files and a done-marker: start, wait, retry, collect,
+> repackage or ask for a person. Collecting downloads exactly the generations
+> it listed, proves the split export tiles one grid (`staging.py`), checks
+> every pixel's numbers (`flood/qc.py`), and writes the download COG and the
+> tiles (3.6) before anything reaches `pipeline/out/`; the staged export is
+> deleted only after `publish.py` has published what was built from it.
+> `.github/workflows/flood.yml` drives it, with the Earth Engine key and the
+> R2 keys in separate jobs, and stays inert until the repository variable
+> `GEE_PROJECT` is set. Every step is tested offline against stand-ins
+> (`pipeline/tests/fakes.py`) and synthetic exports.
+> **Not done:** the cloud setup and the first-run order (`docs/runbook.md`);
+> a real month's GCS bill (`docs/hosting.md`); and what only a real run can
+> show, Earth Engine's naming of split files first among it. Pinning the
+> export to a 1-arc-second grid is **deferred** until the owner signs off: it
+> would change the published resolution the methods page describes.
 
 **File:** `pipeline/flood/wofs.py`
 
@@ -652,7 +677,27 @@ in the methods doc and record it in `config.py`.
 `s1_water_frequency(C.FLOOD_START, "2026-01-01")` silently stops including
 data. Derive the end date from the run date.
 
-### 3.6 🔧 COG → raster PMTiles packaging
+### 3.6 🔧 COG → raster PMTiles packaging ◐
+
+> **Partly done, in code.** `pipeline/rastertiles.py` renders a layer's
+> download COG into 256 px RGBA PNG raster PMTiles with the pip `pmtiles`
+> package, so the workflow needs neither tippecanoe (vector tiles only) nor
+> the PMTiles CLI. rio-pmtiles is not used: it colours before downsampling
+> and resamples bilinearly. Every pixel is coloured by
+> `palettes.colour_array`, the legend's own rule, after averaging, never
+> before. At z13 a pixel is the exported pixel under its centre; below it, the
+> area-weighted mean of the valid exported pixels in its footprint, drawn only
+> where they cover at least `OVERVIEW_MIN_VALID_FRACTION` of it. A value
+> outside the manifest domain is refused, never clamped. The archive carries
+> `palettes.render_contract`, which `publish.py` checks against the manifest
+> legend, and every tile is read back and checked, with thousands of pixels
+> re-derived independently, before anything reaches `pipeline/out/`. It runs
+> in `flood.yml`'s `tick` job (3.2).
+> **Not done:** a first real export through it; a look at the canary's tiles
+> in the app itself before 3.9 — at the map's 0.75 opacity, overzoomed past
+> z13 — since no test sees what MapLibre draws; and the methods page stating
+> both resampling rules (3.8).
+
 `docs/architecture.md` specifies static rasters as raster PMTiles. No packaging
 step exists. Add it to the pipeline and install `tippecanoe` and the PMTiles
 CLI in the workflow (`requirements.txt` notes they are not pip-installable).
@@ -668,6 +713,32 @@ city is a real and unfilled gap, and Freetown is badly under-studied for its
 rainfall and its exposure.
 
 ### 3.8 📄 Complete the methods page
+
+> **Not done, and owed more now.** `docs/methods/flood-frequency.md` keeps
+> TO BE WRITTEN, which is one of the reasons `publish.py` holds the layer at
+> pending. The pipeline as built (3.2, 3.6) fixes what `## Processing` must
+> state, besides the thresholds and masks already listed below:
+>
+> - that the export is written at 30 m — "exported at 30 m"; the table's
+>   "10m (S1)" is wrong for this layer;
+> - the permanent-water mask, pixels with "80% occurrence" or more in JRC
+>   Global Surface Water;
+> - that -1 is no-data and means three things: too few valid observations,
+>   permanent water, or outside coverage;
+> - that the most detailed zoom (z13) shows the exported pixel under each map
+>   pixel's centre;
+> - that lower zooms show the area-weighted mean of the valid exported pixels,
+>   drawn only where they cover at least "50% of its footprint", so a small
+>   hotspot is diluted when zoomed out;
+> - that the map shows frequency × 100 as a percentage, while the download
+>   keeps the 0–1 fraction;
+> - the caveat that open sea outside JRC's coverage may be left unmasked and
+>   read as always wet.
+>
+> `test_thresholds.py` turns the quoted phrases into hard checks against
+> `config.py` the moment TO BE WRITTEN is removed. `## Validation` is 3.7's
+> results.
+
 `## Processing` and `## Validation` both read "TO BE WRITTEN". Every threshold,
 every mask, the minimum-observation rule, and the validation results.
 
@@ -873,7 +944,22 @@ MapLibre plus the Protomaps basemap style is not small.
 The stated goal is a map that still works five years after the funding stops.
 That is an operations problem, not an engineering one.
 
-### 10.1 🌍 Defend against the 60-day cron death
+### 10.1 🌍 Defend against the 60-day cron death ◐
+
+> **Built, in code; not proven, because what decides it is GitHub's and
+> cannot be tested offline.** The keepalive is layered
+> (`pipeline/ops/watchdog.py`): `flood.yml` daily and `watchdog.yml` weekly
+> re-enable each other; the weekly watchdog checks both workflows' state, the
+> last successful scheduled flood run, and the live flood layer's `updated`
+> against `STALE_AFTER_DAYS` (45) — the alert this item asks for, measured on
+> what readers see, so it fires whatever the cause; an empty commit goes in
+> through the API after 50 quiet days (`KEEPALIVE_COMMIT=false` turns it
+> off); and an optional healthchecks.io check hears about GitHub running
+> nothing at all. Both workflows are inert until `GEE_PROJECT` is set.
+> **Not proven:** that re-enabling a workflow resets the 60-day timer, or that
+> an API commit counts as activity — GitHub documents neither.
+> `docs/runbook.md` says what to check after the first quiet stretch.
+
 `docs/hosting.md` names the trap: **scheduled GitHub Actions auto-disable after
 60 days of repository inactivity.** For a project explicitly designed to outlive
 its funding, this is *the* failure mode. Add a keepalive job and an alert if a
@@ -883,7 +969,18 @@ scheduled run has not completed in 45 days.
 Vercel and Cloudflare both offer spend management. A viral flood story is
 exactly when a bill appears and exactly when you least want the site down.
 
-### 10.3 🌍 Error monitoring and pipeline alerting
+### 10.3 🌍 Error monitoring and pipeline alerting ◐
+
+> **The pipeline-alerting half is built, in code; Sentry is not.**
+> `pipeline/ops/alert.py` keeps one GitHub issue per pipeline, labelled
+> `pipeline-failure`: opened when a `flood.yml` or `watchdog.yml` run fails,
+> commented on while it keeps failing, and closed only by a real recovery — a
+> publish, or a DONE that only a publish can produce, never a WAIT or a dry
+> run. It assigns and @mentions `ALERT_MENTION`, links the runbook section
+> named after the issue, and the watchdog reminds weekly about any issue open
+> longer than 7 days. A canary has its own issue. Never yet run against
+> GitHub. **Not done:** Sentry for the app.
+
 Sentry's free tier covers 5k events/month. Separately, a silent pipeline
 failure is worse than a loud one — if a monthly run fails, someone must find
 out that week, not next quarter.
@@ -904,7 +1001,14 @@ bar, apply once there is a track record), **GitHub Education**, and
 **Digital Public Goods Alliance** registration, which is achievable and
 strengthens grant applications.
 
-### 10.7 📄 Write the runbook
+### 10.7 📄 Write the runbook ◐
+
+> **A stub, in `docs/runbook.md`.** What each alert means and what to do;
+> re-running, pausing and rolling back a publish (by hand, until manifest
+> history exists); rotating the Earth Engine key and the R2 token; the
+> first-run order; what no offline test can prove; and handover. Written from
+> the code: nothing in it has been done for real yet.
+
 How to rotate the Earth Engine key, re-run a failed month, roll back a bad
 publish, and hand the project over. The bus factor is currently one.
 
