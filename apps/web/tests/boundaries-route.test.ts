@@ -6,16 +6,16 @@
  * used to build a file path.
  */
 import { describe, expect, it } from "vitest";
-import { GET, generateStaticParams } from "@/app/api/boundaries/[level]/route";
+import { GET, generateStaticParams } from "@/app/api/boundaries/[file]/route";
 
-const call = (level: string) =>
-  GET(new Request(`http://localhost/api/boundaries/${level}`), {
-    params: Promise.resolve({ level }),
+const call = (file: string) =>
+  GET(new Request(`http://localhost/api/boundaries/${file}`), {
+    params: Promise.resolve({ file }),
   });
 
-describe("GET /api/boundaries/[level]", () => {
-  it.each(["adm1", "adm2", "adm3"])("serves %s as GeoJSON", async (level) => {
-    const res = await call(level);
+describe("GET /api/boundaries/[file]", () => {
+  it.each(["adm1.json", "adm2.json", "adm3.json"])("serves %s as GeoJSON", async (file) => {
+    const res = await call(file);
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("application/geo+json");
     const gj = JSON.parse(await res.text()) as { type: string; features: unknown[] };
@@ -24,30 +24,40 @@ describe("GET /api/boundaries/[level]", () => {
   });
 
   it("caches for a day — boundaries change on a deploy, not on a request", () => {
-    return call("adm2").then((res) => {
+    return call("adm2.json").then((res) => {
       expect(res.headers.get("Cache-Control")).toContain("s-maxage=86400");
     });
   });
 
-  it.each(["adm4", "adm0", "ADM2", "", "districts"])(
+  it.each(["adm4.json", "adm0.json", "ADM2.json", "", "districts", "adm2.geojson"])(
     "refuses %s rather than touching the filesystem",
-    async (level) => {
-      expect((await call(level)).status).toBe(404);
+    async (file) => {
+      expect((await call(file)).status).toBe(404);
     },
   );
 
-  it.each(["../manifest", "../../package", "..%2F..%2Fpackage", "adm2/../../manifest"])(
+  it("refuses the bare level, which was the URL before the static export", () => {
+    // Without the extension, GitHub Pages would serve the file as
+    // application/octet-stream. One URL per file, so there is one answer.
+    return call("adm2").then((res) => expect(res.status).toBe(404));
+  });
+
+  it.each(["../manifest", "../../package", "..%2F..%2Fpackage", "adm2.json/../../manifest"])(
     "refuses the traversal attempt %s",
-    async (level) => {
+    async (file) => {
       // The allowlist is checked before the path is built, so nothing here
       // ever reaches path.join.
-      const res = await call(level);
+      const res = await call(file);
       expect(res.status).toBe(404);
       expect(res.headers.get("Content-Type")).not.toBe("application/geo+json");
     },
   );
 
-  it("pre-renders exactly the three levels", () => {
-    expect(generateStaticParams().map((p) => p.level).sort()).toEqual(["adm1", "adm2", "adm3"]);
+  it("pre-renders exactly the three levels, as .json files", () => {
+    expect(generateStaticParams().map((p) => p.file).sort()).toEqual([
+      "adm1.json",
+      "adm2.json",
+      "adm3.json",
+    ]);
   });
 });

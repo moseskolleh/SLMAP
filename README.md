@@ -23,7 +23,7 @@ It does not model a design flood, and must never be described as if it does.
 
 | Path | What it is |
 |---|---|
-| [`apps/web/`](apps/web/) | Next.js 15 + MapLibre + PMTiles. Deploys to Vercel. |
+| [`apps/web/`](apps/web/) | Next.js 15 + MapLibre + PMTiles. Deploys to Vercel, or as a static site to GitHub Pages. |
 | [`pipeline/`](pipeline/) | Python. Earth Engine + GDAL. Runs on GitHub Actions, never on Vercel. |
 | [`data/manifest.json`](data/manifest.json) | The contract between the two. |
 | [`data/manifest.schema.json`](data/manifest.schema.json) | The schema that contract is checked against, in CI. |
@@ -99,6 +99,18 @@ npm test             # vitest
 npm run build        # prerenders every methods page
 ```
 
+The same app builds as plain files for GitHub Pages, which
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes on every
+push to `main`:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/SLMAP npm run build:pages   # writes out/
+NEXT_PUBLIC_BASE_PATH=/SLMAP npm run check:export  # every URL inside /SLMAP/?
+```
+
+What a static site does without is in
+[`docs/hosting.md`](docs/hosting.md#github-pages).
+
 ### Pipeline
 
 ```bash
@@ -144,8 +156,9 @@ Verified by running it, not by reading it:
 | Component | State |
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
+| GitHub Pages | ✅ static export built and checked in CI; deploys from `main` once Pages is enabled — see [`docs/hosting.md`](docs/hosting.md#github-pages) |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 153 web (Vitest), 138 pipeline (pytest) |
+| Tests | ✅ 180 web (Vitest), 138 pipeline (pytest) |
 | `.gitignore` | ✅ secrets, build output and geodata |
 | Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
