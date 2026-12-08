@@ -13,6 +13,7 @@ import { getPlace, type Place } from "@/lib/places";
 import { parseView, serialiseView, DEFAULT_VIEW, type ViewState } from "@/lib/url-state";
 import { tr, LANGS, type Lang } from "@/lib/i18n";
 import { BUNDLED, ManifestProvider } from "@/lib/manifest-context";
+import { withBase } from "@/lib/base-path";
 import type { ResolvedManifest } from "@/lib/manifest";
 
 // MapLibre touches window on import — keep it off the server.
@@ -49,7 +50,7 @@ export default function Explorer() {
   // map beats a blank one — and the banner below says which one is on screen.
   useEffect(() => {
     let live = true;
-    fetch("/api/manifest")
+    fetch(withBase("/api/manifest"))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((m: ResolvedManifest) => {
         if (live) setResolved(m);
@@ -73,7 +74,7 @@ export default function Explorer() {
   // Mirror state back to the URL without adding history entries on every pan.
   const sync = useCallback(
     (next: ViewState) => {
-      window.history.replaceState(null, "", `/?${serialiseView(next)}`);
+      window.history.replaceState(null, "", `${withBase("/")}?${serialiseView(next)}`);
     },
     [],
   );

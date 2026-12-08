@@ -16,6 +16,9 @@ compute-light, so **Vercel serves the app and must never serve the data**.
 - Adding a layer means adding a manifest entry. **No app code changes.**
 - `schemaVersion` bumps on breaking changes; the app refuses a version it
   doesn't recognise rather than rendering something wrong.
+- On GitHub Pages there is no server to revalidate anything: the manifest is
+  fetched once, when the site is built, and new data needs a rebuild. See
+  [`hosting.md`](hosting.md#github-pages).
 
 A layer whose `status` is `pending` renders in the panel greyed out with its
 methods link live. That way the site is honest about what isn't built yet

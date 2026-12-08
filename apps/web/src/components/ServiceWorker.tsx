@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { withBase } from "@/lib/base-path";
 
 /**
  * Registers the service worker. ROADMAP 2.7.
@@ -11,6 +12,10 @@ import { useEffect } from "react";
  *
  * Development is excluded. A service worker serving a stale shell during
  * `next dev` is a debugging tar pit.
+ *
+ * The worker lives at the base path, so its default scope is the base path:
+ * on a GitHub Pages project site it controls /SLMAP/ and nothing else on the
+ * owner's github.io origin.
  */
 export default function ServiceWorker() {
   useEffect(() => {
@@ -18,7 +23,7 @@ export default function ServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
 
     const register = () => {
-      navigator.serviceWorker.register("/sw.js").catch((e: unknown) => {
+      navigator.serviceWorker.register(withBase("/sw.js")).catch((e: unknown) => {
         // A failed registration must never break the page — the app works
         // without it, it is just less resilient.
         console.warn("[slmap] service worker registration failed", e);
