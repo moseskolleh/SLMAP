@@ -8,6 +8,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { basemapUrl, cdnUrl, getLayer, levelBlocked, usingDemoBasemap } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
+import { withBase } from "@/lib/base-path";
 import type { AdminLevelId, ViewState } from "@/lib/url-state";
 
 /** What a click on a boundary hands back. COD-AB gives every unit a p-code;
@@ -196,7 +197,7 @@ export default function MapView({ view, onMove, onSelectUnit }: Props) {
       // is not bundled into everyone's JavaScript. ROADMAP 1.4 replaces this.
       m.addSource(ADMIN_SOURCE, {
         type: "geojson",
-        data: `/api/boundaries/${level}`,
+        data: withBase(`/api/boundaries/${level}.json`),
         // The committed COD-AB files carry a unique pcode on every feature
         // (fetch_admin.py refuses a file that does not), so key feature state
         // on it, as the PMTiles path does. The selected unit is held in the

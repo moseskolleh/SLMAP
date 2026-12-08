@@ -494,7 +494,7 @@ only, and log a visible warning when the fallback is in use.
 > feature state, and a click-through readout carrying the unit's name, level
 > and p-code. Both level and selected unit are URL state. Reads published
 > PMTiles with `promoteId: "pcode"` when they exist, and falls back to
-> `/api/boundaries/[level]` over the committed GeoJSON until 1.4 — behind a
+> `/api/boundaries/<level>.json` over the committed GeoJSON until 1.4 — behind a
 > route, so a megabyte of chiefdom geometry is not bundled into everyone's
 > JavaScript.
 
@@ -895,6 +895,9 @@ usage; both are grant evidence.
 ### 10.5 🌍 Resolve the Vercel licence question early
 Hobby is licensed non-commercial. Once grant money flows this is a grey area —
 move to Pro or apply to the OSS programme. Do not discover this mid-grant.
+The static export on GitHub Pages (`.github/workflows/pages.yml`) is a way out
+that costs nothing, at the price of a rebuild per data update and no per-place
+OG cards — see `docs/hosting.md`.
 
 ### 10.6 🤝 Apply to credit programmes
 **Cloudflare Project Galileo** (free enterprise protection for public-interest,

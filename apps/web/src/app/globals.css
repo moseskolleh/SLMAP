@@ -182,10 +182,10 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
 
 /* ---------- map ---------- */
 .map-wrap { position: relative; flex: 1; min-width: 0; }
-/* MapLibre's own stylesheet sets `.maplibregl-map { position: relative }`, and
-   it is imported by MapView, so in a production build it lands after this
-   file. At equal specificity the later rule wins and the map collapses to 0px
-   tall. The doubled class outranks it whatever the load order. */
+/* MapLibre's stylesheet gives its container `position: relative`. It arrives
+   with the map's own chunk, after this file, so at equal specificity it won:
+   the map collapsed to 0px tall and a production build drew nothing at all.
+   The second selector outranks it. */
 .map, .map.maplibregl-map { position: absolute; inset: 0; }
 .map-loading { background: var(--panel); }
 

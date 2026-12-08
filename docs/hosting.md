@@ -14,12 +14,51 @@ not yet measured; see [The staging hop](#the-staging-hop).
 | Published datasets | Source Cooperative (Radiant Earth) | Free for open data | Geo-native, citable. Built for exactly this. |
 | Operational tiles | Cloudflare R2 | 10GB storage | **$0 egress, permanently.** Then ~$1.50/100GB/mo. |
 | Web app | Vercel Hobby | 100GB bandwidth | Non-commercial licence — see warning below |
+| Web app (alt) | GitHub Pages | 1GB site, 100GB/month soft limit | Static export, deployed by `.github/workflows/pages.yml` — see below. Needs a public repo, or a paid plan for a private one |
 | CDN / WAF / analytics | Cloudflare | Free | Web Analytics is cookieless → no consent banner |
 | Database | none in v1 | — | Static JSON is the database at 190 chiefdoms |
 | Database (later) | Supabase or Neon | 500MB, PostGIS | Add when users submit things |
 | DOI + archive | Zenodo | Free, 50GB/record | Wire to GitHub Releases, auto-mints a DOI per release |
 | Errors | Sentry | 5k events/mo | |
 | Domain | Cloudflare Registrar | ~$10/yr | Sold at cost, free WHOIS privacy |
+
+## GitHub Pages
+
+The app also builds as plain files (`npm run build:pages`, which sets
+`SLMAP_STATIC_EXPORT=1`), and `.github/workflows/pages.yml` publishes them to
+GitHub Pages on every push to `main`. It costs nothing, needs no account beyond
+the repository, and has no licence question hanging over it.
+
+One-time setup: **Settings → Pages → Source: GitHub Actions**. The site is then
+at `https://<owner>.github.io/SLMAP/`. GitHub Pages needs a public repository,
+or a paid plan for a private one — and even then the site itself is public.
+
+What a static site gives up, against the server deployment:
+
+| | Server (Vercel) | Static (GitHub Pages) |
+|---|---|---|
+| `/api/manifest` | re-fetches the published manifest hourly | fetched once, at build time |
+| New data from the pipeline | reaches readers within the hour | needs a rebuild: run the Pages workflow |
+| `/api/og` per-place cards | rendered per request | absent — nothing links to them yet (ROADMAP 7.2) |
+| Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
+| Boundaries, methods pages, offline page | the same | the same |
+
+None of that costs anything today: no data layer has shipped, the CDN in
+`data/manifest.json` is still the placeholder, and the OG cards are not wired.
+It starts to matter when the pipeline publishes on a schedule (ROADMAP 6.3):
+the publishing job must then dispatch the Pages workflow, or readers keep the
+manifest from the last build.
+
+Two things the static build does that the server one does not need to:
+
+- **A base path.** The site lives at `/SLMAP/`, not `/`. Next adds it to its own
+  links and assets; every other root-relative URL goes through `withBase` in
+  `apps/web/src/lib/base-path.ts`. `npm run check:export` fails the build if any
+  page links outside the base, and CI builds the export on every pull request.
+- **A shared origin.** Every Pages project site of an owner is served from
+  `<owner>.github.io`, so they share cookies, storage and the service worker's
+  Cache Storage. `public/sw.js` therefore touches only URLs under its own base
+  and deletes only caches named `slmap-*`.
 
 ## The egress rule
 

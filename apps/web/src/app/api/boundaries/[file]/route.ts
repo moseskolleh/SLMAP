@@ -11,30 +11,43 @@
  * megabyte of chiefdom geometry into the JavaScript every visitor downloads,
  * whether or not they ever switch the level on. Behind a route it is a
  * separate, cacheable request the browser can skip.
+ *
+ * Why the URL ends in `.json`: the static export (next.config.mjs) writes each
+ * response to a file named after its URL, and GitHub Pages picks the
+ * Content-Type from the extension. With none, the file goes out as
+ * application/octet-stream, and there is no reason to count on that being
+ * compressed: 865 KB for the district file, where gzip sends 275 KB. On the
+ * connection this is built for, that is the difference that matters.
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
 
-const LEVELS = new Set(["adm1", "adm2", "adm3"]);
+/** URL file name → admin level. The only names this route answers to. */
+const FILES = new Map([
+  ["adm1.json", "adm1"],
+  ["adm2.json", "adm2"],
+  ["adm3.json", "adm3"],
+]);
 const DATA = path.join(process.cwd(), "..", "..", "data");
 
 /** Boundaries change when someone lands a new vintage, which is a deploy. */
 export const revalidate = 86400;
 
 export function generateStaticParams() {
-  return [...LEVELS].map((level) => ({ level }));
+  return [...FILES.keys()].map((file) => ({ file }));
 }
 
 export async function GET(
   _req: Request,
-  { params }: { params: Promise<{ level: string }> },
+  { params }: { params: Promise<{ file: string }> },
 ) {
-  const { level } = await params;
-  // The level comes from the URL. Reject anything that is not one of the three
+  const { file } = await params;
+  // The name comes from the URL. Reject anything that is not one of the three
   // rather than letting it near a path join.
-  if (!LEVELS.has(level)) {
-    return NextResponse.json({ error: `unknown admin level "${level}"` }, { status: 404 });
+  const level = FILES.get(file);
+  if (!level) {
+    return NextResponse.json({ error: `no boundary file "${file}"` }, { status: 404 });
   }
 
   let body: string;

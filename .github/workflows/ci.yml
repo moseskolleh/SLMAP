@@ -59,6 +59,19 @@ jobs:
         # step was the one that died.
         run: npm run build
 
+      - name: Build the GitHub Pages export
+        # The same build as .github/workflows/pages.yml, under the base path
+        # the site has there, so a change that breaks the static site fails
+        # here, on the pull request, rather than on main after it merges.
+        env:
+          NEXT_PUBLIC_BASE_PATH: /SLMAP
+        run: npm run build:pages
+
+      - name: Check the export
+        env:
+          NEXT_PUBLIC_BASE_PATH: /SLMAP
+        run: npm run check:export
+
   pipeline:
     name: pipeline — lint and test
     runs-on: ubuntu-latest
