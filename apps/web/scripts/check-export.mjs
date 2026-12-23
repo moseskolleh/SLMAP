@@ -103,6 +103,31 @@ for (const level of LEVELS) {
   }
 }
 
+// --- the background map, when this build was given one ---------------------------
+// Without it the site still works, so that is not a problem, only worth saying.
+// A file that is there and is no map, or that the app was not told about, is one.
+const BASEMAP = "sierra-leone-basemap.pmtiles";
+const CHUNKS = path.join("_next", "static", "chunks");
+const scripts = exists(CHUNKS)
+  ? fs.readdirSync(path.join(OUT, CHUNKS)).filter((f) => f.endsWith(".js")).map((f) => path.join(CHUNKS, f))
+  : [];
+let background = "none in out/";
+if (exists(BASEMAP)) {
+  const file = fs.openSync(path.join(OUT, BASEMAP));
+  const head = Buffer.alloc(127);
+  fs.readSync(file, head);
+  fs.closeSync(file);
+  // PMTiles, the third version, and vector tiles in it.
+  if (head.toString("latin1", 0, 7) !== "PMTiles" || head[7] !== 3 || head[99] !== 1) {
+    problems.push(`${BASEMAP} is not a file of vector tiles`);
+  }
+  if (!scripts.some((rel) => read(rel).includes(`${BASE}/${BASEMAP}`))) {
+    problems.push(`${BASEMAP} is there, but no script asks for it — see next.config.mjs`);
+  }
+  const size = fs.statSync(path.join(OUT, BASEMAP)).size;
+  background = `${Math.round(size / 1e6)} MB, zoom ${head[100]} to ${head[101]}`;
+}
+
 // --- every link in the HTML leads somewhere on the site ------------------------
 function* htmlFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -162,12 +187,7 @@ if (exists("index.html")) {
     const url = /(?:src|href)="([^"]+\.(?:js|css))"/.exec(tag)?.[1];
     if (url && !/nomodule/i.test(tag)) parts.add(decodeURIComponent(url.slice(BASE.length + 1)));
   }
-  const chunks = path.join("_next", "static", "chunks");
-  const library = fs
-    .readdirSync(path.join(OUT, chunks))
-    .filter((f) => f.endsWith(".js"))
-    .map((f) => path.join(chunks, f))
-    .find((rel) => read(rel).includes("maplibregl-canvas"));
+  const library = scripts.find((rel) => read(rel).includes("maplibregl-canvas"));
   weights.push(
     { what: "the front page", limit: 160, is: [...parts].reduce((n, p) => n + weigh(p), weigh("index.html")) },
     { what: "the map library", limit: 300, is: library ? weigh(library) : Infinity },
@@ -185,5 +205,6 @@ if (problems.length) {
 console.log(
   `Export OK: ${required.length} required files present, ${links} links on ${pages.size} pages ` +
     `lead somewhere${BASE ? ` under ${BASE}/` : ""}.\n` +
-    `Compressed: ${weights.map((w) => `${w.what} ${Math.round(w.is)} KB`).join(", ")}.`,
+    `Compressed: ${weights.map((w) => `${w.what} ${Math.round(w.is)} KB`).join(", ")}.\n` +
+    `Background map: ${background}.`,
 );

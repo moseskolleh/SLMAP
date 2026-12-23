@@ -63,8 +63,11 @@ jobs:
         # The same build as .github/workflows/pages.yml, under the base path
         # the site has there, so a change that breaks the static site fails
         # here, on the pull request, rather than on main after it merges.
+        # That one cuts a background map first. This one is only told where it
+        # will be: the browser tests put a small one of their own there.
         env:
           NEXT_PUBLIC_BASE_PATH: /SLMAP
+          NEXT_PUBLIC_BASEMAP_URL: /SLMAP/sierra-leone-basemap.pmtiles
         run: npm run build:pages
 
       - name: Check the export

@@ -58,6 +58,30 @@ jobs:
         # finished. Publishing code whose tests fail is the thing to prevent.
         run: npm test
 
+      - name: Cut the background map
+        # Sierra Leone out of today's map of the world: about 100 MB, in some
+        # ten seconds. When that cannot be had, the one the site has now.
+        # It goes into public/, where the build finds it. ROADMAP 2.1.
+        id: basemap
+        continue-on-error: true
+        timeout-minutes: 10
+        working-directory: .
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 pipeline/basemap/cut_basemap.py \
+            --out apps/web/public/sierra-leone-basemap.pmtiles \
+            --or-copy "${SITE%/}/sierra-leone-basemap.pmtiles"
+
+      - name: Say so when there is none
+        # Not a reason to hold the site back: it then draws the districts and
+        # the towns by itself.
+        if: steps.basemap.outcome != 'success'
+        run: >-
+          echo "::warning title=No background map::It could be neither cut nor
+          copied, so the site is published without one. Running this workflow
+          again tries again."
+
       - name: Build
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
