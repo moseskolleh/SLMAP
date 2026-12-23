@@ -42,6 +42,6 @@ describe("the outline that the lines are kept inside of", () => {
     expect(at("9/237/245")).toEqual([island]);
     expect(at("9/200/200")).toEqual([]);
     // Well inside there is no line of it, and it is on the tile all the same.
-    expect(at("14/7655/7830")).toEqual([bo]);
+    expect(at("14/7650/7835")).toEqual([bo]);
   });
 });
