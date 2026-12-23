@@ -4,27 +4,34 @@
   --muted: #5b6b7a;
   --line: #e2e8ef;
   --panel: #f7f9fb;
+  /* The edge of something to press or type in. --line is for dividing up a
+     page and is too faint to find a control by. */
+  --edge: #8494a3;
   --accent: #0369a1;
   --accent-fg: #ffffff;
   --warn: #92400e;
   --warn-bg: #fef6e7;
   --radius: 8px;
+  --shadow: 0 4px 16px rgb(0 0 0 / 12%);
   --sidebar: 340px;
   --topbar: 60px;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1117;
     --fg: #e6edf3;
-    --muted: #8b98a5;
+    --muted: #98a5b1;
     --line: #232c36;
     --panel: #131a22;
+    --edge: #5f6e7c;
     --accent: #38bdf8;
     --accent-fg: #04121c;
     --warn: #fbbf24;
     --warn-bg: #241c07;
+    --shadow: 0 4px 16px rgb(0 0 0 / 55%);
   }
 }
 
@@ -40,10 +47,24 @@ html, body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--accent); }
+
+/* A button that reads as a link: it does something here, it does not leave. */
+button.link {
+  padding: 0; border: 0; background: none;
+  color: var(--accent); text-align: left; text-decoration: underline;
+}
+
+/* For a screen reader, and for nobody else. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 
 /* ---------- manifest banner ---------- */
 /* Shown when the manifest the app is drawing from has something wrong with it:
@@ -63,7 +84,7 @@ a { color: var(--accent); }
 .manifest-banner strong { display: block; margin-bottom: 2px; }
 .manifest-banner ul { margin: 0; padding-left: 18px; }
 .manifest-banner li + li { margin-top: 4px; }
-.manifest-banner .banner-source { margin: 6px 0 0; opacity: 0.85; }
+.manifest-banner .banner-source { margin: 6px 0 0; }
 
 /* ---------- shell ---------- */
 .shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
@@ -80,35 +101,59 @@ a { color: var(--accent); }
 }
 
 .brand { display: flex; flex-direction: column; line-height: 1.2; flex-shrink: 0; }
-.wordmark { font-weight: 650; letter-spacing: -0.01em; }
-.tagline { font-size: 11.5px; color: var(--muted); }
+.wordmark { margin: 0; font-size: inherit; font-weight: 650; letter-spacing: -0.01em; }
+.tagline { margin: 0; font-size: 11.5px; color: var(--muted); }
 
 .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
-.lang-switch { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.lang-switch { display: flex; border: 1px solid var(--edge); border-radius: var(--radius); }
 .lang-switch button { border: 0; background: transparent; padding: 6px 10px; font-size: 12.5px; }
+.lang-switch button:first-child { border-radius: 7px 0 0 7px; }
+.lang-switch button:last-child { border-radius: 0 7px 7px 0; }
 .lang-switch button.active { background: var(--accent); color: var(--accent-fg); }
 
+.share-wrap { position: relative; }
 .share {
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   background: var(--panel);
   border-radius: var(--radius);
   padding: 7px 12px;
   font-size: 13px;
+  white-space: nowrap;
 }
 .share:hover { border-color: var(--accent); }
 
+/* Where the link goes when the browser will neither share it nor copy it. */
+.share-by-hand {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 40px 14px 14px;
+  background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+.share-by-hand label { display: block; margin-bottom: 7px; }
+.share-by-hand input {
+  width: 100%; padding: 7px 9px; font: inherit;
+  color: var(--fg); background: var(--panel);
+  border: 1px solid var(--edge); border-radius: 5px;
+}
+
 /* ---------- search ---------- */
-.search { position: relative; flex: 1; max-width: 380px; }
+.search { position: relative; flex: 1; max-width: 420px; }
 .search input {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: var(--radius);
   background: var(--panel);
   color: var(--fg);
-  font-size: 14px;
+  font: inherit;
+  /* Under 16px, an iPhone zooms the page in when the field is tapped, and
+     leaves it that way. */
+  font-size: 16px;
 }
+.search input::placeholder { color: var(--muted); opacity: 1; }
 .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 /* The card and the list that scrolls are separate elements, like the unit
@@ -121,22 +166,29 @@ a { color: var(--accent); }
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  box-shadow: var(--shadow);
   z-index: 20;
 }
 .search-results ul {
   margin: 0; padding: 4px;
   list-style: none;
-  max-height: 320px;
+  max-height: min(340px, 50vh);
   overflow-y: auto;
 }
-.search-results button {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  width: 100%; text-align: left;
-  padding: 7px 9px; border: 0; background: transparent; border-radius: 5px;
+.search-results li {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 6px 9px; border-radius: 5px; line-height: 1.35;
+  cursor: pointer;
 }
-.search-results button.active { background: var(--panel); }
-.place-district { font-size: 11.5px; color: var(--muted); }
+.search-results li[aria-selected="true"] {
+  background: var(--panel);
+  /* The background alone is 1.05 to 1. */
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.place-where { font-size: 12px; color: var(--muted); }
+.search-note { font-size: 12.5px; color: var(--muted); }
+.search-note p { margin: 0; padding: 8px 13px; }
+.search-results ul:not([hidden]) + .search-note p { border-top: 1px solid var(--line); }
 
 /* ---------- body ---------- */
 .body { display: flex; flex: 1; min-height: 0; }
@@ -150,55 +202,96 @@ a { color: var(--accent); }
 }
 
 .panel { padding: 16px; }
+.panel + .panel { border-top: 1px solid var(--line); }
 .panel h2 { margin: 0 0 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.panel-note { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+/* What a reader of the Krio is told about it. ROADMAP 9.1. */
+.draft-note {
+  margin: 0; padding: 10px 16px;
+  font-size: 12.5px; color: var(--warn); background: var(--warn-bg);
+  border-bottom: 1px solid var(--line);
+}
+.draft-note a { color: inherit; }
 
 .layer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .layer-list li { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
-.layer-list li.pending { opacity: 0.72; }
 
-button.layer {
+.layer {
   display: flex; flex-direction: column; gap: 3px;
   width: 100%; text-align: left;
   padding: 10px 12px; border: 0; background: transparent;
 }
-button.layer:disabled { cursor: not-allowed; }
 button.layer.active { background: var(--accent); color: var(--accent-fg); }
-.layer-title { font-weight: 560; display: flex; align-items: center; gap: 8px; }
+.layer-title { font-weight: 560; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .layer-blurb { font-size: 12.5px; color: var(--muted); }
-button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
+button.layer.active .layer-blurb { color: var(--accent-fg); }
+/* Not yet something to use, so it takes less room than something that is.
+   Told apart by a dashed edge and its badge, never by fading it: at 72%
+   opacity the grey text was below the contrast people need to read it. */
+.layer-list li.pending { border-style: dashed; background: transparent; }
+.pending .layer { padding: 8px 12px 4px; }
 
 .badge {
-  font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em;
-  padding: 2px 6px; border-radius: 999px;
+  font-style: normal; font-weight: 500; font-size: 10.5px; white-space: nowrap;
+  padding: 2px 7px; border-radius: 999px;
   background: var(--warn-bg); color: var(--warn);
 }
 
 .methods-link {
-  display: block; padding: 7px 12px; font-size: 12px;
+  display: block; padding: 7px 12px; font-size: 12.5px;
   border-top: 1px solid var(--line); text-decoration: none;
 }
-.methods-link:hover { background: var(--panel); }
+.pending .methods-link { border-top: 0; padding: 2px 12px 9px; }
+.methods-link:hover { background: var(--panel); text-decoration: underline; }
 
 .disclaimer {
-  margin-top: 16px; padding: 10px 12px;
-  font-size: 12px; color: var(--warn);
+  margin: 16px 0 0; padding: 10px 12px;
+  font-size: 12.5px; color: var(--warn);
   background: var(--warn-bg); border-radius: var(--radius);
 }
+.disclaimer a { color: inherit; }
+
+.site-links { display: flex; flex-direction: column; gap: 2px; }
+.site-links a { padding: 4px 0; font-size: 13.5px; }
 
 /* ---------- map ---------- */
 .map-wrap { position: relative; flex: 1; min-width: 0; }
 /* MapLibre's stylesheet gives its container `position: relative`. It arrives
    with the map's own chunk, after this file, so at equal specificity it won:
    the map collapsed to 0px tall and a production build drew nothing at all.
-   The second selector outranks it. */
-.map, .map.maplibregl-map { position: absolute; inset: 0; }
+   The second selector outranks it. Every rule for MapLibre's own controls
+   below starts with .map for the same reason. */
+.map, .map.maplibregl-map { position: absolute; inset: 0; font-family: inherit; }
 .map-loading { background: var(--panel); }
 
+/* What sits on the map, down its left side: the card, then notices. The strip
+   itself lets taps through to the map; what is in it does not. */
+.map-top {
+  position: absolute; left: 12px; top: 12px; bottom: 12px; z-index: 11;
+  width: 278px;
+  display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none;
+}
+.map-top > * > * { pointer-events: auto; }
+.readout-region { display: flex; flex-direction: column; min-height: 0; }
+/* Empty, it is still there, so that a screen reader is listening when a card
+   arrives. It gives back the gap it would leave. */
+.readout-region:empty { margin-bottom: -8px; }
+
+.notices { display: flex; flex-direction: column; gap: 6px; }
+.notices p {
+  margin: 0; padding: 8px 12px;
+  font-size: 12.5px; color: var(--warn); background: var(--warn-bg);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.notices a, .notices .link { color: inherit; text-decoration: underline; }
+
 .legend {
-  position: absolute; left: 12px; bottom: 28px; z-index: 10;
+  position: absolute; left: 12px; bottom: 36px; z-index: 10;
   width: 240px; padding: 11px 13px;
   background: var(--bg); border: 1px solid var(--line);
-  border-radius: var(--radius); box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
+  border-radius: var(--radius); box-shadow: var(--shadow);
   font-size: 12.5px;
 }
 .ramp { height: 9px; border-radius: 3px; margin: 8px 0 5px; }
@@ -208,33 +301,49 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
 .nodata summary { cursor: pointer; color: var(--warn); font-size: 11.5px; }
 .nodata p { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
 
-/* ---------- prose (methods pages) ---------- */
-.prose { max-width: 68ch; margin: 0 auto; padding: 40px 24px 80px; }
-.prose h1 { font-size: 27px; letter-spacing: -0.02em; margin-bottom: 4px; }
-.prose h2 { font-size: 16px; margin-top: 30px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
-.prose table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin: 14px 0; }
-.prose th, .prose td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; }
-.prose code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
-.prose blockquote { border-left: 3px solid var(--warn); margin: 0; padding-left: 14px; color: var(--muted); }
-.back { display: inline-block; margin-bottom: 20px; font-size: 13px; text-decoration: none; }
+/* The place someone looked for. The dot's centre is the place itself, so half
+   of it hangs below the element, whose foot MapLibre puts on the point. */
+.pin { display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+.pin span {
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  color: var(--accent-fg); background: var(--accent); box-shadow: var(--shadow);
+}
+.pin::after {
+  content: ""; width: 16px; height: 16px; margin-bottom: -8px;
+  border: 3px solid var(--bg); border-radius: 50%;
+  background: var(--accent); box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+}
+/* A ring to look inside of, not a point to go to. */
+.pin.approximate::after {
+  width: 46px; height: 46px; margin-bottom: -23px;
+  border: 2px dashed var(--accent); background: transparent; box-shadow: none;
+}
 
-/* ---------- mobile ---------- */
-@media (max-width: 860px) {
-  :root { --topbar: auto; }
-  .topbar { flex-wrap: wrap; padding: 10px 12px; gap: 10px; }
-  .search { order: 3; max-width: none; flex-basis: 100%; }
-  .topbar-actions { margin-left: auto; }
-  .tagline { display: none; }
-  .body { flex-direction: column-reverse; }
-  /* Split .body, not the viewport; see the small-screens block below. */
-  .sidebar { width: 100%; flex: 42 1 0; min-height: 0; border-right: 0; border-top: 1px solid var(--line); }
-  .map-wrap { flex: 58 1 0; min-height: 0; }
-  .legend { width: auto; right: 12px; bottom: 12px; }
+/* MapLibre's own controls, in this page's colours. */
+.map .maplibregl-ctrl-group { background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+.map .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+.map .maplibregl-ctrl-group button:focus-visible { box-shadow: none; outline: 2px solid var(--accent); }
+.map .map-home { display: grid; place-items: center; }
+.map .map-home svg { width: 17px; height: 17px; }
+.map .maplibregl-ctrl-scale {
+  color: var(--fg); border-color: var(--fg);
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+.map .maplibregl-ctrl-attrib, .map .maplibregl-ctrl-attrib.maplibregl-compact {
+  color: var(--fg); background: var(--bg);
+}
+.map .maplibregl-ctrl-attrib a { color: inherit; text-decoration: underline; }
+/* Open, it would run under the scale bar on a phone and hide it. */
+.map .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - 140px); }
+@media (prefers-color-scheme: dark) {
+  .map .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
+  .map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+    filter: invert(1); background-color: transparent;
+  }
 }
 
 /* ---------- administrative boundaries (ROADMAP 2.4) ---------- */
-.admin-panel { border-top: 1px solid var(--line); }
-
 .admin-switch {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -242,25 +351,31 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
 }
 .admin-switch button {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 9px 11px;
-  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 8px 11px;
+  border: 1px solid var(--edge); border-radius: var(--radius);
   background: var(--bg);
   text-align: left;
 }
 .admin-switch button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-.admin-switch .count { font-style: normal; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.admin-switch button.active .count { color: var(--accent-fg); opacity: 0.8; }
+.admin-switch .count { font-style: normal; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.admin-switch button.active .count { color: inherit; }
 /* A level no figure may be reported against. A supplementary cue only: the
    words come from the warning shown when the level is selected. */
 .admin-switch button.stale { border-style: dashed; }
 
+.go-to { display: block; margin-top: 14px; font-size: 13px; }
+.go-to select {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 9px;
+  font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--edge); border-radius: var(--radius);
+}
+
+/* ---------- the card over the map ---------- */
 .unit-readout {
-  position: absolute; right: 12px; top: 12px; z-index: 11;
-  width: 262px; max-height: calc(100% - 24px);
-  display: flex; flex-direction: column;
+  display: flex; flex-direction: column; min-height: 0;
   background: var(--bg); border: 1px solid var(--line);
-  border-radius: var(--radius); box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
-  font-size: 12.5px;
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  font-size: 13px;
 }
 /* The card (.unit-readout) has the rounded corners and the background and
    never scrolls; .unit-body scrolls and paints no background of its own. Keep
@@ -273,49 +388,52 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
    it goes. Seen in Chromium 153 and 158, headless and headed; not yet checked
    on a phone's own GPU. */
 .unit-body { position: relative; min-height: 0; overflow-y: auto; padding: 13px 15px; }
-.unit-readout h3 { margin: 0 6px 2px 0; font-size: 15px; }
+.unit-readout h2 { margin: 0 30px 2px 0; font-size: 16px; line-height: 1.3; }
 .unit-close {
-  position: absolute; right: 6px; top: 4px;
+  position: absolute; right: 6px; top: 6px;
+  width: 28px; height: 28px; padding: 0;
   border: 0; background: transparent; color: var(--muted);
-  font-size: 19px; line-height: 1; padding: 2px 6px; border-radius: 4px;
+  font-size: 19px; line-height: 1; border-radius: 4px;
 }
 .unit-close:hover { background: var(--panel); }
 .unit-level { margin: 0 0 9px; color: var(--muted); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.unit-body > :last-child { margin-bottom: 0; }
 .pcode {
-  font-size: 11px; padding: 1px 5px; border-radius: 4px;
+  font-size: 12px; padding: 1px 5px; border-radius: 4px;
   background: var(--panel); border: 1px solid var(--line);
   user-select: all;   /* a p-code exists to be copied into someone else's table */
 }
 .unit-warning, .unit-empty {
   margin: 0 0 9px; padding: 8px 10px; border-radius: var(--radius);
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .unit-warning { color: var(--warn); background: var(--warn-bg); }
 .unit-empty { color: var(--muted); background: var(--panel); }
 
-.unit-layers { list-style: none; margin: 0; padding: 0; }
+.unit-layers { list-style: none; margin: 0 0 9px; padding: 0; }
 .unit-layers li {
   display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
   padding: 6px 0; border-top: 1px solid var(--line);
 }
-.unit-layers em { font-style: normal; font-size: 11px; color: var(--muted); text-align: right; }
+.unit-layers em { font-style: normal; font-size: 11.5px; color: var(--muted); text-align: right; }
 
 /* ---------- small screens (ROADMAP 2.6) ---------- */
 /* The reader this is built for has a phone. A fixed 340px sidebar beside a map
-   is a desktop layout that happens to also load on one. Below 760px the
-   sidebar becomes a sheet under the map, and the map keeps the larger half of
-   the screen — it is the thing they came for. */
-@media (max-width: 760px) {
+   is a desktop layout that happens to also load on one. On an upright phone or
+   tablet the sidebar becomes a sheet under the map, and the map keeps the
+   larger half of the screen: it is the thing they came for. A phone on its
+   side is too short to stack anything, so there they stay side by side. */
+@media (max-width: 860px) {
+  :root { --sidebar: 280px; --topbar: 52px; }
+  .topbar { gap: 10px; padding: 0 12px; }
+  .tagline { display: none; }
+}
+@media (max-width: 860px) and (orientation: portrait), (max-width: 560px) {
   :root { --topbar: auto; }
 
-  .topbar {
-    height: auto;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 9px 12px;
-  }
-  .brand { width: 100%; }
-  .topbar-actions { margin-left: 0; }
+  /* Two rows: the name and the actions, then a search box the full width. */
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 12px 10px; }
+  .search { order: 3; max-width: none; flex-basis: 100%; }
 
   .body { flex-direction: column-reverse; }
 
@@ -336,26 +454,64 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
 
   .map-wrap { flex: 58 1 0; min-height: 0; }
 
-  /* Two panels stacked in a sheet need to be distinguishable at a glance. */
   .panel { padding: 13px 12px; }
+  .draft-note { padding: 10px 12px; }
+  .legend { left: 8px; }
+  .site-links { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
 
-  .legend { left: 8px; right: 8px; bottom: 8px; width: auto; }
-
-  /* Full-width so the close target is reachable with a thumb, and so a long
+  /* Leaves the zoom buttons their own strip, and is wide enough that a long
      chiefdom name does not wrap into a column two words wide. */
-  .unit-readout {
-    left: 8px; right: 8px; top: 8px; width: auto;
-    max-height: 46%;
-  }
+  .map-top { left: 8px; top: 8px; width: calc(100% - 68px); max-width: 420px; }
+  .readout-region { max-height: 46%; }
 }
 
 /* Touch targets. 24px is the WCAG 2.2 minimum; these are the controls a
    reader uses one-handed on a bus. */
 @media (pointer: coarse) {
-  .admin-switch button, .lang-switch button, button.share { min-height: 44px; }
-  .search-results button { min-height: 40px; }
-  .unit-close { min-width: 44px; min-height: 44px; }
+  .admin-switch button, .lang-switch button, button.share, .go-to select { min-height: 44px; }
+  .search input { min-height: 44px; }
+  .search-results li { min-height: 44px; }
+  .unit-close { width: 44px; height: 44px; right: 0; top: 0; }
+  .unit-readout h2 { margin-right: 36px; }
+  .site-links a, .unit-body > a, .unit-body > .link, .pending .methods-link { display: flex; align-items: center; min-height: 40px; }
+  .map .maplibregl-ctrl-group button { width: 40px; height: 40px; }
 }
+
+/* ---------- text pages ---------- */
+.site-header, .site-footer { max-width: 900px; margin: 0 auto; padding: 0 24px; }
+.site-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px;
+  padding-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line);
+}
+.site-header .wordmark { margin-right: auto; color: var(--fg); text-decoration: none; }
+.site-header nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
+.site-header nav a { padding: 4px 0; }
+.site-header nav a[aria-current="page"] { color: var(--fg); font-weight: 600; text-decoration: none; }
+.site-footer {
+  padding-top: 18px; padding-bottom: 40px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--muted);
+}
+.site-footer p { margin: 0 0 6px; }
+
+.prose { max-width: 900px; margin: 0 auto; padding: 28px 24px 56px; overflow-wrap: break-word; }
+/* Text at a width it can be read at; tables get the rest. */
+.prose > :not(.table-scroll, .wide), .prose .doc > :not(.table-scroll) { max-width: 68ch; }
+.prose h1 { font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; margin: 8px 0 4px; }
+.prose h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+.prose h3 { font-size: 15.5px; margin: 24px 0 6px; }
+.prose .lede { font-size: 16.5px; color: var(--muted); }
+.prose table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+.prose th { background: var(--panel); }
+.prose td.number, .prose th.number { text-align: right; font-variant-numeric: tabular-nums; }
+.table-scroll { overflow-x: auto; margin: 14px 0; }
+.prose code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; overflow-wrap: anywhere; }
+.prose pre { padding: 12px 14px; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.prose pre code { padding: 0; background: none; overflow-wrap: normal; }
+.prose blockquote { border-left: 3px solid var(--warn); margin: 0; padding-left: 14px; color: var(--muted); }
+.prose .note { padding: 10px 14px; color: var(--warn); background: var(--warn-bg); border-radius: var(--radius); }
+.prose .note a { color: inherit; }
+.back { display: inline-block; font-size: 13.5px; }
 
 /* ---------- focus ---------- */
 /* The layer panel and the level switcher have to be reachable by keyboard, and
@@ -367,6 +523,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); opacity: 0.85; }
   border-radius: 3px;
 }
 .admin-switch button.active:focus-visible,
+.lang-switch button.active:focus-visible,
 button.layer.active:focus-visible {
   outline-color: var(--fg);
 }
@@ -381,4 +538,10 @@ button.layer.active:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- paper ---------- */
+@media print {
+  .site-header nav, .back { display: none; }
+  .prose { padding: 0; max-width: none; }
 }

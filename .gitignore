@@ -34,6 +34,9 @@ out/
 .vercel/
 *.tsbuildinfo
 next-env.d.ts
+# What the browser tests leave behind.
+test-results/
+playwright-report/
 
 # --- pipeline outputs ------------------------------------------------------
 # Geodata never goes in git. It goes to R2 and the manifest points at it.

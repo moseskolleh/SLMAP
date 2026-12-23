@@ -1,134 +1,258 @@
 "use client";
 
+/**
+ * The map itself. It draws what it is given and reports what the reader does
+ * to it. It decides nothing: which district is selected, where a link points
+ * and what the URL says are Explorer's business.
+ *
+ * The camera is moved by request (`camera`, with a number that goes up each
+ * time), never by comparing the position in the page's state with the one on
+ * screen. The state is updated from the map, so a comparison means the map
+ * chasing its own tail.
+ */
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
-import { Protocol } from "pmtiles";
-import { layers as pmLayers, namedFlavor } from "@protomaps/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { basemapUrl, cdnUrl, getLayer, levelBlocked, usingDemoBasemap } from "@/lib/manifest";
+import { addMissingIcon, BASEMAP, basemapSource, basemapStyle, INK } from "@/lib/basemap";
+import type { Bounds, Position } from "@/lib/geo";
+import { cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
-import { withBase } from "@/lib/base-path";
-import type { AdminLevelId, ViewState } from "@/lib/url-state";
+import { loadOutlines } from "@/lib/outlines";
+import { Tiles } from "@/lib/tiles";
+import type { Place } from "@/lib/places";
+import { tr, type Lang } from "@/lib/i18n";
+import type { Unit } from "@/lib/units";
+import { PAN_BOUNDS, ZOOM_RANGE, type AdminLevelId } from "@/lib/url-state";
 
-/** What a click on a boundary hands back. COD-AB gives every unit a p-code;
- *  `pcode` is nullable only as a guard against a feature without one. */
-export interface AdminUnit {
-  pcode: string | null;
-  name: string;
-  level: AdminLevelId;
+/** A request to look at something. A new `id` is a new request. */
+export interface Camera {
+  id: number;
+  to: { center: Position; zoom: number } | { bounds: Bounds; besideCard?: boolean };
+}
+
+export interface MapMove {
+  lng: number;
+  lat: number;
+  zoom: number;
+  /** The reader did it, rather than the page. */
+  byReader: boolean;
+  shows: (p: Position) => boolean;
+}
+
+/** What is not working. Each stays true until it works again. */
+export interface MapTrouble {
+  /** The browser cannot draw a map at all. */
+  map: boolean;
+  basemap: boolean;
+  outlines: boolean;
+  /** The data layer that was chosen. */
+  layer: boolean;
 }
 
 interface Props {
-  view: ViewState;
-  onMove: (v: Partial<ViewState>) => void;
-  onSelectUnit: (unit: AdminUnit | null) => void;
+  camera: Camera;
+  admin: AdminLevelId | null;
+  /** p-code of the selected unit. */
+  unit: string | null;
+  layer: string | null;
+  place: Place | null;
+  units: Unit[];
+  /** Drawn in place of the background map when that cannot be loaded. */
+  towns: Place[];
+  lang: Lang;
+  dark: boolean;
+  /** Goes up when the reader asks to try loading again. */
+  attempt: number;
+  onMove: (m: MapMove) => void;
+  onSelectUnit: (pcode: string | null) => void;
+  onHome: () => void;
+  onTrouble: (t: Partial<MapTrouble>) => void;
 }
 
-const ADMIN_SOURCE = "admin";
+const ADMIN = "admin";
+const ADMIN_LAND = "admin-land";
 const ADMIN_FILL = "admin-fill";
 const ADMIN_LINE = "admin-line";
 const ADMIN_SELECTED = "admin-selected";
+const NAMES = "admin-names";
+const TOWNS = "fallback-towns";
+const DATA = "data-";
 
 /** Line weight by level: provinces read as structure, chiefdoms as texture. */
 const LINE_WIDTH: Record<AdminLevelId, number> = { adm1: 1.6, adm2: 1.1, adm3: 0.6 };
 
-export default function MapView({ view, onMove, onSelectUnit }: Props) {
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+/** ROADMAP 2.6. A camera flight is exactly the motion this setting exists to
+ *  stop. Read at the moment of the move, so changing it needs no reload. */
+const flight = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900;
+
+/** Room to leave around an area that is being framed. The card with its name
+ *  is over the map already, and what it covers depends on the screen: put the
+ *  area beside it where there is width for that, and under it on a phone. */
+function padding(el: HTMLElement, besideCard = false): maplibregl.PaddingOptions {
+  const room = { top: 24, right: 24, bottom: 36, left: 24 };
+  const card = besideCard ? el.parentElement?.querySelector<HTMLElement>(".unit-readout") : null;
+  if (!card) return room;
+  const { offsetWidth: w, offsetHeight: h } = card;
+  return el.clientWidth > w * 2
+    ? { ...room, left: w + 32, right: 56 }
+    : { ...room, top: Math.min(h + 20, el.clientHeight / 2) };
+}
+
+/** A button under the zoom buttons that frames the country again. */
+class HomeControl implements maplibregl.IControl {
+  private el?: HTMLElement;
+  readonly button = document.createElement("button");
+
+  constructor(private onClick: () => void) {}
+
+  onAdd(): HTMLElement {
+    this.button.type = "button";
+    this.button.className = "map-home";
+    this.button.innerHTML =
+      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+      'stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8 8 2l6.5 6M3.5 6.5V14h9V6.5"/></svg>';
+    this.button.addEventListener("click", this.onClick);
+    this.el = document.createElement("div");
+    this.el.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    this.el.append(this.button);
+    return this.el;
+  }
+
+  onRemove(): void {
+    this.button.removeEventListener("click", this.onClick);
+    this.el?.remove();
+  }
+}
+
+export default function MapView(props: Props) {
+  const { camera, admin, unit, layer, place, towns, lang, dark, attempt } = props;
   const manifest = useManifest();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const tiles = useRef<Tiles | null>(null);
   const [ready, setReady] = useState(false);
+  /** No background to draw on, so ours is drawn instead. */
+  const [bare, setBare] = useState(false);
+  /** Which level's outlines are on the map right now, once they are. */
+  const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
 
-  // Everything the once-only init effect below needs, held in refs.
-  //
-  // The manifest can arrive after mount (it is fetched from /api/manifest) and
-  // `onMove` is redefined whenever Explorer re-renders, but the map must be
-  // built exactly once — rebuilding it would throw away the user's position and
-  // reload every tile. Refs let the effect read the current value without
-  // listing either as a dependency, which is a real fix rather than a
-  // suppressed warning: the `moveend` handler now calls today's onMove instead
-  // of the one that existed at mount. ROADMAP 0.8.
-  const manifestRef = useRef(manifest);
-  manifestRef.current = manifest;
-  const onMoveRef = useRef(onMove);
-  onMoveRef.current = onMove;
-  const onSelectUnitRef = useRef(onSelectUnit);
-  onSelectUnitRef.current = onSelectUnit;
-  /** The feature currently under the cursor, so its highlight can be cleared
-   *  when the cursor moves on. MapLibre has no "clear all feature state". */
-  const hovered = useRef<string | number | undefined>(undefined);
-  // The view at mount — a deep link or a shared URL. Later changes are handled
-  // by the flyTo effect, not by rebuilding the map.
-  const initialView = useRef(view);
+  // The map is built once: building it again would throw away the reader's
+  // position and every tile. What it needs from later renders is read through
+  // this ref, so a handler always calls today's function and not the one that
+  // existed when the map was made. ROADMAP 0.8.
+  const now = useRef({ ...props, manifest });
+  now.current = { ...props, manifest };
 
-  // --- init ---------------------------------------------------------------
+  const ink = dark ? INK.dark : INK.light;
+
+  // --- build the map --------------------------------------------------------
   useEffect(() => {
-    if (map.current || !container.current) return;
-    const m0 = manifestRef.current;
-    const bounds = m0.basemap.bounds;
+    const el = container.current;
+    if (!el) return;
+    const { manifest: m0, camera: first, dark: isDark } = now.current;
 
     if (usingDemoBasemap(m0)) {
       // ROADMAP 2.3: the fallback is a whole-planet demo bucket with no
-      // availability guarantee. Acceptable for local development, never in
-      // production. Say so where a developer will actually see it.
+      // availability guarantee. Say so where a developer will see it.
       console.warn(
         "[slmap] No Sierra Leone basemap published — falling back to the " +
           "Protomaps public demo bucket. Set NEXT_PUBLIC_BASEMAP_URL or publish " +
-          "one (ROADMAP 2.1). Do not ship this.",
+          "one (ROADMAP 2.1).",
       );
     }
 
     // PMTiles: one file on object storage, read with HTTP range requests.
     // No tile server to run, patch, or pay for.
-    const protocol = new Protocol();
-    maplibregl.addProtocol("pmtiles", protocol.tile);
+    const reader = new Tiles();
+    maplibregl.addProtocol("pmtiles", reader.load);
 
-    const m = new maplibregl.Map({
-      container: container.current,
-      style: {
-        version: 8,
-        glyphs:
-          "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
-        sprite:
-          "https://protomaps.github.io/basemaps-assets/sprites/v4/light",
-        sources: {
-          protomaps: {
-            type: "vector",
-            url: `pmtiles://${basemapUrl(m0)}`,
-            attribution: m0.basemap.attribution,
-          },
-        },
-        layers: pmLayers("protomaps", namedFlavor("light"), { lang: "en" }),
-      },
-      center: [initialView.current.lng, initialView.current.lat],
-      zoom: initialView.current.zoom,
-      // Sierra Leone only. Don't let people wander into an empty world.
-      maxBounds: [
-        [bounds[0] - 1.5, bounds[1] - 1.5],
-        [bounds[2] + 1.5, bounds[3] + 1.5],
-      ],
-      minZoom: 6,
-      maxZoom: 17,
-      attributionControl: false,
-    });
+    let m: maplibregl.Map;
+    try {
+      m = new maplibregl.Map({
+        container: el,
+        style: basemapStyle(m0, isDark),
+        ...("bounds" in first.to
+          ? {
+              bounds: first.to.bounds,
+              fitBoundsOptions: { padding: padding(el, first.to.besideCard) },
+            }
+          : { center: first.to.center, zoom: first.to.zoom }),
+        // Sierra Leone only. Don't let people wander into an empty world.
+        maxBounds: PAN_BOUNDS,
+        minZoom: 6,
+        maxZoom: ZOOM_RANGE.max,
+        attributionControl: false,
+      });
+    } catch (e) {
+      // No WebGL: an old phone, or one that has turned it off. Thrown on, this
+      // would take the search box and the links down with it.
+      console.warn("[slmap] this browser cannot draw the map", e);
+      now.current.onTrouble({ map: true });
+      return () => maplibregl.removeProtocol("pmtiles");
+    }
 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new HomeControl(() => now.current.onHome()), "top-right");
+    // Where they are stays on the device. It does not go into the link either,
+    // until they move the map themselves.
     m.addControl(
-      new maplibregl.ScaleControl({ maxWidth: 100, unit: "metric" }),
-      "bottom-left",
+      new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 13 } }),
+      "top-right",
     );
-    m.addControl(
-      new maplibregl.AttributionControl({ compact: true }),
-      "bottom-right",
+    m.addControl(new maplibregl.ScaleControl({ maxWidth: 100, unit: "metric" }), "bottom-left");
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+
+    const report = (byReader: boolean) => {
+      const c = m.getCenter();
+      now.current.onMove({
+        lng: c.lng,
+        lat: c.lat,
+        zoom: m.getZoom(),
+        byReader,
+        shows: (p) => m.getBounds().contains(p),
+      });
+    };
+
+    // Not "load", which waits for the background's first tiles, and on a slow
+    // connection keeps the districts off the map for as long as that takes.
+    // When those tiles fail late it does not come at all.
+    m.once("style.load", () => {
+      setReady(true);
+      report(false);
+    });
+    // Only a movement that began with the reader's hand carries the event
+    // that began it. A flight we asked for does not.
+    m.on("moveend", (e) => report(Boolean(e.originalEvent)));
+    m.on("styleimagemissing", (e) =>
+      addMissingIcon(m, e.id, now.current.dark ? INK.dark : INK.light),
     );
 
-    m.on("load", () => setReady(true));
-    m.on("moveend", () => {
-      const c = m.getCenter();
-      onMoveRef.current({ lng: c.lng, lat: c.lat, zoom: m.getZoom() });
+    m.on("error", (e) => {
+      // Without a listener MapLibre logs these; with one it does not.
+      console.warn("[slmap]", e.error?.message ?? e);
+      const { sourceId = "", tile } = e as unknown as { sourceId?: string; tile?: unknown };
+      const { onTrouble } = now.current;
+      if (sourceId === BASEMAP) {
+        // One tile that is lost leaves a gap. When the file itself cannot be
+        // read there is no background at all.
+        if (!tile) setBare(true);
+        onTrouble({ basemap: true });
+      } else if (sourceId === ADMIN) onTrouble({ outlines: true });
+      else if (sourceId.startsWith(DATA)) onTrouble({ layer: true });
+    });
+    m.on("sourcedata", (e) => {
+      if (e.sourceId === BASEMAP && e.sourceDataType === "metadata") {
+        setBare(false);
+        now.current.onTrouble({ basemap: false });
+      }
     });
 
     map.current = m;
+    tiles.current = reader;
     return () => {
       m.remove();
       map.current = null;
@@ -136,234 +260,368 @@ export default function MapView({ view, onMove, onSelectUnit }: Props) {
     };
   }, []);
 
-  // --- fly to view changes coming from outside (search, deep link) ---------
+  // --- say what the controls are, in the reader's language ------------------
+  useEffect(() => {
+    const el = container.current;
+    if (!el || !ready) return;
+    const name = (selector: string, text: string) => {
+      const target = el.querySelector(selector);
+      target?.setAttribute("aria-label", text);
+      target?.setAttribute("title", text);
+    };
+    name(".maplibregl-ctrl-zoom-in", tr("zoomIn", lang));
+    name(".maplibregl-ctrl-zoom-out", tr("zoomOut", lang));
+    name(".map-home", tr("wholeCountry", lang));
+    name(".maplibregl-ctrl-geolocate", tr("findMe", lang));
+    map.current?.getCanvas().setAttribute("aria-label", tr("mapLabel", lang));
+  }, [lang, ready]);
+
+  // --- go where the page asks ------------------------------------------------
+  const answered = useRef(camera.id);
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready) return;
-    const c = m.getCenter();
-    const moved =
-      Math.abs(c.lng - view.lng) > 1e-4 ||
-      Math.abs(c.lat - view.lat) > 1e-4 ||
-      Math.abs(m.getZoom() - view.zoom) > 0.05;
-    if (moved) {
-      // ROADMAP 2.6. A 900ms camera flight is exactly the kind of motion
-      // `prefers-reduced-motion` exists to stop, and honouring it in CSS alone
-      // would not touch it. Reading the query at the moment of the move rather
-      // than at mount means a reader who changes the setting is respected
-      // without a reload.
-      const still =
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      m.flyTo({
-        center: [view.lng, view.lat],
-        zoom: view.zoom,
-        duration: still ? 0 : 900,
+    const el = container.current;
+    if (!m || !el || !ready || camera.id === answered.current) return;
+    answered.current = camera.id;
+    const { to } = camera;
+    if ("bounds" in to) {
+      m.fitBounds(to.bounds, {
+        padding: padding(el, to.besideCard),
+        maxZoom: 13,
+        duration: flight(),
       });
+    } else {
+      m.flyTo({ center: to.center, zoom: to.zoom, duration: flight() });
     }
-  }, [view.lng, view.lat, view.zoom, ready]);
+  }, [camera, ready]);
 
-  // --- administrative boundaries ------------------------------------------
-  // MapView never added this source at all before ROADMAP 2.4: it drew a
-  // basemap and one data layer, and the boundaries — the join key for every
-  // number this project will ever publish — were invisible.
+  // --- try again --------------------------------------------------------------
+  // Before the effects that add sources, which run again too.
+  const tried = useRef(attempt);
+  useEffect(() => {
+    if (!ready || attempt === tried.current) return;
+    tried.current = attempt;
+    now.current.onTrouble({ basemap: false, outlines: false, layer: false });
+    tiles.current?.forget();
+    map.current
+      ?.getSource<maplibregl.VectorTileSource>(BASEMAP)
+      ?.setUrl(basemapSource(now.current.manifest));
+  }, [attempt, ready]);
+
+  // --- a map of our own when there is no background -----------------------------
+  // Offline, or with the tile server out of reach, the outlines alone are a
+  // blank country. The page already has the towns, so it can still be a map.
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready) return;
+    if (!m || !ready || !bare) return;
+    m.addSource(TOWNS, {
+      type: "geojson",
+      data: {
+        type: "FeatureCollection",
+        features: towns.map((p) => ({
+          type: "Feature",
+          properties: { name: p.name, city: p.kind === "city" },
+          geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+        })),
+      },
+      attribution: "© OpenStreetMap contributors",
+    });
+    m.addLayer({
+      id: TOWNS,
+      type: "symbol",
+      source: TOWNS,
+      layout: {
+        "icon-image": "townspot",
+        "text-field": ["get", "name"],
+        "text-font": ["Sans Regular"],
+        "text-size": ["case", ["get", "city"], 13, 11.5],
+        "text-variable-anchor": ["left", "right", "top", "bottom"],
+        "text-radial-offset": 0.6,
+        "text-justify": "auto",
+        "symbol-sort-key": ["case", ["get", "city"], 0, 1],
+      },
+      paint: { "text-color": ink.text, "text-halo-color": ink.halo, "text-halo-width": 1.3 },
+    });
+    return () => {
+      if (!map.current) return;
+      m.removeLayer(TOWNS);
+      m.removeSource(TOWNS);
+    };
+  }, [bare, ready, towns, ink]);
 
-    for (const id of [ADMIN_SELECTED, ADMIN_LINE, ADMIN_FILL]) {
-      if (m.getLayer(id)) m.removeLayer(id);
-    }
-    if (m.getSource(ADMIN_SOURCE)) m.removeSource(ADMIN_SOURCE);
-    hovered.current = undefined;
-
-    const level = view.admin;
-    if (!level) return;
+  // --- administrative boundaries -----------------------------------------------
+  // The join key for every number this project will ever publish. ROADMAP 2.4.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !admin) return;
+    let live = true;
 
     const published = cdnUrl(manifest, manifest.admin.url);
     const isPublished = Boolean(published && !published.startsWith("https://data.example.org"));
 
+    // Not until they can be tapped: a source has its data a moment before the
+    // map has worked out which shape is where.
+    let given = isPublished;
+    const onData = (e: maplibregl.MapSourceDataEvent) => {
+      if (given && e.sourceId === ADMIN && e.isSourceLoaded) setDrawn(admin);
+    };
+    m.on("sourcedata", onData);
+
     if (isPublished) {
-      // The real path: one PMTiles file on object storage, read with range
-      // requests. `promoteId` makes the p-code the feature id, so feature
-      // state is keyed on the same thing every statistic is keyed on.
-      m.addSource(ADMIN_SOURCE, {
+      // One PMTiles file on object storage, read with range requests.
+      m.addSource(ADMIN, {
         type: "vector",
         url: `pmtiles://${published}`,
+        // The p-code is the feature id, so what is highlighted is keyed on the
+        // same thing every statistic is keyed on.
         promoteId: "pcode",
         attribution: manifest.admin.source,
       });
     } else {
-      // The fallback: the GeoJSON committed to the repo, behind a route so it
-      // is not bundled into everyone's JavaScript. ROADMAP 1.4 replaces this.
-      m.addSource(ADMIN_SOURCE, {
+      // The outlines committed to the repo. ROADMAP 1.4 replaces this.
+      m.addSource(ADMIN, {
         type: "geojson",
-        data: withBase(`/api/boundaries/${level}.json`),
-        // The committed COD-AB files carry a unique pcode on every feature
-        // (fetch_admin.py refuses a file that does not), so key feature state
-        // on it, as the PMTiles path does. The selected unit is held in the
-        // URL as a p-code; with generated ids its highlight matched nothing.
+        data: EMPTY,
         promoteId: "pcode",
         attribution: manifest.admin.source,
       });
+      loadOutlines(admin).then(
+        (outlines) => {
+          if (!live) return;
+          given = true;
+          m.getSource<maplibregl.GeoJSONSource>(ADMIN)?.setData(outlines);
+        },
+        (e: unknown) => {
+          if (!live) return;
+          console.warn("[slmap] boundaries did not load", e);
+          now.current.onTrouble({ outlines: true });
+        },
+      );
     }
 
-    const sourceLayer = isPublished
-      ? { "source-layer": manifest.admin.levels.find((l) => l.id === level)?.sourceLayer ?? level }
-      : {};
+    const from = {
+      source: ADMIN,
+      ...(isPublished
+        ? { "source-layer": manifest.admin.levels.find((l) => l.id === admin)?.sourceLayer ?? admin }
+        : {}),
+    };
+    // The names of towns go over the outlines, whichever was added first.
+    const below = m.getLayer(TOWNS) ? TOWNS : undefined;
+    // With no background map there is no land either.
+    if (bare) {
+      m.addLayer(
+        { id: ADMIN_LAND, type: "fill", ...from, paint: { "fill-color": ink.land } },
+        below,
+      );
+    }
+    const is = (state: string): maplibregl.ExpressionSpecification => [
+      "boolean",
+      ["feature-state", state],
+      false,
+    ];
 
-    // An invisible fill is what makes a polygon clickable and hoverable. Its
-    // opacity rises only under the cursor.
+    // An invisible fill is what makes a polygon clickable and hoverable.
+    m.addLayer(
+      {
+        id: ADMIN_FILL,
+        type: "fill",
+        ...from,
+        paint: {
+          "fill-color": ink.accent,
+          "fill-opacity": ["case", is("hover"), 0.18, is("selected"), 0.08, 0],
+        },
+      },
+      below,
+    );
+    m.addLayer(
+      {
+        id: ADMIN_LINE,
+        type: "line",
+        ...from,
+        paint: { "line-color": ink.line, "line-width": LINE_WIDTH[admin], "line-opacity": 0.55 },
+      },
+      below,
+    );
+    m.addLayer(
+      {
+        id: ADMIN_SELECTED,
+        type: "line",
+        ...from,
+        paint: {
+          "line-color": ink.accent,
+          "line-width": LINE_WIDTH[admin] + 1.8,
+          "line-opacity": ["case", is("selected"), 1, 0],
+        },
+      },
+      below,
+    );
+
+    // The names. Points of our own, one to a unit: a name placed by the
+    // polygon is repeated in every tile the polygon crosses.
+    m.addSource(NAMES, {
+      type: "geojson",
+      data: {
+        type: "FeatureCollection",
+        features: now.current.units
+          .filter((u) => u.level === admin)
+          .map((u) => ({
+            type: "Feature",
+            properties: { name: u.name },
+            geometry: { type: "Point", coordinates: u.at },
+          })),
+      },
+    });
     m.addLayer({
-      id: ADMIN_FILL,
-      type: "fill",
-      source: ADMIN_SOURCE,
-      ...sourceLayer,
+      id: NAMES,
+      type: "symbol",
+      source: NAMES,
+      ...(admin === "adm3" ? { minzoom: 8.5 } : {}),
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Sans Medium"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 10, 14],
+        // Capitals set apart, as an atlas does it, so that Kenema the district
+        // is not taken for Kenema the town.
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.12,
+        "text-max-width": 7,
+        "text-padding": 6,
+      },
       paint: {
-        "fill-color": "#0369a1",
-        "fill-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.18, 0],
+        "text-color": ink.area,
+        "text-halo-color": ink.halo,
+        "text-halo-width": 1.6,
+        // Once one unit fills the screen its name is in the way.
+        "text-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.95, 12.5, 0],
       },
     });
 
-    m.addLayer({
-      id: ADMIN_LINE,
-      type: "line",
-      source: ADMIN_SOURCE,
-      ...sourceLayer,
-      paint: {
-        "line-color": "#1f2937",
-        "line-width": LINE_WIDTH[level],
-        "line-opacity": 0.55,
-      },
-    });
-
-    m.addLayer({
-      id: ADMIN_SELECTED,
-      type: "line",
-      source: ADMIN_SOURCE,
-      ...sourceLayer,
-      paint: {
-        "line-color": "#0369a1",
-        "line-width": LINE_WIDTH[level] + 1.8,
-        "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
-      },
-    });
-  }, [view.admin, ready, manifest]);
-
-  // --- hover and click on a boundary --------------------------------------
-  useEffect(() => {
-    const m = map.current;
-    if (!m || !ready) return;
-
-    const setHover = (id: string | number | undefined, on: boolean) => {
-      if (id === undefined || !m.getSource(ADMIN_SOURCE)) return;
-      m.setFeatureState({ source: ADMIN_SOURCE, id }, { hover: on });
-    };
-
-    const onMouseMove = (e: maplibregl.MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      if (!f || f.id === hovered.current) return;
-      setHover(hovered.current, false);
-      hovered.current = f.id;
-      setHover(f.id, true);
-      m.getCanvas().style.cursor = "pointer";
-    };
-
-    const onMouseLeave = () => {
-      setHover(hovered.current, false);
-      hovered.current = undefined;
-      m.getCanvas().style.cursor = "";
-    };
-
-    const onClick = (e: maplibregl.MapLayerMouseEvent) => {
-      const props = e.features?.[0]?.properties;
-      if (!props) return;
-      onSelectUnitRef.current({
-        // fetch_admin.py normalises COD-AB to name/pcode. shapeName is a
-        // leftover guard for boundary files that predate it.
-        pcode: (props.pcode as string) ?? null,
-        name: (props.name as string) ?? (props.shapeName as string) ?? "",
-        level: (props.level as AdminLevelId) ?? view.admin ?? "adm2",
-      });
-    };
-
-    m.on("mousemove", ADMIN_FILL, onMouseMove);
-    m.on("mouseleave", ADMIN_FILL, onMouseLeave);
-    m.on("click", ADMIN_FILL, onClick);
     return () => {
-      m.off("mousemove", ADMIN_FILL, onMouseMove);
-      m.off("mouseleave", ADMIN_FILL, onMouseLeave);
-      m.off("click", ADMIN_FILL, onClick);
+      live = false;
+      m.off("sourcedata", onData);
+      setDrawn(null);
+      if (!map.current) return;
+      for (const id of [NAMES, ADMIN_SELECTED, ADMIN_LINE, ADMIN_FILL, ADMIN_LAND]) {
+        if (m.getLayer(id)) m.removeLayer(id);
+      }
+      for (const id of [NAMES, ADMIN]) m.removeSource(id);
     };
-  }, [ready, view.admin]);
+  }, [admin, ready, manifest, ink, bare, attempt]);
 
-  // --- paint the selected unit --------------------------------------------
+  // --- hover and click on a boundary --------------------------------------------
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready || !m.getSource(ADMIN_SOURCE)) return;
-    m.removeFeatureState({ source: ADMIN_SOURCE });
-    if (view.unit) {
-      m.setFeatureState({ source: ADMIN_SOURCE, id: view.unit }, { selected: true });
-    }
-  }, [view.unit, view.admin, ready]);
+    if (!m || !drawn) return;
+    let hovered: string | number | undefined;
 
-  // --- swap the active data layer -----------------------------------------
+    const from = {
+      source: ADMIN,
+      ...(m.getSource(ADMIN)?.type === "vector" ? { sourceLayer: drawn } : {}),
+    };
+    const hover = (id: string | number | undefined) => {
+      if (id === hovered || !m.getSource(ADMIN)) return;
+      if (hovered !== undefined) m.setFeatureState({ ...from, id: hovered }, { hover: false });
+      if (id !== undefined) m.setFeatureState({ ...from, id }, { hover: true });
+      hovered = id;
+      m.getCanvas().style.cursor = id === undefined ? "" : "pointer";
+    };
+    const over = (e: maplibregl.MapLayerMouseEvent) => hover(e.features?.[0]?.id);
+    const out = () => hover(undefined);
+    const click = (e: maplibregl.MapMouseEvent) => {
+      // One listener for the whole map, so that a tap on the sea lets go.
+      const hit = m.queryRenderedFeatures(e.point, { layers: [ADMIN_FILL] })[0];
+      now.current.onSelectUnit((hit?.properties.pcode as string | undefined) ?? null);
+    };
+
+    m.on("mousemove", ADMIN_FILL, over);
+    m.on("mouseleave", ADMIN_FILL, out);
+    m.on("click", click);
+    return () => {
+      m.off("mousemove", ADMIN_FILL, over);
+      m.off("mouseleave", ADMIN_FILL, out);
+      m.off("click", click);
+    };
+  }, [drawn]);
+
+  // --- mark the selected unit -----------------------------------------------------
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready) return;
+    if (!m || !drawn || !unit) return;
+    const feature = {
+      source: ADMIN,
+      ...(m.getSource(ADMIN)?.type === "vector" ? { sourceLayer: drawn } : {}),
+      id: unit,
+    };
+    m.setFeatureState(feature, { selected: true });
+    return () => {
+      if (map.current && m.getSource(ADMIN)) m.setFeatureState(feature, { selected: false });
+    };
+  }, [unit, drawn]);
 
-    for (const l of manifest.layers) {
-      const id = `data-${l.id}`;
-      if (m.getLayer(id)) m.removeLayer(id);
-      if (m.getSource(id)) m.removeSource(id);
-    }
+  // --- mark the place the reader looked for ------------------------------------------
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !place) return;
+    const pin = document.createElement("div");
+    pin.className = place.approximate ? "pin approximate" : "pin";
+    const name = document.createElement("span");
+    name.textContent = place.name;
+    pin.append(name);
+    // The card beside the map already says all this in words.
+    pin.setAttribute("aria-hidden", "true");
+    const marker = new maplibregl.Marker({ element: pin, anchor: "bottom" })
+      .setLngLat([place.lng, place.lat])
+      .addTo(m);
+    return () => {
+      marker.remove();
+    };
+  }, [place, ready]);
 
-    if (!view.layer) return;
-    const layer = getLayer(manifest, view.layer);
-    // A pending layer has no URL yet — the panel greys it out and says so.
-    if (!layer || layer.status !== "ready" || !layer.url) return;
+  // --- draw the chosen data layer ----------------------------------------------------
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !layer) return;
+    const chosen = getLayer(manifest, layer);
+    // A pending layer has no URL yet — the panel says so.
+    if (!chosen || chosen.status !== "ready" || !chosen.url) return;
 
-    const id = `data-${layer.id}`;
-    const url = cdnUrl(manifest, layer.url)!;
+    const id = `${DATA}${chosen.id}`;
+    const url = cdnUrl(manifest, chosen.url)!;
+    // Under the first of the background's names, and so under everything of
+    // ours: data that hides what the place is called cannot be read.
+    const below = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
 
-    if (layer.kind === "raster") {
+    if (chosen.kind === "raster") {
       m.addSource(id, {
         type: "raster",
         url: `pmtiles://${url}`,
         tileSize: 256,
-        attribution: layer.citation ?? undefined,
+        attribution: chosen.citation ?? undefined,
       });
-      m.addLayer({
-        id,
-        type: "raster",
-        source: id,
-        paint: { "raster-opacity": 0.75 },
-      });
+      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0.75 } }, below);
     } else {
       m.addSource(id, { type: "vector", url: `pmtiles://${url}` });
-      m.addLayer({
-        id,
-        type: "fill",
-        source: id,
-        "source-layer": layer.sourceLayer ?? layer.id,
-        paint: {
-          "fill-color": ["interpolate", ["linear"], ["get", "value"], 0, "#dbeafe", 1, "#1d4ed8"],
-          "fill-opacity": 0.7,
+      m.addLayer(
+        {
+          id,
+          type: "fill",
+          source: id,
+          "source-layer": chosen.sourceLayer ?? chosen.id,
+          paint: {
+            "fill-color": ["interpolate", ["linear"], ["get", "value"], 0, "#dbeafe", 1, "#1d4ed8"],
+            "fill-opacity": 0.7,
+          },
         },
-      });
+        below,
+      );
     }
-  }, [view.layer, ready, manifest]);
+    return () => {
+      if (!map.current) return;
+      m.removeLayer(id);
+      m.removeSource(id);
+      now.current.onTrouble({ layer: false });
+    };
+  }, [layer, ready, manifest, attempt]);
 
-  return (
-    <div
-      ref={container}
-      className="map"
-      role="application"
-      aria-label={
-        view.admin
-          ? `Map of Sierra Leone showing ${view.admin} boundaries` +
-            (levelBlocked(manifest, view.admin) ? " (wrong vintage — for orientation only)" : "")
-          : "Map of Sierra Leone"
-      }
-    />
-  );
+  return <div ref={container} className="map" data-ready={ready} data-drawn={drawn ?? ""} />;
 }
