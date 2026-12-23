@@ -77,6 +77,31 @@ test.describe("the layout", () => {
     }
   });
 
+  test("the buttons on the map have an edge to find them by", async ({ page }) => {
+    await openMap(page);
+    // MapLibre's stylesheet is loaded after ours, and wins when they tie.
+    const [shadow, edge] = await page.locator(".maplibregl-ctrl-group").first().evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--edge)";
+      return [getComputedStyle(el).boxShadow, getComputedStyle(probe).color];
+    });
+    expect(shadow).toContain(edge);
+  });
+
+  test("the credit stays open long enough to read, and then makes room", async ({ page }) => {
+    await openMap(page);
+    const credit = page.locator(".maplibregl-ctrl-attrib");
+    const licence = credit.getByRole("link", { name: "© OpenStreetMap contributors" });
+    await expect(licence).toBeVisible();
+    await page.waitForTimeout(5000); // the least that OpenStreetMap asks for
+    await expect(licence).toBeVisible();
+    await expect(licence).toBeHidden();
+    await expect(credit).not.toHaveAttribute("open");
+    await credit.locator("summary").click();
+    await expect(licence).toBeVisible();
+    await expect(licence).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  });
+
   test("a phone on its side keeps the map beside the panel", async ({ page, isMobile }) => {
     test.skip(!isMobile, "about phones");
     await page.setViewportSize({ width: 839, height: 380 });

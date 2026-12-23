@@ -1,5 +1,7 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
+import { GROUND, INK } from "../src/lib/basemap";
+
 /**
  * A page that can reach nothing but the site, and that fails its test when
  * the site throws. `errors` is what it threw.
@@ -55,20 +57,20 @@ export const searchBox = (page: Page) =>
 /** What it found. The list of districts has options too, so not just any. */
 export const found = (page: Page) => page.getByRole("listbox").getByRole("option");
 
-/**
- * The smallest file that is a PMTiles archive: a header and an empty index. As
- * a background it draws nothing, and it loads, which is what is being tested.
- */
-export function emptyTiles(): Buffer {
-  const file = Buffer.alloc(128);
-  file.write("PMTiles", 0, "latin1");
-  file.writeUInt8(3, 7);
-  file.writeBigUInt64LE(127n, 8); // the index starts after the header
-  file.writeBigUInt64LE(1n, 16); // and is one byte: no entries
-  file.writeUInt8(1, 97); // nothing is compressed
-  file.writeUInt8(1, 98);
-  file.writeUInt8(1, 99); // vector tiles
-  file.writeUInt8(14, 101); // from zoom 0 to 14
-  [-134, 68, -102, 101].forEach((v, i) => file.writeInt32LE(v * 1e6, 102 + i * 4));
-  return file;
+/** What the middle of the map shows, by its colour. The tests' own background
+ *  map is made so that this says which of its tiles is there. */
+export async function middle(page: Page): Promise<string> {
+  const png = (await page.locator(".map").screenshot()).toString("base64");
+  const [r, g, b] = await page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes]));
+    const canvas = new OffscreenCanvas(1, 1).getContext("2d")!;
+    canvas.drawImage(image, -Math.floor(image.width / 2), -Math.floor(image.height / 2));
+    return [...canvas.getImageData(0, 0, 1, 1).data];
+  }, png);
+  const colour = `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  const { land, water } = INK.light;
+  return (
+    { [water]: "sea", [GROUND.light.homes]: "houses", [land]: "no background" }[colour] ?? colour
+  );
 }

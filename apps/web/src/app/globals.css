@@ -328,10 +328,13 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   border: 2px dashed var(--accent); background: transparent; box-shadow: none;
 }
 
-/* MapLibre's own controls, in this page's colours. */
-.map .maplibregl-ctrl-group { background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
+/* MapLibre's own controls, in this page's colours. Its stylesheet is loaded
+   after this one and wins every tie, so each selector here says a little more
+   than the one it is there to replace. */
+.map .maplibregl-ctrl-group:not(:empty) { background: var(--bg); box-shadow: 0 0 0 1px var(--edge); }
 .map .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
-.map .maplibregl-ctrl-group button:focus-visible { box-shadow: none; outline: 2px solid var(--accent); }
+.map .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--line); }
+.map .maplibregl-ctrl-group button:focus:focus-visible { box-shadow: none; outline: 2px solid var(--accent); }
 .map .map-home { display: grid; place-items: center; }
 .map .map-home svg { width: 17px; height: 17px; }
 .map .maplibregl-ctrl-scale {

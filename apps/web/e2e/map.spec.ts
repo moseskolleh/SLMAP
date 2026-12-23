@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { card, drag, emptyTiles, expect, openMap, query, test } from "./fixtures";
+import { card, drag, expect, middle, openMap, query, test } from "./fixtures";
 
 /** Clicks the map below its middle, where no card covers it. */
 async function tap(page: Page) {
@@ -50,14 +50,29 @@ test("choosing another level of boundary draws it", async ({ page }) => {
   expect(query(page)).toEqual({ adm: "none" });
 });
 
+test("the background map is drawn, and past its edge the coarser tile", async ({ page }) => {
+  // Bo, which the tests' map has close by. "no background" here means that the
+  // build was not told there is one: see playwright.config.ts.
+  await openMap(page, "?lng=-11.74&lat=7.96&z=13");
+  await expect.poll(() => middle(page)).toBe("houses");
+  // Makali, which it has only from afar.
+  await openMap(page, "?lng=-11.66&lat=8.63&z=13");
+  await expect.poll(() => middle(page)).toBe("sea");
+  await expect(page.locator(".notices")).toBeEmpty();
+});
+
 test("a background map that fails is said, and comes when tried again", async ({ page }) => {
-  await openMap(page);
+  let broken = true;
+  await page.route(/\.pmtiles$/, (route) => (broken ? route.abort() : route.fallback()));
+  await openMap(page, "?lng=-11.74&lat=7.96&z=13");
   const notice = page.locator(".notices");
   await expect(notice).toContainText("The background map is not loading");
+  expect(await middle(page)).toBe("no background");
   // pmtiles remembers that it failed. This is the test that it is made to forget.
-  await page.route(/\.pmtiles$/, (route) => route.fulfill({ status: 200, body: emptyTiles() }));
+  broken = false;
   await notice.getByRole("button", { name: "Try again" }).click();
   await expect(notice).toBeEmpty();
+  await expect.poll(() => middle(page)).toBe("houses");
 });
 
 test("boundaries that fail are said, and come when tried again", async ({ page }) => {

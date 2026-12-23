@@ -6,7 +6,7 @@
  * and that a broken manifest degrades visibly instead of taking the build down
  * — which is what the old module-load `throw` did.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -20,7 +20,6 @@ import {
   getLayer,
   manifestProblems,
   readyLayers,
-  DEMO_BASEMAP,
   type Manifest,
 } from "@/lib/manifest";
 import { validateManifest } from "@/lib/manifest-validate";
@@ -305,13 +304,19 @@ describe("url helpers", () => {
     expect(cdnUrl(bundledManifest, null)).toBeNull();
   });
 
-  it("falls back to the Protomaps demo bucket while the cdn is a placeholder", () => {
-    // ROADMAP 2.1: a whole-planet demo bucket with no availability guarantee.
-    // Fine for a first boot; the map logs a warning; do not ship it.
-    expect(basemapUrl(bundledManifest)).toBe(DEMO_BASEMAP);
+  it("knows of no background map while the cdn is a placeholder", () => {
+    // Not somebody else's demo file: that was taken down one day, and the map
+    // with it. Without an address the app draws the towns by itself.
+    expect(basemapUrl(bundledManifest)).toBeNull();
   });
 
-  it("uses the published basemap once the cdn is real", () => {
+  it("uses the background map this build was made with", () => {
+    vi.stubEnv("NEXT_PUBLIC_BASEMAP_URL", "/SLMAP/sierra-leone-basemap.pmtiles");
+    expect(basemapUrl(bundledManifest)).toBe("/SLMAP/sierra-leone-basemap.pmtiles");
+    vi.unstubAllEnvs();
+  });
+
+  it("uses the published one once the cdn is real", () => {
     const m = clone();
     m.cdn = "https://data.slmap.org";
     expect(basemapUrl(m)).toBe("https://data.slmap.org/sierra-leone-basemap.pmtiles");

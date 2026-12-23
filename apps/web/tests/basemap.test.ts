@@ -1,0 +1,100 @@
+/**
+ * The background map's style: what a reader can read on it, and what comes
+ * before what. ROADMAP 2.1, 2.6.
+ */
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import type { SymbolLayerSpecification } from "maplibre-gl";
+
+import { BASEMAP, basemapStyle, COUNTRY_BORDER, GROUND, INK, MAIN_TOWNS } from "@/lib/basemap";
+import { bundledManifest, type Manifest } from "@/lib/manifest";
+import { contrast } from "@/lib/palettes";
+
+const withMap = (): Manifest => ({ ...bundledManifest, cdn: "https://data.slmap.org" });
+const styles = (["light", "dark"] as const).map(
+  (theme) => [theme, basemapStyle(withMap(), theme === "dark")] as const,
+);
+
+describe.each(["light", "dark"] as const)("the %s colours", (theme) => {
+  const ink = INK[theme];
+  const { homes, wetland, green, building, works, care, learning, sand } = GROUND[theme];
+
+  it("can be read: every name against all that it can lie on", () => {
+    const grounds = { land: ink.land, homes, wetland, green, building, works, care, learning, sand };
+    for (const name of ["text", "area", "quiet"] as const) {
+      for (const [what, colour] of Object.entries({ halo: ink.halo, ...grounds })) {
+        expect(contrast(ink[name], colour), `${name} on ${what}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(ink.river, ink.water), "river on water").toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("have the sea apart from the land", () => {
+    // Far less than a letter needs, for an area this size. In the dark there
+    // is not much more to be had.
+    expect(contrast(ink.land, ink.water)).toBeGreaterThan(1.3);
+  });
+
+  it("are the page's too, where there is nothing to show", () => {
+    const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
+    const grounds = [...css.matchAll(/--ground:\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
+    expect(grounds[theme === "light" ? 0 : 1]).toBe(ink.ground);
+  });
+});
+
+describe.each(styles)("the %s style", (_, style) => {
+  const ids = style.layers.map((l) => l.id);
+  const symbols = style.layers.filter((l): l is SymbolLayerSpecification => l.type === "symbol");
+
+  it("needs nothing but the tiles", () => {
+    // No font server and no sheet of icons: see the top of lib/basemap.ts.
+    expect(style.glyphs).toBeUndefined();
+    expect(style.sprite).toBeUndefined();
+    expect(Object.keys(style.sources)).toEqual([BASEMAP]);
+  });
+
+  it("gives the main towns their room first", () => {
+    // MapLibre finds room for the last layer first.
+    expect(ids.at(-1)).toBe(MAIN_TOWNS);
+  });
+
+  it("has every name over everything else", () => {
+    const first = style.layers.findIndex((l) => l.type === "symbol");
+    expect(style.layers.slice(first).map((l) => l.id)).toEqual(symbols.map((l) => l.id));
+  });
+
+  it("leaves the inner borders to the government's own", () => {
+    expect(ids).not.toContain("boundaries");
+    expect(ids).toContain(COUNTRY_BORDER);
+  });
+
+  it("does not colour in what volunteers mapped in one place and not in the next", () => {
+    // Woods and fields: with a layer about vegetation on top, the gaps would
+    // be taken for a finding.
+    const said = JSON.stringify(style.layers);
+    for (const kind of ["forest", "wood", "farmland", "orchard", "grassland", "scrub"]) {
+      expect(said).not.toContain(`"${kind}"`);
+    }
+    expect(ids).not.toContain("landcover");
+  });
+
+  it("has a colour for everything it draws", () => {
+    // A key that the package has and we do not pass on comes out as this.
+    expect(JSON.stringify(style.layers)).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it("gives OpenStreetMap its credit, with the link to the licence", () => {
+    const source = style.sources[BASEMAP] as { attribution: string };
+    expect(source.attribution).toContain('href="https://www.openstreetmap.org/copyright"');
+    expect(source.attribution).toContain("OpenStreetMap contributors");
+  });
+});
+
+describe("with no background map", () => {
+  it("the style is one plain colour, and asks for nothing", () => {
+    const { sources, layers } = basemapStyle(bundledManifest, false);
+    expect(sources).toEqual({});
+    expect(layers.map((l) => l.type)).toEqual(["background"]);
+  });
+});

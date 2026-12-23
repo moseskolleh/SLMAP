@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "basemap": "python3 ../../pipeline/basemap/cut_basemap.py --out public/sierra-leone-basemap.pmtiles",
     "krio-sheet": "vitest run tests/krio-sheet.test.ts --update"
   },
   "dependencies": {

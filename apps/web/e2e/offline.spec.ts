@@ -1,4 +1,5 @@
-import { card, expect, found, openMap, searchBox, test } from "./fixtures";
+import { card, expect, found, middle, openMap, searchBox, test } from "./fixtures";
+import { SHELF } from "../src/lib/tiles";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -34,4 +35,25 @@ test("after one visit the map works without a connection", async ({ page, contex
   await context.setOffline(false);
   await page.getByRole("link", { name: "Try this page again" }).click();
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("You are offline");
+});
+
+test("what was looked at of the background map is there without a connection", async ({
+  page,
+  context,
+}) => {
+  const bo = "?lng=-11.74&lat=7.96&z=13";
+  await openMap(page, bo);
+  await expect.poll(() => middle(page)).toBe("houses");
+  await expect.poll(() => page.evaluate(allKept)).toBe(true);
+  // Its index, the tiles of this view, and one with the whole country.
+  const parts = (shelf: string) =>
+    caches.open(shelf).then(async (kept) => (await kept.keys()).length);
+  await expect.poll(() => page.evaluate(parts, SHELF)).toBe(3);
+  await context.setOffline(true);
+
+  await openMap(page, bo);
+  await expect.poll(() => middle(page)).toBe("houses");
+  // Kabala, which was never looked at, has the country's own tile under it.
+  await openMap(page, "?lng=-11.55&lat=9.58&z=13");
+  await expect.poll(() => middle(page)).toBe("sea");
 });

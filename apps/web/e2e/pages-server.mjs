@@ -4,14 +4,20 @@
  * from the extension, byte ranges, and 404.html for anything missing. A plain
  * static server hides the mistakes that only show up there.
  *
- * Run after `npm run build:pages`, with the same NEXT_PUBLIC_BASE_PATH.
+ * Run after `npm run build:pages`, with the same NEXT_PUBLIC_BASE_PATH. With
+ * SMALL_BASEMAP=1 it has the background map of the tests in place of a real
+ * one, whether or not there is one in out/.
  */
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
+import { smallMap } from "./small-map.mjs";
+
+const SMALL = process.env.SMALL_BASEMAP === "1" ? smallMap() : null;
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "out");
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const PORT = Number(process.env.PORT ?? 4173);
@@ -50,7 +56,10 @@ http
 
     let file = full;
     let status = 200;
-    if (isFile(path.join(full, "index.html"))) {
+    const small = rel === "/sierra-leone-basemap.pmtiles" ? SMALL : null;
+    if (small) {
+      // Not from out/.
+    } else if (isFile(path.join(full, "index.html"))) {
       if (!pathname.endsWith("/")) {
         res.writeHead(301, { Location: `${pathname}/${search}` });
         return res.end();
@@ -61,28 +70,39 @@ http
       else [file, status] = [path.join(OUT, "404.html"), 404];
     }
 
-    const body = fs.readFileSync(file);
     const type = TYPES[path.extname(file)] ?? "application/octet-stream";
+    const { size, mtimeMs } = small ? { size: small.length, mtimeMs: 0 } : fs.statSync(file);
     const headers = {
       "Content-Type": type,
       "Cache-Control": "max-age=600",
       "Accept-Ranges": "bytes",
       "Access-Control-Allow-Origin": "*",
+      // From the time of the deployment, so it changes when the file does not.
+      ETag: `"${Math.floor(mtimeMs / 1000).toString(16)}-${size.toString(16)}"`,
     };
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
     if (range && status === 200) {
-      const [start, end] = [Number(range[1]), Number(range[2] || body.length - 1)];
+      const start = Number(range[1]);
+      const end = Math.min(Number(range[2] || size - 1), size - 1);
+      if (start > end) {
+        res.writeHead(416, { ...headers, "Content-Range": `bytes */${size}` });
+        return res.end();
+      }
       res.writeHead(206, {
         ...headers,
-        "Content-Range": `bytes ${start}-${Math.min(end, body.length - 1)}/${body.length}`,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": end - start + 1,
       });
-      return res.end(body.subarray(start, end + 1));
+      const part = small
+        ? Readable.from([small.subarray(start, end + 1)])
+        : fs.createReadStream(file, { start, end });
+      return part.pipe(res);
     }
     if (/text|json|javascript|xml/.test(type)) {
       res.writeHead(status, { ...headers, "Content-Encoding": "gzip" });
-      return res.end(gzipSync(body, { level: 1 }));
+      return res.end(gzipSync(fs.readFileSync(file), { level: 1 }));
     }
-    res.writeHead(status, headers);
-    res.end(body);
+    res.writeHead(status, { ...headers, "Content-Length": size });
+    (small ? Readable.from([small]) : fs.createReadStream(file)).pipe(res);
   })
   .listen(PORT, () => console.log(`out/ at http://localhost:${PORT}${BASE}/`));

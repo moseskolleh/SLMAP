@@ -13,11 +13,13 @@
  * file.
  * `.github/workflows/pages.yml` builds this mode.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const STATIC_EXPORT = process.env.SLMAP_STATIC_EXPORT === "1";
-const REPOSITORY = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const APP = path.dirname(fileURLToPath(import.meta.url));
+const REPOSITORY = path.join(APP, "..", "..");
 
 /**
  * The path the site is served under. Empty at a domain root (Vercel, a custom
@@ -38,12 +40,24 @@ if (BASE_PATH !== "" && !/^\/[^/]+(\/[^/]+)*$/.test(BASE_PATH)) {
   );
 }
 
+/**
+ * The background map, when `npm run basemap` has put one in public/. It is
+ * 97 MB and new every day, so it is made before a build and never committed.
+ * An address that was set by hand comes first. With neither, the map draws
+ * the districts and the towns without a background: lib/manifest.ts.
+ */
+const BASEMAP = "sierra-leone-basemap.pmtiles";
+const hasBasemap = fs.existsSync(path.join(APP, "public", BASEMAP));
+const NEXT_PUBLIC_BASEMAP_URL =
+  process.env.NEXT_PUBLIC_BASEMAP_URL || (hasBasemap ? `${BASE_PATH}/${BASEMAP}` : "");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   // maplibre-gl ships its own worker; leave it alone.
   transpilePackages: ["maplibre-gl"],
   basePath: BASE_PATH,
+  env: { NEXT_PUBLIC_BASEMAP_URL },
   // A route that only works with a server at request time is named
   // `route.dynamic.tsx`. The server build adds that extension, so it sees the
   // route; the static export does not, so it is left out rather than failing

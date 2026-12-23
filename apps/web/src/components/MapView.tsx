@@ -14,15 +14,24 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { addMissingIcon, BASEMAP, basemapSource, basemapStyle, INK } from "@/lib/basemap";
+import {
+  addMissingIcon,
+  BASEMAP,
+  basemapSource,
+  basemapStyle,
+  COUNTRY_BORDER,
+  INK,
+  MAIN_TOWNS,
+  OSM_CREDIT,
+} from "@/lib/basemap";
 import type { Bounds, Position } from "@/lib/geo";
-import { cdnUrl, getLayer, usingDemoBasemap } from "@/lib/manifest";
+import { basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
 import { loadOutlines } from "@/lib/outlines";
-import { Tiles } from "@/lib/tiles";
+import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
 import { tr, type Lang } from "@/lib/i18n";
-import type { Unit } from "@/lib/units";
+import { nameFits, type Unit } from "@/lib/units";
 import { PAN_BOUNDS, ZOOM_RANGE, type AdminLevelId } from "@/lib/url-state";
 
 /** A request to look at something. A new `id` is a new request. */
@@ -86,6 +95,10 @@ const DATA = "data-";
 /** Line weight by level: provinces read as structure, chiefdoms as texture. */
 const LINE_WIDTH: Record<AdminLevelId, number> = { adm1: 1.6, adm2: 1.1, adm3: 0.6 };
 
+/** How long the credit stays open by itself. OpenStreetMap asks for five
+ *  seconds at the least. */
+const CREDIT_MS = 8000;
+
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** ROADMAP 2.6. A camera flight is exactly the motion this setting exists to
@@ -140,7 +153,7 @@ export default function MapView(props: Props) {
   const tiles = useRef<Tiles | null>(null);
   const [ready, setReady] = useState(false);
   /** The background is not coming, so the towns on it are drawn here. */
-  const [bare, setBare] = useState(false);
+  const [bare, setBare] = useState(() => !basemapUrl(manifest));
   /** Which level's outlines are on the map right now, once they are. */
   const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
 
@@ -159,19 +172,16 @@ export default function MapView(props: Props) {
     if (!el) return;
     const { manifest: m0, camera: first, dark: isDark, framed, lang: spoken } = now.current;
 
-    if (usingDemoBasemap(m0)) {
-      // ROADMAP 2.3: the fallback is a whole-planet demo bucket with no
-      // availability guarantee. Say so where a developer will see it.
-      console.warn(
-        "[slmap] No Sierra Leone basemap published — falling back to the " +
-          "Protomaps public demo bucket. Set NEXT_PUBLIC_BASEMAP_URL or publish " +
-          "one (ROADMAP 2.1).",
-      );
+    const background = basemapUrl(m0);
+    if (!background) {
+      // Nothing is broken and readers are told nothing. This is for whoever
+      // has just cloned the repository.
+      console.info("[slmap] There is no background map here. `npm run basemap` makes one.");
     }
 
-    // PMTiles: one file on object storage, read with HTTP range requests.
-    // No tile server to run, patch, or pay for.
-    const reader = new Tiles();
+    // PMTiles: one file, read with HTTP range requests. No tile server to run,
+    // patch, or pay for.
+    const reader = new Tiles(background, !framed);
     maplibregl.addProtocol("pmtiles", reader.load);
 
     let m: maplibregl.Map;
@@ -190,6 +200,10 @@ export default function MapView(props: Props) {
         minZoom: 6,
         maxZoom: ZOOM_RANGE.max,
         attributionControl: false,
+        // A tile that was drawn stays drawn. Asking for it again every ten
+        // minutes, which is how long GitHub Pages vouches for a file, would
+        // cost a reader who only left the page open.
+        refreshExpiredTiles: false,
         // In the middle of an article, a finger or a wheel is on its way past.
         cooperativeGestures: framed,
         locale: {
@@ -221,6 +235,25 @@ export default function MapView(props: Props) {
     // On someone else's page the credit stays in sight where there is room for
     // it. Folded away it is a tap from here, and there it is a tap too many.
     m.addControl(new maplibregl.AttributionControl(framed ? {} : { compact: true }), "bottom-right");
+    // Here it is open until it has been read, or until the map is moved. On a
+    // phone it covers a fifth of what there is to see.
+    let folding: ReturnType<typeof setTimeout> | undefined;
+    if (!framed) {
+      const credit = el.querySelector(".maplibregl-ctrl-attrib");
+      for (const use of ["click", "focusin"]) {
+        credit?.addEventListener(use, () => clearTimeout(folding));
+      }
+      m.once("idle", () => {
+        folding = setTimeout(() => {
+          credit?.classList.remove("maplibregl-compact-show");
+          credit?.removeAttribute("open"); // which is what a screen reader goes by
+        }, CREDIT_MS);
+        // Not when the reader has asked to save data, and it is no matter if
+        // it does not work out.
+        const { connection } = navigator as { connection?: { saveData?: boolean } };
+        if (!connection?.saveData) reader.keepCountry().catch(() => {});
+      });
+    }
 
     const report = (byReader: boolean) => {
       const c = m.getCenter();
@@ -248,9 +281,16 @@ export default function MapView(props: Props) {
     );
 
     m.on("error", (e) => {
+      const { sourceId = "", tile } = e as unknown as { sourceId?: string; tile?: unknown };
+      if (sourceId === BASEMAP && tile) {
+        // In its place MapLibre takes the coarser tile, the next time it goes
+        // over its tiles. This makes it do that now.
+        m.setMinZoom(m.getMinZoom());
+        // Beyond the border there is no other, so nothing has failed.
+        if (e.error?.message === PAST_THE_EDGE) return;
+      }
       // Without a listener MapLibre logs these; with one it does not.
       console.warn("[slmap]", e.error?.message ?? e);
-      const { sourceId = "", tile } = e as unknown as { sourceId?: string; tile?: unknown };
       const { onTrouble } = now.current;
       if (sourceId === BASEMAP) {
         // One tile that is lost leaves a gap. When the file itself cannot be
@@ -270,6 +310,7 @@ export default function MapView(props: Props) {
     map.current = m;
     tiles.current = reader;
     return () => {
+      clearTimeout(folding);
       m.remove();
       map.current = null;
       maplibregl.removeProtocol("pmtiles");
@@ -319,9 +360,8 @@ export default function MapView(props: Props) {
     tried.current = attempt;
     now.current.onTrouble({ basemap: false, outlines: false, layer: false });
     tiles.current?.forget();
-    map.current
-      ?.getSource<maplibregl.VectorTileSource>(BASEMAP)
-      ?.setUrl(basemapSource(now.current.manifest));
+    const url = basemapSource(now.current.manifest);
+    if (url) map.current?.getSource<maplibregl.VectorTileSource>(BASEMAP)?.setUrl(url);
   }, [attempt, ready]);
 
   // --- a map of our own when there is no background -----------------------------
@@ -340,7 +380,7 @@ export default function MapView(props: Props) {
           geometry: { type: "Point", coordinates: [p.lng, p.lat] },
         })),
       },
-      attribution: "© OpenStreetMap contributors",
+      attribution: OSM_CREDIT,
     });
     m.addLayer({
       id: TOWNS,
@@ -427,8 +467,13 @@ export default function MapView(props: Props) {
       { id: ADMIN_LAND, type: "fill", ...from, paint: { "fill-color": ink.land } },
       m.getStyle().layers.find((l) => l.type !== "background")?.id,
     );
-    // The names of towns go over the outlines, whichever was added first.
-    const below = m.getLayer(TOWNS) ? TOWNS : undefined;
+    // Close by, the border of OpenStreetMap and the government's lie some way
+    // apart, and with both on the map nobody can say which one it is.
+    if (m.getLayer(COUNTRY_BORDER)) m.setLayerZoomRange(COUNTRY_BORDER, 0, 9);
+
+    // Lines and shades go under every name, or a border would be drawn through
+    // the towns that lie on it.
+    const below = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
     const is = (state: string): maplibregl.ExpressionSpecification => [
       "boolean",
       ["feature-state", state],
@@ -481,41 +526,60 @@ export default function MapView(props: Props) {
           .filter((u) => u.level === admin)
           .map((u) => ({
             type: "Feature",
-            properties: { name: u.name },
+            properties: { name: u.name, from: nameFits(u) },
             geometry: { type: "Point", coordinates: u.at },
           })),
       },
     });
-    m.addLayer({
-      id: NAMES,
-      type: "symbol",
-      source: NAMES,
-      ...(admin === "adm3" ? { minzoom: 8.5 } : {}),
-      layout: {
-        "text-field": ["get", "name"],
-        "text-font": ["Sans Medium"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 10, 14],
-        // Capitals set apart, as an atlas does it, so that Kenema the district
-        // is not taken for Kenema the town.
-        "text-transform": "uppercase",
-        "text-letter-spacing": 0.12,
-        "text-max-width": 7,
-        "text-padding": 6,
+    m.addLayer(
+      {
+        id: NAMES,
+        type: "symbol",
+        source: NAMES,
+        ...(admin === "adm3" ? { minzoom: 8.5 } : {}),
+        filter: [">=", ["zoom"], ["get", "from"]],
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ["Sans Medium"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 6, 10, 10, 14],
+          // Capitals set apart, as an atlas does it, so that Kenema the district
+          // is not taken for Kenema the town.
+          "text-transform": "uppercase",
+          "text-letter-spacing": 0.12,
+          "text-max-width": 7,
+          "text-padding": 6,
+          // The middle of the area, or a line higher or lower when a town is
+          // there. No further, and not to the side: it would be next door.
+          "text-variable-anchor": ["center", "bottom", "top"],
+          "text-radial-offset": 1.8,
+        },
+        paint: {
+          "text-color": ink.area,
+          "text-halo-color": ink.halo,
+          "text-halo-width": 1.6,
+          // Once one unit fills the screen its name is in the way. The wards
+          // of Freetown are so small that this comes later for them.
+          "text-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            ...[11, 0.95],
+            ...[12.5, ["case", [">", ["get", "from"], 9.5], 0.95, 0]],
+            ...[14, 0],
+          ] as unknown as maplibregl.ExpressionSpecification,
+        },
       },
-      paint: {
-        "text-color": ink.area,
-        "text-halo-color": ink.halo,
-        "text-halo-width": 1.6,
-        // Once one unit fills the screen its name is in the way.
-        "text-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.95, 12.5, 0],
-      },
-    });
+      // Freetown before "Western Area Urban": MapLibre finds room for the last
+      // layer first.
+      [MAIN_TOWNS, TOWNS].find((id) => m.getLayer(id)),
+    );
 
     return () => {
       live = false;
       m.off("sourcedata", onData);
       setDrawn(null);
       if (!map.current) return;
+      if (m.getLayer(COUNTRY_BORDER)) m.setLayerZoomRange(COUNTRY_BORDER, 0, 24);
       for (const id of [NAMES, ADMIN_SELECTED, ADMIN_LINE, ADMIN_FILL, ADMIN_LAND]) {
         if (m.getLayer(id)) m.removeLayer(id);
       }
@@ -602,9 +666,11 @@ export default function MapView(props: Props) {
 
     const id = `${DATA}${chosen.id}`;
     const url = cdnUrl(manifest, chosen.url)!;
-    // Under the first of the background's names, and so under everything of
-    // ours: data that hides what the place is called cannot be read.
-    const below = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+    // Under the outlines, and under every name: data that hides what the place
+    // is called cannot be read.
+    const below = m.getLayer(ADMIN_FILL)
+      ? ADMIN_FILL
+      : m.getStyle().layers.find((l) => l.type === "symbol")?.id;
 
     if (chosen.kind === "raster") {
       m.addSource(id, {

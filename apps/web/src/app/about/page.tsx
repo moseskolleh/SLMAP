@@ -40,6 +40,11 @@ export default function About() {
         water. They pass every few days, so water that comes and goes between two passes is never
         seen: a place with nothing on the map may still flood.
       </p>
+      <p>
+        And a place that looks empty on the map may well be lived in. The background is drawn by the
+        volunteers of OpenStreetMap, and in December 2026 some four in ten of the villages had not a
+        single house on it yet.
+      </p>
 
       {pending.length > 0 && (
         <>
@@ -80,8 +85,9 @@ export default function About() {
           sheet</a>.
         </li>
         <li>
-          Add a village that is missing. <a href="https://www.openstreetmap.org/">OpenStreetMap</a>,
-          where the names come from, can be edited by anyone.
+          Add a village that is missing, or its houses.{" "}
+          <a href="https://www.openstreetmap.org/">OpenStreetMap</a>, where both come from, can be
+          edited by anyone.
         </li>
       </ul>
     </TextPage>

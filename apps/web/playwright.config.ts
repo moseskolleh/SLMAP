@@ -2,12 +2,16 @@
  * The browser tests. They run against the static export, which is what
  * readers are served, under the base path it has on GitHub Pages:
  *
- *   NEXT_PUBLIC_BASE_PATH=/SLMAP npm run build:pages
- *   NEXT_PUBLIC_BASE_PATH=/SLMAP npm run e2e
+ *   export NEXT_PUBLIC_BASE_PATH=/SLMAP
+ *   export NEXT_PUBLIC_BASEMAP_URL=/SLMAP/sierra-leone-basemap.pmtiles
+ *   npm run build:pages
+ *   npm run e2e
  *
- * Nothing leaves the machine: e2e/fixtures.ts refuses every other host. So
- * these are also tests of the map with no background, which is how it opens
- * for a reader whose connection has dropped.
+ * The second line tells the build that there will be a background map. The
+ * tests bring a small one of their own, e2e/small-map.mjs, and use that even
+ * where `npm run basemap` has made the real one.
+ *
+ * Nothing leaves the machine: e2e/fixtures.ts refuses every other host.
  */
 import { defineConfig, devices } from "@playwright/test";
 
@@ -42,7 +46,7 @@ export default defineConfig({
   webServer: {
     command: "node e2e/pages-server.mjs",
     url,
-    env: { PORT: String(PORT), NEXT_PUBLIC_BASE_PATH: BASE },
+    env: { PORT: String(PORT), NEXT_PUBLIC_BASE_PATH: BASE, SMALL_BASEMAP: "1" },
     reuseExistingServer: !process.env.CI,
   },
 });

@@ -28,3 +28,16 @@ export function fullName(u: Unit): string {
   if (u.level === "adm2") return `${u.name} District`;
   return u.parent?.startsWith("SL04") ? u.name : `${u.name} Chiefdom`;
 }
+
+/**
+ * The zoom from which its name fits inside it. Before that a name says more
+ * about what is next to it: from afar "Western Area Urban" is three times as
+ * wide as the district, and lay across Western Area Rural.
+ */
+export function nameFits(u: Unit): number {
+  const [west, , east] = u.bounds;
+  // Its longest line, in letters of nine pixels; it is broken after about ten.
+  const pixels = 9 * Math.min(u.name.length, 10);
+  // The world is 512 pixels wide at zoom 0, and twice that at each zoom after.
+  return Math.log2((pixels * 360) / ((east - west) * 512));
+}

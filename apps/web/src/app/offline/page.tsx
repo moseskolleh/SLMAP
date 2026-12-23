@@ -28,7 +28,8 @@ export default function Offline() {
       <p>
         <a href={withBase("/")}>The map</a>, if you have opened it here before. Districts, towns and
         search work without a connection, and so does any other page of this site you have already
-        read. The background map does not.
+        read. The background map has the places you looked at before, and the rest of the country in
+        less detail.
       </p>
     </main>
   );
