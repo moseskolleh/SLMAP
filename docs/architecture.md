@@ -57,12 +57,19 @@ So there are two halves. `apps/web/public/sw.js` keeps what is fetched whole:
 
 | What | Strategy |
 |---|---|
-| The map screen, with its scripts, styles, district outlines and places | fetched and kept on the first visit, whatever page that is |
+| The map screen, with its scripts, styles, district outlines and places | fetched and kept on the first visit, whatever page that is; and that page too |
 | Scripts and styles | from the device: their names change when they do |
 | `/api/manifest`, outlines, places | from the device at once, and refreshed behind |
 | Pages | the network, then the copy from last time, then `/offline` |
 | Downloads | not touched: whoever takes a file away wants today's |
 | Any other site, any range request, anything but a GET | passed straight through |
+
+For the pages to pass through the worker, links have to ask for pages. Next's own
+links do not: they fetch what is new on one, a file that is no use by itself. When
+that request was lost, Next 15 even sent the reader to the file, which is code. So
+a link here is a plain one (`src/components/Link.tsx`), and the browser follows
+it. Timed on a slow line and a slow phone that is also quicker, by a quarter, for 3
+to 9 KB more a page.
 
 The page itself keeps the background map, in `apps/web/src/lib/tiles.ts`. It has
 the bytes in hand, on a first visit too, when there is no worker yet. Each part

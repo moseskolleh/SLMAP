@@ -572,7 +572,8 @@ three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 > is 206, and the Cache API refuses to store a 206 outright. Tiles do not cache
 > cleanly in a service worker. `public/sw.js` keeps what can be kept: the map's
 > own page, its scripts, the district outlines and the names of every village on
-> the first visit, and each page as it is read. After that the map opens with no
+> the first visit, and each page as it is read, whether the reader arrived on it
+> or came to it by a link. After that the map opens with no
 > connection, finds a village and says which district it is in. Pages are asked
 > for from the network first and the saved copy answers when it fails or takes
 > over four seconds; downloads, other sites, range requests and anything but a
