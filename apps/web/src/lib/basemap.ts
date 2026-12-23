@@ -12,13 +12,20 @@
  * do without: when it is slow or blocked, every label is missing. Here the
  * style names no font server, so MapLibre draws the letters with the fonts
  * already on the device, and the few icons that matter are drawn below.
+ *
+ * The satellite pictures are the exception, and why they are not what a reader
+ * starts with: they come from another host, lib/imagery.ts, and only once a
+ * reader has asked for them.
  */
 import type maplibregl from "maplibre-gl";
 import { layers as protomapsLayers, namedFlavor, type Flavor } from "@protomaps/basemaps";
 
+import { IMAGERY_CREDIT, IMAGERY_MAXZOOM, IMAGERY_TILES } from "./imagery";
 import { basemapUrl, type Manifest } from "./manifest";
+import type { Background } from "./url-state";
 
 export const BASEMAP = "protomaps";
+export const IMAGERY = "imagery";
 /** The names of the main towns, which come before any other name. */
 export const MAIN_TOWNS = "main-towns";
 /** The border as OpenStreetMap has it. */
@@ -30,7 +37,8 @@ const OSM = "© OpenStreetMap contributors";
 export const OSM_CREDIT =
   `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${OSM}</a>`;
 
-/** Colours for what we draw, on a light and on a dark background. */
+/** Colours for what we draw, on a light and on a dark background, and on the
+ *  satellite pictures. */
 export const INK = {
   light: {
     line: "#1f2937",
@@ -55,6 +63,21 @@ export const INK = {
     text: "#e2e8f0",
     quiet: "#a3afbd",
     river: "#8fb4c9",
+    halo: "#0d1117",
+    land: "#222b38",
+    water: "#0b131b",
+    ground: "#2a3038",
+  },
+  // From above, Sierra Leone is a dark green and Freetown a reddish brown, on
+  // whatever device. No letter can count on what is under it, so all of them
+  // are nearly white and the dark edge around them does the work.
+  pictures: {
+    line: "#f1f5f9",
+    accent: "#38bdf8",
+    area: "#bae6fd",
+    text: "#ffffff",
+    quiet: "#e2e8f0",
+    river: "#cfe6f2",
     halo: "#0d1117",
     land: "#222b38",
     water: "#0b131b",
@@ -100,7 +123,10 @@ export const GROUND = {
   },
 } as const;
 
-type Theme = keyof typeof INK;
+type Theme = keyof typeof GROUND;
+
+export const inkOn = (dark: boolean, background: Background): Ink =>
+  INK[background !== "map" ? "pictures" : dark ? "dark" : "light"];
 
 /** The colours, as the Protomaps layers ask for them. */
 function flavor(theme: Theme): Flavor {
@@ -202,11 +228,38 @@ function ground(theme: Theme): Layer[] {
 }
 
 /**
+ * The roads and the border, over the satellite pictures. Thin, and let through:
+ * at 10 metres to the dot a road is often clearer in the picture than its line
+ * would be, and what the line adds is that it is one.
+ */
+function roadsOnPictures(): Layer[] {
+  return ground("dark").flatMap((l): Layer[] => {
+    if (l.type !== "line") return [];
+    if (l.id === COUNTRY_BORDER) {
+      return [{ ...l, paint: { ...l.paint, "line-color": INK.pictures.line } }];
+    }
+    const kind = /^roads_(?:bridges_)?(other|minor|minor_service|link|major|highway)$/.exec(l.id)?.[1];
+    if (!kind) return [];
+    const main = kind === "major" || kind === "highway";
+    return [
+      {
+        ...l,
+        paint: {
+          ...l.paint,
+          "line-color": main ? "#ffe9b8" : "#ffffff",
+          "line-width": main ? byZoom(7, 0.6, 13, 1.6, 17, 4) : byZoom(13, 0, 14, 0.7, 17, 2),
+          "line-opacity": main ? 0.75 : 0.45,
+        },
+      } as Layer,
+    ];
+  });
+}
+
+/**
  * The names. MapLibre finds room for the last layer first, so these go from
  * what may be left out to what may not.
  */
-function names(theme: Theme): Layer[] {
-  const ink = INK[theme];
+function names(ink: Ink): Layer[] {
   const layer = (
     id: string,
     from: string,
@@ -336,28 +389,46 @@ export function basemapSource(m: Manifest): string | null {
   return url && `pmtiles://${url}`;
 }
 
-export function basemapStyle(m: Manifest, dark: boolean): maplibregl.StyleSpecification {
+export function basemapStyle(
+  m: Manifest,
+  dark: boolean,
+  background: Background = "map",
+): maplibregl.StyleSpecification {
   const theme = dark ? "dark" : "light";
-  const url = basemapSource(m);
-  if (!url) {
-    return {
-      version: 8,
-      sources: {},
-      layers: [
-        { id: "background", type: "background", paint: { "background-color": INK[theme].ground } },
-      ],
-    };
-  }
+  const ink = inkOn(dark, background);
+  // "Satellite" is the picture and nothing on it, so it does without the map.
+  const url = background === "satellite" ? null : basemapSource(m);
+  const pictures = background !== "map";
+  const empty: Layer = {
+    id: "background",
+    type: "background",
+    paint: { "background-color": ink.ground },
+  };
   return {
     version: 8,
     sources: {
-      [BASEMAP]: {
-        type: "vector",
-        url,
-        attribution: m.basemap.attribution.replace(OSM, OSM_CREDIT),
-      },
+      ...(pictures && {
+        [IMAGERY]: {
+          type: "raster",
+          tiles: [IMAGERY_TILES],
+          tileSize: 256,
+          maxzoom: IMAGERY_MAXZOOM,
+          attribution: IMAGERY_CREDIT,
+        },
+      }),
+      ...(url && {
+        [BASEMAP]: {
+          type: "vector",
+          url,
+          attribution: m.basemap.attribution.replace(OSM, OSM_CREDIT),
+        },
+      }),
     },
-    layers: [...ground(theme), ...names(theme)],
+    layers: [
+      ...(pictures ? [empty, { id: IMAGERY, type: "raster", source: IMAGERY } as Layer] : []),
+      ...(url ? [...(pictures ? roadsOnPictures() : ground(theme)), ...names(ink)] : []),
+      ...(pictures || url ? [] : [empty]),
+    ],
   };
 }
 

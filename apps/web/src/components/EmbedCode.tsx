@@ -10,7 +10,16 @@ import { tr, type Lang } from "@/lib/i18n";
  * The code is there to be read as well as copied: whoever pastes it into an
  * article wants to see the height and change it.
  */
-export default function EmbedCode({ lang, query }: { lang: Lang; query: string }) {
+export default function EmbedCode({
+  lang,
+  query,
+  pictures,
+}: {
+  lang: Lang;
+  query: string;
+  /** Whether satellite pictures are on screen, which the frame will not have. */
+  pictures: boolean;
+}) {
   // The address of this copy of the site, which only the browser knows.
   const [address, setAddress] = useState("");
   const [copied, setCopied] = useState(false);
@@ -39,6 +48,7 @@ export default function EmbedCode({ lang, query }: { lang: Lang; query: string }
       <summary>{tr("embed", lang)}</summary>
       <label>
         {tr("embedHelp", lang)}
+        {pictures && ` ${tr("embedNoPictures", lang)}`}
         <textarea ref={field} readOnly rows={5} value={code} onFocus={(e) => e.target.select()} />
       </label>
       <button type="button" className="share" onClick={copy}>

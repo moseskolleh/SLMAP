@@ -81,7 +81,9 @@ file it came from:
 
 So after one visit the map opens with no connection at all: districts, towns,
 search, every page already read, and the background as far as it was looked at.
-None of this is done for a map in somebody else's page, or for data layers, of
+The satellite pictures are not kept, beyond what the browser does by itself:
+their service asks not to be read in bulk, and offline the map is the better
+one to have. None of this is done for a map in somebody else's page, or for data layers, of
 which there are none yet: whether last month's flood map may be shown without a
 connection, and how it should say so, is to be decided with the first of them.
 

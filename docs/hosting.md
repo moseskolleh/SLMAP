@@ -84,6 +84,33 @@ zoom 15. The Pages workflow makes it before every build, with
 - **Once there is a bucket** (ROADMAP 2.2), `cut_basemap.py` without `--out` writes
   the file where `publish.py` looks for it.
 
+## The satellite pictures
+
+"Satellite" and "Hybrid" are the only things on the map that the site does not
+serve. They are [EOxCloudless](https://cloudless.eox.at): Sentinel-2 at 10 m, one
+year of it with the clouds taken out, as tiles to zoom 14. A reader's browser
+asks EOX for them once the reader has chosen one of the two, and not before.
+`apps/web/src/lib/imagery.ts` has the address, the year and the credit.
+
+- **It costs nothing, on a condition.** The
+  [terms](https://cloudless.eox.at/license-non-commercial) let a site use the
+  service directly for as long as that is not commercial and the credit is in
+  sight. The [FAQ](https://cloudless.eox.at/documentation/faq) counts paid apps
+  and *a government agency's internal use* as commercial. If Salone Watch starts
+  to earn money, or an agency runs a copy of its own, these two views need a
+  licence or have to go.
+- **Not in frames.** `/embed` shows the map whatever its link says. It is meant
+  for newspapers, and a newspaper's page is a commercial one.
+- **No promises.** There is no uptime guarantee, and sudden traffic is slowed
+  down or blocked. When the pictures do not come the map says so, and "Map" goes
+  on working, because it has no part in this.
+- **What it weighs.** 5 to 20 KB a tile. A phone's screen came to between 30 KB for
+  the whole country and 100 KB for the middle of Freetown, of the reader's data
+  and none of ours.
+- **What a reader gives away.** EOX sees their address and what part of the
+  country they are looking at, as with anything that is fetched from another
+  site. With "Map" nobody but the host of the site does.
+
 ## The egress rule
 
 The same 500GB month costs **$0 on R2** and about **$45 on S3**. Never put tiles

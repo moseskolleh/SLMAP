@@ -88,6 +88,20 @@ export const t = {
     kri: "Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel.",
   },
 
+  // --- what lies under everything ------------------------------------------
+  background: { en: "Background", kri: "Wetin de biɛn" },
+  bgMap: { en: "Map", kri: "Map" },
+  bgSatellite: { en: "Satellite", kri: "Satɛlayt" },
+  bgHybrid: { en: "Hybrid", kri: "Ɔl tu" },
+  imageryNote: {
+    en: "The clearest views of {year}, put together. Not a picture of today, and too coarse to show a house.",
+    kri: "Na di klia pikchɔ dɛn fɔ {year}, we dɛn put togɛda. I nɔ to pikchɔ fɔ tide, ɛn i nɔ go sho wan os.",
+  },
+  imageryFailed: {
+    en: "Some of the satellite picture could not be loaded.",
+    kri: "Sɔm pan di satɛlayt pikchɔ nɔ ebul fɔ kam.",
+  },
+
   // --- administrative boundaries (ROADMAP 2.4) ---------------------------
   boundaries: { en: "Boundaries", kri: "Di badas dɛn" },
   boundariesOff: { en: "None", kri: "Nɔn" },
@@ -165,6 +179,10 @@ export const t = {
   embedHelp: {
     en: "Paste this into your article. It opens on the view you have now.",
     kri: "Put dis insay yu atikul. I go opin na di sem ples we yu de luk naw.",
+  },
+  embedNoPictures: {
+    en: "It has the map behind it, not the satellite picture, which we may not show on other people's pages.",
+    kri: "Na di map go de biɛn am, nɔ to di satɛlayt pikchɔ. Wi nɔ gɛt rayt fɔ sho dat na ɔda pipul dɛn pej.",
   },
   copyCode: { en: "Copy the code", kri: "Kɔpi di kod" },
   codeCopied: { en: "Code copied", kri: "Di kod dɔn kɔpi" },

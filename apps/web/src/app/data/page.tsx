@@ -5,6 +5,7 @@ import TextPage from "@/components/TextPage";
 import { withBase } from "@/lib/base-path";
 import { CITATION } from "@/lib/citation";
 import { CC_BY_IGO, downloads, ODBL, size, sizeOf } from "@/lib/downloads";
+import { IMAGERY_HOME, IMAGERY_LICENCE, IMAGERY_YEAR } from "@/lib/imagery";
 import { bundledManifest, cdnUrl } from "@/lib/manifest";
 import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
@@ -46,6 +47,14 @@ const IN_USE: Source[] = [
     url: "https://geonames.nga.mil/geonames/GNSHome/index.html",
     use: "The positions of Freetown, Kroo Bay, Kissy and Wellington. Credit the US National Geospatial-Intelligence Agency.",
     licence: "None needed",
+  },
+  {
+    name: "EOxCloudless",
+    url: IMAGERY_HOME,
+    use: `The satellite pictures behind the map, by EOX from Copernicus Sentinel-2 data of ${IMAGERY_YEAR}. They come from EOX when you choose them, and are not among the files here.`,
+    licence: (
+      <>{link({ name: "CC BY-NC-SA 4.0", url: IMAGERY_LICENCE })}. Not for commercial use</>
+    ),
   },
 ];
 

@@ -199,6 +199,7 @@ Verified by running it, not by reading it:
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
+| Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
 | Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
 | Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
 

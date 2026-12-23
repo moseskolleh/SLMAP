@@ -7,7 +7,16 @@ import fs from "node:fs";
 import path from "node:path";
 import type { SymbolLayerSpecification } from "maplibre-gl";
 
-import { BASEMAP, basemapStyle, COUNTRY_BORDER, GROUND, INK, MAIN_TOWNS } from "@/lib/basemap";
+import {
+  BASEMAP,
+  basemapStyle,
+  COUNTRY_BORDER,
+  GROUND,
+  IMAGERY,
+  INK,
+  inkOn,
+  MAIN_TOWNS,
+} from "@/lib/basemap";
 import { bundledManifest, type Manifest } from "@/lib/manifest";
 import { contrast } from "@/lib/palettes";
 
@@ -96,5 +105,48 @@ describe("with no background map", () => {
     const { sources, layers } = basemapStyle(bundledManifest, false);
     expect(sources).toEqual({});
     expect(layers.map((l) => l.type)).toEqual(["background"]);
+  });
+});
+
+describe("over the satellite pictures", () => {
+  const hybrid = basemapStyle(withMap(), false, "hybrid");
+  const satellite = basemapStyle(withMap(), false, "satellite");
+
+  it("has the pictures under everything, and nothing that covers them", () => {
+    for (const { layers } of [hybrid, satellite]) {
+      expect(layers.map((l) => l.id).slice(0, 2)).toEqual(["background", IMAGERY]);
+      expect(layers.slice(2).filter((l) => l.type !== "line" && l.type !== "symbol")).toEqual([]);
+    }
+  });
+
+  it("draws the roads, the border and the names on them in one, and none in the other", () => {
+    const ids = hybrid.layers.map((l) => l.id);
+    expect(ids).toContain("roads_highway");
+    expect(ids).toContain(COUNTRY_BORDER);
+    expect(ids.at(-1)).toBe(MAIN_TOWNS);
+    expect(satellite.layers).toHaveLength(2);
+    expect(Object.keys(satellite.sources)).toEqual([IMAGERY]);
+  });
+
+  it("does without the map, when there is none", () => {
+    const { sources, layers } = basemapStyle(bundledManifest, false, "hybrid");
+    expect(Object.keys(sources)).toEqual([IMAGERY]);
+    expect(layers).toHaveLength(2);
+  });
+
+  it("credits who made them, in the words they ask for", () => {
+    const { attribution } = hybrid.sources[IMAGERY] as { attribution: string };
+    expect(attribution.replace(/<[^>]+>/g, "")).toMatch(
+      /^EOxCloudless https:\/\/cloudless\.eox\.at by EOX IT Services GmbH \(Contains modified Copernicus Sentinel data 20\d\d\)$/,
+    );
+    expect(attribution).toContain('href="https://cloudless.eox.at"');
+  });
+
+  it("writes in one set of colours, light on a dark edge, whatever the device is set to", () => {
+    expect(inkOn(false, "hybrid")).toBe(inkOn(true, "satellite"));
+    const ink = INK.pictures;
+    for (const name of ["text", "area", "quiet", "river"] as const) {
+      expect(contrast(ink[name], ink.halo), name).toBeGreaterThanOrEqual(12);
+    }
   });
 });
