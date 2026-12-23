@@ -20,9 +20,9 @@ compute-light, so **Vercel serves the app and must never serve the data**.
   fetched once, when the site is built, and new data needs a rebuild. See
   [`hosting.md`](hosting.md#github-pages).
 
-A layer whose `status` is `pending` renders in the panel greyed out with its
-methods link live. That way the site is honest about what isn't built yet
-instead of hiding it.
+A layer whose `status` is `pending` is in the panel as words, marked "Not built
+yet", with its methods link live. That way the site is honest about what isn't
+built yet instead of hiding it.
 
 ## Where compute happens
 
@@ -55,23 +55,22 @@ On top of that, the basemap is currently a cross-origin public demo bucket, so
 the response is opaque: its status cannot be read and caching it can pin a
 failure in place with nothing able to detect it.
 
-`apps/web/public/sw.js` therefore caches the half that is genuinely cacheable,
-and says so:
+`apps/web/public/sw.js` therefore keeps the half that can be kept, and says so:
 
 | What | Strategy |
 |---|---|
-| App shell — HTML, JS, CSS, fonts | stale-while-revalidate |
-| `/api/manifest` | stale-while-revalidate |
-| `/api/boundaries/*` | stale-while-revalidate; they change on a deploy |
-| Page navigations | network-first, falling back to `/offline` |
-| Anything cross-origin, any range request, anything not a GET | passed straight through |
+| The map screen, with its scripts, styles, district outlines and places | fetched and kept on the first visit, whatever page that is |
+| Scripts and styles | from the device: their names change when they do |
+| `/api/manifest`, outlines, places | from the device at once, and refreshed behind |
+| Pages | the network, then the copy from last time, then `/offline` |
+| Downloads | not touched: whoever takes a file away wants today's |
+| Any other site, any range request, anything but a GET | passed straight through |
 
-So the interface, the layer list and the district boundaries survive a tunnel.
-The basemap tiles do not, and `/offline` tells the reader that rather than
-leaving them to work it out from a blank map. Revisit range caching once ROADMAP
-2.1 and 2.2 put a Sierra Leone basemap on our own domain with CORS configured —
-at that point the response is readable and a range-keyed cache becomes worth
-writing.
+So after one visit the map opens with no connection at all: districts, towns,
+search, and every page already read. The background tiles are missing, the map
+draws the towns itself instead, and a notice says why. Revisit range caching
+once the background is on our own domain (ROADMAP 2.1, 2.2): then the response
+can be read, and a cache keyed on ranges becomes worth writing.
 
 Rasters that never change (terrain, historical flood frequency) get pre-rendered
 to raster PMTiles. Rasters that update (vegetation anomaly) stay as COGs and are
@@ -82,13 +81,24 @@ read directly by the client.
 Every view is addressable:
 
 ```
-/?place=kroo-bay&layer=flood-frequency&t=2025-08&z=14
+/?unit=SL0206
+/?place=kroo-bay&layer=flood-frequency&lang=kri
+/?adm=adm1&lng=-12.21&lat=8.37&z=9
 ```
 
 This is not a nicety. It is the distribution mechanism — a journalist shares a
-link to the exact place they are writing about, and `/api/og` renders a map card
-for the unfurl. Shares are also the impact evidence a funder will ask for, so
-instrument them from day one.
+link to the exact place they are writing about. A link carries a position only
+when the reader has moved the map; otherwise the place or the district is
+framed for whatever screen opens it. `apps/web/src/lib/url-state.ts` has the
+parameters. A time (`&t=2025-08`) is to come with the before/after slider.
+
+Every page has a card for the unfurl, with the country drawn on it, made when
+the site is built: `/og/home.png` and one for each district. Those are files, so
+GitHub Pages can serve them. On a server, `/api/og?place=kroo-bay` draws one for
+any place.
+
+Shares are also the impact evidence a funder will ask for, so instrument them
+from day one.
 
 ## What to build in what order
 

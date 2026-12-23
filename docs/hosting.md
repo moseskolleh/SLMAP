@@ -39,22 +39,22 @@ What a static site gives up, against the server deployment:
 |---|---|---|
 | `/api/manifest` | re-fetches the published manifest hourly | fetched once, at build time |
 | New data from the pipeline | reaches readers within the hour | needs a rebuild: run the Pages workflow |
-| `/api/og` per-place cards | rendered per request | absent — nothing links to them yet (ROADMAP 7.2) |
+| Link cards | one for the front page and one for each district, made at build time; `/api/og` draws one for any place on request | the same ones made at build time; no `/api/og` |
 | Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
-| Boundaries, methods pages, offline page | the same | the same |
+| Everything else: the map, district and methods pages, downloads, embed, offline use | the same | the same |
 
-None of that costs anything today: no data layer has shipped, the CDN in
-`data/manifest.json` is still the placeholder, and the OG cards are not wired.
-It starts to matter when the pipeline publishes on a schedule (ROADMAP 6.3):
-the publishing job must then dispatch the Pages workflow, or readers keep the
-manifest from the last build.
+None of that costs anything today: no data layer has shipped, and the CDN in
+`data/manifest.json` is still the placeholder. It starts to matter when the
+pipeline publishes on a schedule (ROADMAP 6.3): the publishing job must then
+dispatch the Pages workflow, or readers keep the manifest from the last build.
 
 Two things the static build does that the server one does not need to:
 
 - **A base path.** The site lives at `/SLMAP/`, not `/`. Next adds it to its own
   links and assets; every other root-relative URL goes through `withBase` in
   `apps/web/src/lib/base-path.ts`. `npm run check:export` fails the build if any
-  page links outside the base, and CI builds the export on every pull request.
+  link leads outside the base, to nothing, or through a redirect, and CI builds
+  the export and tests it in a browser on every pull request.
 - **A shared origin.** Every Pages project site of an owner is served from
   `<owner>.github.io`, so they share cookies, storage and the service worker's
   Cache Storage. `public/sw.js` therefore touches only URLs under its own base

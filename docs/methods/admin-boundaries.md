@@ -160,9 +160,11 @@ externally, and have none.
 variant, clipped to agree with neighbouring countries for cartography. OCHA is
 explicit that it does not replace the authoritative set.
 
-The districts file is 0.86 MB of GeoJSON, against 0.32 MB for the simplified
-geoBoundaries file it replaced. That is a real cost on 3G; the fix is vector
-tiles (ROADMAP 1.4), not simplifying the geometry by hand.
+**What the map draws is a smaller copy.** The districts file is 0.86 MB of
+GeoJSON, 271 KB compressed, which is a real cost on 3G. The map is sent the
+same lines as TopoJSON instead, 85 KB compressed: each shared border once
+rather than twice, on a grid that moves a point by less than 3 m. The lines are
+not simplified. The files to download are the full ones.
 
 ## Validation
 

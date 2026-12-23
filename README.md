@@ -4,14 +4,18 @@ Open environmental evidence for Sierra Leone: where water has actually been
 observed, how vegetation is doing, and who lives in the flood zone — published
 for the public and the press, versioned and citable for research.
 
+**The map: <https://moseskolleh.github.io/SLMAP/>**
+
 > **Status: pre-alpha.** The architecture is real and the documentation is
 > ahead of the code, which is the right way round. Phase 0 of the roadmap is
 > done — the build works, CI runs on every commit, and there are tests — but
-> **no data layer has shipped yet** (all four are `pending`). The
-> administrative boundaries are now OCHA COD-AB: provinces and districts are
-> current, so per-district statistics are unblocked; chiefdoms are still
-> pre-2017 and stay blocked. Read [`ROADMAP.md`](ROADMAP.md) before starting work — it
-> lists every known defect and the order to fix them in.
+> **no data layer has shipped yet** (all four are `pending`). What can be used
+> today is what they will be drawn on: the sixteen districts, a search over
+> 8,000 towns and villages, a page for each district, and the files behind
+> them to download. Provinces and districts are current, so per-district
+> statistics are unblocked; chiefdoms are still pre-2017 and stay blocked. Read
+> [`ROADMAP.md`](ROADMAP.md) before starting work — it lists every known defect
+> and the order to fix them in.
 
 **Not a hydraulic model.** This publishes *observed* flooding — where satellites
 have actually seen water — plus terrain susceptibility and vegetation anomaly.
@@ -28,6 +32,7 @@ It does not model a design flood, and must never be described as if it does.
 | [`data/manifest.json`](data/manifest.json) | The contract between the two. |
 | [`data/manifest.schema.json`](data/manifest.schema.json) | The schema that contract is checked against, in CI. |
 | [`docs/methods/`](docs/methods/) | Per-layer provenance. The credibility layer — treat as first-class. |
+| [`docs/krio-review.md`](docs/krio-review.md) | Every Krio phrase on the site beside its English, for a Krio speaker to correct. |
 | [`docs/architecture.md`](docs/architecture.md) | Why the pipeline and the app never touch each other. |
 | [`docs/hosting.md`](docs/hosting.md) | The ~$10/year cost model and its traps. |
 | [`ROADMAP.md`](ROADMAP.md) | Everything that needs doing, in order. |
@@ -105,8 +110,18 @@ push to `main`:
 
 ```bash
 NEXT_PUBLIC_BASE_PATH=/SLMAP npm run build:pages   # writes out/
-NEXT_PUBLIC_BASE_PATH=/SLMAP npm run check:export  # every URL inside /SLMAP/?
+NEXT_PUBLIC_BASE_PATH=/SLMAP npm run check:export  # every file there, every link leading somewhere, nothing too heavy
 ```
+
+The browser tests run on that export, on a computer's screen and on a phone's:
+
+```bash
+npx playwright install --only-shell chromium       # once
+NEXT_PUBLIC_BASE_PATH=/SLMAP npm run e2e
+```
+
+They reach nothing outside your machine, so they pass on a train. After
+changing a Krio phrase, `npm run krio-sheet` writes the review sheet again.
 
 What a static site does without is in
 [`docs/hosting.md`](docs/hosting.md#github-pages).
@@ -156,17 +171,21 @@ Verified by running it, not by reading it:
 | Component | State |
 |---|---|
 | `npm run dev`, `typecheck`, `lint`, `test`, `build` | ✅ all pass |
-| GitHub Pages | ✅ static export built and checked in CI; deploys from `main` once Pages is enabled — see [`docs/hosting.md`](docs/hosting.md#github-pages) |
+| GitHub Pages | ✅ live at the address above; static export built and checked in CI, deployed from `main` — see [`docs/hosting.md`](docs/hosting.md#github-pages) |
 | CI (`.github/workflows/ci.yml`) | ✅ web, pipeline and contract jobs on every push and PR |
-| Tests | ✅ 180 web (Vitest), 138 pipeline (pytest) |
+| Tests | ✅ web: Vitest, and Playwright with axe on the exported site; pipeline: pytest. CI prints the counts |
 | `.gitignore` | ✅ secrets, build output and geodata |
-| Map shell: pan/zoom, layer panel, legend, language switch, URL state, OG cards | ✅ implemented |
+| Map shell: pan/zoom, layer panel, legend, language switch, links to a view | ✅ implemented |
 | Admin boundaries on the map | ✅ level switcher, hover, click-through readout with p-code |
+| A page for each district, with a card for shared links | ✅ where it is, its area, its neighbours, its towns |
+| Downloads and sources, at `/data` | ✅ boundaries and place names, each file with its source and licence in it |
+| The map in somebody else's page, at `/embed` | ✅ the code for it is under the map's panel |
+| Keyboard, screen reader, contrast | ✅ no axe violations on any kind of page, light or dark — not yet tried with a real screen reader |
 | Mobile layout, touch targets, reduced motion | ✅ — not yet tested on a real handset |
-| Offline | ✅ shell, manifest and boundaries cached; basemap tiles are not, and the app says so |
+| Offline | ✅ after one visit: the map with districts, towns and search, and every page already read; background tiles are not kept, and the app says so |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
-| Place search | ✅ works, on a 27-entry hand-typed seed gazetteer |
-| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation |
+| Place search | ✅ 8,775 places from OpenStreetMap and COD-AB, forgiving about spelling — [`docs/methods/places.md`](docs/methods/places.md) |
+| `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation, and any release that renumbers the units |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
@@ -197,7 +216,8 @@ against known inundation in Kroo Bay, Susan's Bay, Culvert and Lumley.
 The Krio strings in `apps/web/src/lib/i18n.ts` and `data/manifest.json` are
 **machine-drafted and unreviewed**. They are placeholders. Get a native speaker
 to correct them before this goes in front of anyone — shipping broken Krio to a
-Sierra Leonean audience would undercut the entire premise of the project.
+Sierra Leonean audience would undercut the entire premise of the project. They
+are all on one sheet for that: [`docs/krio-review.md`](docs/krio-review.md).
 
 ## Cost
 
