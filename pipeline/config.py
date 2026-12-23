@@ -22,6 +22,27 @@ FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
 
 # --- Flood frequency (see docs/methods/flood-frequency.md) ----------------
 FLOOD_START = "2015-01-01"
+# The four WOFS_ numbers are for flood/frequency.py, which counts Digital Earth
+# Africa's water record, from Landsat. The S1_ ones further down are for the
+# radar path, flood/wofs.py.
+#
+# Clear views since FLOOD_START below which a pixel has no value, NOT zero. One
+# mistaken view, a cloud's shadow taken for water, is then worth 2% at most.
+# It costs next to nothing: 11.9% of the country has no clear view at all,
+# because Digital Earth Africa leaves out steep ground, 0.4% has one to 49, and
+# the middle one of the rest has 168.
+WOFS_MIN_CLEAR_VIEWS = 50
+# A pixel that was water in this share of its clear views or more is a river, a
+# lake or the estuary, and is masked. Of all the shares that occur, those from
+# 48% to 62% are the rarest: below are places that are dry when seen more often
+# than not, above are places that are water. Masking from 60% instead would
+# add 57 square kilometres to the 940 that were wet in 5% of the views or more.
+WOFS_PERMANENT_WATER = 0.50
+# Pixels of the layer, metres: the size of the source's.
+WOFS_PIXEL_M = 30
+# Bump by hand when flood/frequency.py comes to give other numbers for the same
+# data and the same settings.
+WOFS_ALGORITHM_VERSION = 1
 # Below this many valid observations a pixel is no-data, NOT zero. A valid
 # observation is one Sentinel-1 pass that has data over the pixel, is off the
 # swath's noisy edges (S1_EDGE_*), AND sees the ground from its viewing
@@ -46,19 +67,44 @@ EXPOSURE_SENSITIVITY = (0.10, 0.30)
 
 # --- Terrain (see docs/methods/terrain-susceptibility.md) -----------------
 # Flow-accumulation cells required to call a cell a drainage channel.
-# HAND output is highly sensitive to this. Do not change it silently.
+# HAND output is highly sensitive to this. Do not change it silently: the
+# methods page has a table of what other values give, HAND_SENSITIVITY, and
+# `terrain/hand.py --sensitivity` prints it.
 HAND_ACCUMULATION_THRESHOLD = 1000
+HAND_SENSITIVITY = (100, 300, 3000, 10_000)
+# Something that crosses a stream and is no longer than this along it, in cells
+# of 30 m, is a bridge, a road or trees that FABDEM left in, and is cut
+# through. Anything longer is taken for ground.
+HAND_BRIDGE_CELLS = 15
+# Heights are rounded to this, metres. FABDEM is off by more than that nearly
+# everywhere, so nothing is lost, and the tiles are an eighth smaller.
+HAND_STEP_M = 0.5
+# Bump by hand when terrain/ comes to give other numbers for the same settings.
+HAND_ALGORITHM_VERSION = 1
 
 # --- Vegetation (see docs/methods/vegetation-anomaly.md) ------------------
-NDVI_BASELINE_YEARS = (2019, 2024)
-NDVI_MIN_BASELINE_OBS = 3
-# Cloud Score+ cs_cdf at or above this is a clear Sentinel-2 pixel.
-NDVI_CLOUD_SCORE_MIN = 0.6
-# Floor on the baseline standard deviation used as the z-score divisor, so a
-# zero spread does not divide by zero. It does not stop a thin baseline from
-# producing a large z-score — that is what n_baseline is published for.
-NDVI_SD_FLOOR = 0.01
-DEKADS_PER_YEAR = 36
+# The first two are Digital Earth Africa's, not ours to change: the years its
+# baseline is made from, and the clear views that a pixel needs in the baseline
+# for the month. They are here because the methods page states them, and
+# because vegetation/anomaly.py works out from the second which months can be
+# used, before it downloads one, and checks that it still holds.
+NDVI_BASELINE_YEARS = (1984, 2020)
+NDVI_MIN_BASELINE_OBS = 10
+# Clear views of a pixel within the month. With one, a single thin cloud that
+# was missed is the whole month.
+NDVI_MIN_CLEAR_VIEWS = 2
+# A pixel that Landsat has found under water in this share of its clear views
+# or more is a river or the estuary, and has no greenness to compare.
+NDVI_MAX_WATER_FREQUENCY = 0.50
+# The share of the country that must have a value for a month to be shown. In
+# the rains hardly any of it does, and the last month that did stays up.
+NDVI_MIN_MONTH_COVER = 0.60
+# Pixels of the layer, metres: three of the source's by three. At 30 m the
+# tiles would be ten times as many bytes, and what they add is speckle.
+NDVI_PIXEL_M = 90
+# Bump by hand when vegetation/anomaly.py comes to give other numbers for the
+# same data and the same settings. The site then makes the layer again.
+NDVI_ALGORITHM_VERSION = 1
 
 # --- Output ---------------------------------------------------------------
 SCHEMA_VERSION = 1

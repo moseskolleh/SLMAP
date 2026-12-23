@@ -30,7 +30,8 @@ import importlib
 import os
 
 #: What the geo tier needs, by import name. Each is in requirements-flood.txt.
-GEO_MODULES = ("rasterio", "rio_cogeo", "pmtiles", "mercantile", "numpy", "google.cloud.storage")
+GEO_MODULES = ("rasterio", "rio_cogeo", "pmtiles", "mercantile", "numpy", "numba",
+               "google.cloud.storage")
 
 REQUIRE = os.environ.get("SLMAP_REQUIRE_GEO") == "1"
 _PRETEND = {m.strip() for m in os.environ.get("SLMAP_PRETEND_MISSING", "").split(",") if m.strip()}

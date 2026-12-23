@@ -1,0 +1,243 @@
+"""Read Digital Earth Africa's ready-made rasters for Sierra Leone.
+
+Digital Earth Africa puts its products in a public bucket, as GeoTIFFs on one
+grid: EPSG:6933, 30 m pixels, tiles of 96 km. Sierra Leone is twenty of them.
+This lists what is there, downloads it, and joins the tiles into one array.
+No account and no key. The vegetation layer reads it, and the water record that
+the flood layer is to be made from is in the same place.
+
+  tiles_over    which tiles a bounding box needs
+  Store         the bucket: which periods a tile has, and its files
+  mosaic        one band of one period, over a set of tiles, as one array
+  land          where the country is, on that same grid
+  to_degrees    an average of it onto the latitude-longitude grid that
+                rastertiles.py draws from
+
+Standard library only at import, like publish.py: numpy and rasterio are
+imported by the functions that need them.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import urllib.parse
+import xml.etree.ElementTree as ET
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config as C  # noqa: E402
+import web  # noqa: E402
+
+BUCKET = "https://deafrica-services.s3.af-south-1.amazonaws.com"
+
+#: The grid that all of the products are on.
+CRS = "EPSG:6933"
+PIXEL_M = 30
+TILE_PX = 3200
+TILE_M = PIXEL_M * TILE_PX
+#: The lower left corner of tile x000/y000.
+ORIGIN = (-17_376_000, -7_392_000)
+
+READERS = 8
+
+_S3 = "{http://s3.amazonaws.com/doc/2006-03-01/}"
+
+
+class DEAfricaError(RuntimeError):
+    """The store does not hold what was asked for, or not in the shape it
+    has always had."""
+
+
+@dataclass(frozen=True, order=True)
+class Tile:
+    x: int
+    y: int
+
+    @property
+    def path(self) -> str:
+        return f"x{self.x:03d}/y{self.y:03d}"
+
+    @property
+    def name(self) -> str:
+        return f"x{self.x:03d}y{self.y:03d}"
+
+
+@dataclass(frozen=True)
+class Product:
+    name: str
+    version: str = "1-0-0"
+
+    def key(self, tile: Tile, period: str, band: str) -> str:
+        return (f"{self.name}/{self.version}/{tile.path}/{period}/"
+                f"{self.name}_{tile.name}_{period}_{band}.tif")
+
+
+def tiles_over(bbox=C.BBOX) -> list[Tile]:
+    """Every tile that touches a bounding box in degrees."""
+    from rasterio.warp import transform_bounds
+
+    west, south, east, north = transform_bounds("EPSG:4326", CRS, *bbox)
+    x0, y0 = ORIGIN
+
+    def span(lo: float, hi: float, origin: int) -> range:
+        return range(int((lo - origin) // TILE_M), int((hi - origin) // TILE_M) + 1)
+
+    return [Tile(x, y) for x in span(west, east, x0) for y in span(south, north, y0)]
+
+
+class Store:
+    """The public bucket, over plain HTTPS."""
+
+    def __init__(self, base: str = BUCKET):
+        self.base = base.rstrip("/")
+
+    def periods(self, product: Product, tile: Tile) -> list[str]:
+        """The periods a tile has, oldest first: `2026-11--P1M`. None for a
+        tile that is all sea."""
+        prefix = f"{product.name}/{product.version}/{tile.path}/"
+        found: list[str] = []
+        token = None
+        while True:
+            query = {"list-type": "2", "delimiter": "/", "prefix": prefix}
+            if token:
+                query["continuation-token"] = token
+            root = ET.fromstring(web.get(f"{self.base}/?{urllib.parse.urlencode(query)}"))
+            found += [e.text[len(prefix):].rstrip("/")
+                      for e in root.iter(f"{_S3}Prefix")
+                      if e.text and e.text != prefix and e.text.startswith(prefix)]
+            token = root.findtext(f"{_S3}NextContinuationToken")
+            if not token:
+                return sorted(found)
+
+    def fetch(self, key: str, to: Path) -> Path:
+        """Download one file into the directory `to`, once."""
+        return web.download(f"{self.base}/{key}", to / key.rsplit("/", 1)[1])
+
+    def processed(self, product: Product, tile: Tile, period: str) -> str:
+        """When Digital Earth Africa made this file, from the record beside it."""
+        key = (f"{product.name}/{product.version}/{tile.path}/{period}/"
+               f"{product.name}_{tile.name}_{period}.stac-item.json")
+        item = json.loads(web.get(f"{self.base}/{key}"))
+        return item["properties"]["odc:processing_datetime"]
+
+
+def covered(store: Store, product: Product, tiles: Iterable[Tile],
+            pattern: str) -> dict[Tile, set[str]]:
+    """The periods of each tile whose names match `pattern`, for the tiles
+    that have any. A tile that is all sea has none, and is left out."""
+    tiles = list(tiles)
+    wanted = re.compile(pattern)
+    with ThreadPoolExecutor(READERS) as pool:
+        lists = pool.map(lambda t: store.periods(product, t), tiles)
+    out = {t: {p for p in ps if wanted.fullmatch(p)}
+           for t, ps in zip(tiles, lists, strict=True)}
+    return {t: ps for t, ps in out.items() if ps}
+
+
+def in_all(by_tile: dict[Tile, set[str]]) -> list[str]:
+    """The periods that every one of these tiles has, oldest first. One that
+    is only partly there is still being written, or was never finished."""
+    return sorted(set.intersection(*by_tile.values())) if by_tile else []
+
+
+@dataclass(frozen=True)
+class Frame:
+    """The rectangle of the grid that a set of tiles fills."""
+
+    x0: int
+    y1: int
+    columns: int
+    rows: int
+
+    @classmethod
+    def of(cls, tiles: Iterable[Tile]) -> Frame:
+        tiles = list(tiles)
+        xs, ys = [t.x for t in tiles], [t.y for t in tiles]
+        return cls(min(xs), max(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        return self.rows * TILE_PX, self.columns * TILE_PX
+
+    @property
+    def transform(self):
+        from rasterio.transform import from_origin
+
+        return from_origin(ORIGIN[0] + self.x0 * TILE_M,
+                           ORIGIN[1] + (self.y1 + 1) * TILE_M, PIXEL_M, PIXEL_M)
+
+    def place(self, tile: Tile) -> tuple[slice, slice]:
+        row, column = (self.y1 - tile.y) * TILE_PX, (tile.x - self.x0) * TILE_PX
+        return slice(row, row + TILE_PX), slice(column, column + TILE_PX)
+
+
+def mosaic(store: Store, product: Product, period: str, band: str, tiles: Iterable[Tile],
+           frame: Frame, *, fill, dtype: str, work: Path):
+    """One band of one period as an array over `frame`, `fill` where there is
+    no tile. Each file has to be exactly the piece of the grid that its name
+    says: one that is not would put a district's numbers on its neighbour."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    tiles = list(tiles)
+    with ThreadPoolExecutor(READERS) as pool:
+        paths = list(pool.map(lambda t: store.fetch(product.key(t, period, band), work), tiles))
+    out = np.full(frame.shape, fill, dtype=dtype)
+    for tile, path in zip(tiles, paths, strict=True):
+        with rasterio.open(path) as src:
+            corner = from_origin(ORIGIN[0] + tile.x * TILE_M,
+                                 ORIGIN[1] + (tile.y + 1) * TILE_M, PIXEL_M, PIXEL_M)
+            if (src.crs is None or src.crs.to_epsg() != 6933 or src.shape != (TILE_PX, TILE_PX)
+                    or not src.transform.almost_equals(corner)):
+                raise DEAfricaError(
+                    f"{path.name} is not tile {tile.name} of the grid: {src.crs}, {src.shape}, "
+                    f"{tuple(src.transform)[:6]}"
+                )
+            out[frame.place(tile)] = src.read(1)
+    return out
+
+
+def land(frame: Frame, boundaries: Path = C.DATA / "sle-adm1.geojson"):
+    """True where the country is: a pixel whose centre is inside a province."""
+    from rasterio.features import rasterize
+    from rasterio.warp import transform_geom
+
+    shapes = [transform_geom("EPSG:4326", CRS, f["geometry"])
+              for f in json.loads(boundaries.read_text())["features"]]
+    return rasterize(shapes, frame.shape, transform=frame.transform).astype(bool)
+
+
+def to_degrees(values, valid, frame: Frame, pixel_m: float, *, bbox=C.BBOX,
+               coverage_min: float = C.OVERVIEW_MIN_VALID_FRACTION):
+    """(values, valid, transform) on a latitude-longitude grid of about
+    `pixel_m`, from the north-west corner of `bbox`.
+
+    Each pixel is the mean of the valid 30 m pixels under it, and is valid
+    itself where they cover at least `coverage_min` of it."""
+    import math
+
+    import numpy as np
+    from rasterio.transform import from_origin
+    from rasterio.warp import Resampling, reproject
+    from staging import METRES_PER_DEGREE
+
+    west, south, east, north = bbox
+    step = pixel_m / METRES_PER_DEGREE
+    shape = math.ceil((north - south) / step), math.ceil((east - west) / step)
+    grid = from_origin(west, north, step, step)
+
+    def average(array):
+        out = np.zeros(shape, dtype=np.float32)
+        reproject(array.astype(np.float32), out, src_transform=frame.transform, src_crs=CRS,
+                  dst_transform=grid, dst_crs="EPSG:4326", resampling=Resampling.average)
+        return out
+
+    share = average(valid)
+    total = average(np.where(valid, values, 0))
+    ok = share >= coverage_min
+    return np.divide(total, share, out=np.zeros_like(total), where=ok), ok, grid

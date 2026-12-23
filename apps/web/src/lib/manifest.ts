@@ -50,11 +50,19 @@ export interface Layer {
   unit: string;
   domain?: [number, number];
   palette?: string;
+  /** The legend in words: what each end of the ramp means, and what it means
+   *  where the layer has no colour. */
+  legend?: { low: Localised; high: Localised; blank: Localised };
+  /** The month, the year or the years the layer shows: "2026-11", "2021" or
+   *  "2010-2014". Not the day it was made, which is `updated`. */
+  period?: string;
   updated: string | null;
   /** `pending` layers are marked as not built yet, with a live methods link.
    *  The site is honest about what isn't built instead of hiding it. */
   status: "ready" | "pending" | "retired";
   citation: string | null;
+  /** False when what it is made from may not be used commercially. */
+  commercialUse?: false;
   downloads?: LayerDownload[];
 }
 

@@ -84,21 +84,36 @@
         "kri": "Grɔn we lo"
       },
       "blurb": {
-        "en": "Height above the nearest drainage channel. Low ground fills first.",
-        "kri": "Aw i lo pas di wata we de nia am. Lo grɔn kin fʊl fɔs."
+        "en": "How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood.",
+        "kri": "Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod."
       },
       "kind": "raster",
       "url": null,
       "methods": "terrain-susceptibility",
-      "unit": "metres above drainage",
+      "unit": "metres above the stream",
       "domain": [
         0,
         25
       ],
       "palette": "terrain",
+      "legend": {
+        "low": {
+          "en": "Level with the stream",
+          "kri": "I lɛvɛl wit di wata"
+        },
+        "high": {
+          "en": "25 m above it",
+          "kri": "25 m pas am"
+        },
+        "blank": {
+          "en": "Where there is no colour, the ground is more than 25 m above the stream that its water runs to.",
+          "kri": "Usai nɔ gɛt kɔlɔ, di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m."
+        }
+      },
       "updated": null,
       "status": "pending",
-      "citation": null
+      "citation": "Salone Watch, from FABDEM V1-2, Hawker et al. 2022 (CC BY-NC-SA 4.0)",
+      "commercialUse": false
     },
     {
       "id": "vegetation-anomaly",
@@ -107,8 +122,8 @@
         "kri": "Aw di bush de du"
       },
       "blurb": {
-        "en": "This month's greenness compared with the five-year average for the same month.",
-        "kri": "Aw di grin tem tide vas di fɛv-ia avrej fɔ di sem mɔnt."
+        "en": "Greener or browner than is usual for the month. Usual is 1984 to 2020. In the rains cloud hides the ground, and the last clear month stays up.",
+        "kri": "If di bush grin pas aw i kin de insay da mɔnt de, ɔ i nɔ grin rich. Aw i kin de na frɔm 1984 to 2020. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil."
       },
       "kind": "raster",
       "url": null,
@@ -119,9 +134,23 @@
         2
       ],
       "palette": "diverging",
+      "legend": {
+        "low": {
+          "en": "Browner than usual",
+          "kri": "I nɔ grin lɛk aw i kin de"
+        },
+        "high": {
+          "en": "Greener than usual",
+          "kri": "I grin pas aw i kin de"
+        },
+        "blank": {
+          "en": "Where there is no colour, cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too.",
+          "kri": "Usai nɔ gɛt kɔlɔ, klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay."
+        }
+      },
       "updated": null,
       "status": "pending",
-      "citation": null
+      "citation": "Salone Watch, from Digital Earth Africa, NDVI Anomaly (CC BY 4.0)"
     },
     {
       "id": "population-exposure",

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { withBase } from "@/lib/base-path";
 import { tr, type Lang } from "@/lib/i18n";
+import type { Layer } from "@/lib/manifest";
 
 /**
  * The HTML that puts the view on screen into somebody else's page. ROADMAP 7.3.
@@ -14,11 +15,14 @@ export default function EmbedCode({
   lang,
   query,
   pictures,
+  without,
 }: {
   lang: Lang;
   query: string;
   /** Whether satellite pictures are on screen, which the frame will not have. */
   pictures: boolean;
+  /** The layer on screen, if the frame will not have it. */
+  without: Layer | undefined;
 }) {
   // The address of this copy of the site, which only the browser knows.
   const [address, setAddress] = useState("");
@@ -49,6 +53,7 @@ export default function EmbedCode({
       <label>
         {tr("embedHelp", lang)}
         {pictures && ` ${tr("embedNoPictures", lang)}`}
+        {without && ` ${tr("embedNoLayer", lang, { name: without.title[lang] ?? without.title.en })}`}
         <textarea ref={field} readOnly rows={5} value={code} onFocus={(e) => e.target.select()} />
       </label>
       <button type="button" className="share" onClick={copy}>

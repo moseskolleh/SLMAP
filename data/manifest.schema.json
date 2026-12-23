@@ -168,9 +168,29 @@
           "maxItems": 2
         },
         "palette": { "enum": ["water", "terrain", "diverging"] },
+        "legend": {
+          "description": "The legend in words, for a reader to whom the unit says nothing: what each end of the ramp means, and what it means where the layer has no colour.",
+          "type": "object",
+          "required": ["low", "high", "blank"],
+          "additionalProperties": false,
+          "properties": {
+            "low": { "$ref": "#/$defs/localised" },
+            "high": { "$ref": "#/$defs/localised" },
+            "blank": { "$ref": "#/$defs/localised" }
+          }
+        },
+        "period": {
+          "description": "The month, the year or the years that the layer shows, as 2026-11, 2021 or 2010-2014. Not the day it was made: `updated` has that. Written with the tiles.",
+          "type": "string",
+          "pattern": "^\\d{4}(-(0[1-9]|1[0-2]|\\d{4}))?$"
+        },
         "updated": { "type": ["string", "null"], "format": "date-time" },
         "status": { "enum": ["ready", "pending", "retired"] },
         "citation": { "type": ["string", "null"] },
+        "commercialUse": {
+          "description": "False for a layer whose source does not allow commercial use, and so neither does the layer. It is then left out of the map in other people's pages (/embed), which are often a business's. Absent means CC BY 4.0, like the rest.",
+          "const": false
+        },
         "downloads": {
           "description": "Downloadable files behind this layer, each carrying its licence and citation in its own metadata. Written by publish.py from pipeline/out/downloads/, only beside the tiles in `url` they were published with. ROADMAP 7.4.",
           "type": "array",

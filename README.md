@@ -8,11 +8,13 @@ for the public and the press, versioned and citable for research.
 
 > **Status: pre-alpha.** The architecture is real and the documentation is
 > ahead of the code, which is the right way round. Phase 0 of the roadmap is
-> done — the build works, CI runs on every commit, and there are tests — but
-> **no data layer has shipped yet** (all four are `pending`). What can be used
-> today is what they will be drawn on: a map of the country down to its houses,
-> the sixteen districts, a search over 8,000 towns and villages, a page for
-> each district, and the files behind them to download. Provinces and districts
+> done — the build works, CI runs on every commit, and there are tests — and
+> **two of the four data layers are on the map**: vegetation health, month by
+> month, and low ground. Neither has been checked on the ground in Sierra Leone,
+> and their methods pages say so. The flood layer waits until it has been. Under
+> them is a map of the country down to its houses, the sixteen districts, a
+> search over 8,000 towns and villages, a page for each district, and the files
+> behind them to download. Provinces and districts
 > are current, so per-district statistics are unblocked; chiefdoms are still
 > pre-2017 and stay blocked. Read [`ROADMAP.md`](ROADMAP.md) before starting
 > work — it lists every known defect and the order to fix them in.
@@ -196,12 +198,15 @@ Verified by running it, not by reading it:
 | `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation, and any release that renumbers the units |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Background map | ✅ Sierra Leone to zoom 15, cut out of Protomaps' daily map of the world at every deployment and served with the site — [`docs/hosting.md`](docs/hosting.md#the-background-map) |
-| `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
+| Vegetation health | ✅ Digital Earth Africa's monthly NDVI anomaly at 90 m, the newest month that cloud left enough of — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
+| Low ground | ✅ height above the nearest stream at 30 m, from FABDEM, **not for commercial use** — [`docs/methods/terrain-susceptibility.md`](docs/methods/terrain-susceptibility.md) |
+| `site_layers.py` | ✅ makes those two in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
+| `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
-| Flood / terrain / vegetation / exposure layers | ⛔ all four `pending`, no data published |
-| Scheduled crons | ❌ do not exist — ROADMAP **6.3**, **10.1** |
+| Flood and exposure layers | ⛔ `pending`: flood is being checked against Freetown first (ROADMAP **3.7**), and exposure waits for it |
+| Scheduled runs | ✅ the site is made again on the 8th of each month, with the new month's vegetation · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
 
 ### Two blockers you must not work around
 
@@ -253,7 +258,8 @@ Two rules carry more weight than the rest:
 
 ## Licence
 
-Code [MIT](LICENSE). Data CC BY 4.0. Upstream sources keep their own
+Code [MIT](LICENSE). Data CC BY 4.0, but for the low ground layer, which is
+CC BY-NC-SA 4.0 because its source is. Upstream sources keep their own
 terms, and OSM-derived layers are ODbL — see
 [`LICENSE-DATA`](LICENSE-DATA).
 

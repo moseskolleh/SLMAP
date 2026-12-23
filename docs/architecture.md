@@ -31,6 +31,7 @@ built yet instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
+| Data layers | GitHub Actions, when their source or their settings have changed | Two minutes for the vegetation, ten or more for low ground. Their sources are open files, read without an account |
 | Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |
@@ -90,13 +91,32 @@ So after one visit the map opens with no connection at all: districts, towns,
 search, every page already read, and the background as far as it was looked at.
 The satellite pictures are not kept, beyond what the browser does by itself:
 their service asks not to be read in bulk, and offline the map is the better
-one to have. None of this is done for a map in somebody else's page, or for data layers, of
-which there are none yet: whether last month's flood map may be shown without a
-connection, and how it should say so, is to be decided with the first of them.
+one to have. None of this is done for a map in somebody else's page, or for data
+layers yet. The legend names the month that a layer shows, so an old one would
+not pass for a new one; what is not decided is how much of a reader's ten
+megabytes a layer may take from the map itself.
 
-Rasters that never change (terrain, historical flood frequency) get pre-rendered
-to raster PMTiles. Rasters that update (vegetation anomaly) stay as COGs and are
-read directly by the client.
+## How a data layer is made
+
+In two halves, which know nothing of each other.
+
+1. **The numbers.** Each layer has a module, `vegetation/anomaly.py` or
+   `terrain/hand.py`, that knows the subject. Its `plan()` says what the layer
+   would be made from today, and its `build()` makes one GeoTIFF: a number for
+   each pixel, and a no-data value where there is none. `pipeline/fields.py` is
+   what they agree on.
+2. **The picture.** `rastertiles.py` paints that file in the colours of the
+   legend, cuts it into PMTiles and works a sample of the pixels out again to see
+   that they match. The palette and the ends of the legend go into the file, and
+   `publish.py` refuses tiles that were painted for another legend.
+
+Every raster layer is raster PMTiles, those that change every month too. An
+earlier version of this page wanted those as COGs, read and coloured by the
+reader's browser. That would be a second way to draw, with its own code to
+download, to save drawing 36 MB again once a month, which takes a minute.
+
+`site_layers.py` does this in the Pages workflow, until there is a bucket: see
+[`hosting.md`](hosting.md#the-data-layers).
 
 ## URL state
 
@@ -128,7 +148,7 @@ from day one.
 2. Flood frequency from DE Africa WOfS. The headline layer, and mostly precomputed upstream.
 3. Before/after slider. The single most journalist-usable feature here.
 4. Population exposure. Turns a pretty map into a number someone can quote.
-5. Vegetation anomaly. Needs the dekadal cron, so it comes after the cron is proven.
+5. Vegetation anomaly. Built before its turn: Digital Earth Africa has it ready made, every month.
 
 Resist adding layers six through fourteen. Four layers that are trustworthy and
 documented beat fourteen that nobody can source.

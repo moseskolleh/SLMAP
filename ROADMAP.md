@@ -33,12 +33,13 @@ are written: CI prints today's.
 | `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
 | `.gitignore` | ✅ exists |
-| Data layers published | **0 of 4** |
+| Data layers on the site | **2 of 4**: vegetation health and low ground. In the repository all four are `pending`; see 2.2 |
 
 Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
-built and the *documentation* is unusually good, but nothing downstream of the
-manifest has ever produced a pixel, and the architecture still has not been
-tested by a single end-to-end run against real object storage. Phase 1 is
+built and the *documentation* is unusually good. Two layers now go all the way
+from their source to the reader's screen, by way of GitHub Pages; the
+architecture still has not been tested by a single end-to-end run against real
+object storage, and no layer has been checked on the ground. Phase 1 is
 mostly done: OCHA COD-AB is in `data/`, provinces and districts are the 2017
 structure, and per-district numbers are unblocked. Chiefdoms are not — COD-AB
 carries the 149 pre-2017 chiefdoms, not the 190 — and that level stays blocked
@@ -495,6 +496,13 @@ extract with `planetiler`, producing a PMTiles file of roughly 50–150MB, and
 publish it.
 
 ### 2.2 🌍 Stand up Cloudflare R2
+
+> **Not blocking any more.** Until there is a bucket the Pages workflow makes the
+> layers and serves them with the site: `pipeline/site_layers.py`, and
+> `docs/hosting.md`, "The data layers". There is room for about 600 MB more. A
+> flood layer that is drawn again every month, with its downloads, is what will
+> need the bucket.
+
 Create the bucket, attach a custom domain so egress stays zero-rated, and
 configure CORS to permit **HTTP range requests** — PMTiles is unusable without
 them. Replace the `https://data.example.org` placeholder in
@@ -706,7 +714,14 @@ in the methods doc and record it in `config.py`.
 `s1_water_frequency(C.FLOOD_START, "2026-01-01")` silently stops including
 data. Derive the end date from the run date.
 
-### 3.6 🔧 COG → raster PMTiles packaging
+### 3.6 🔧 COG → raster PMTiles packaging ◐
+
+> **Partly done.** `pipeline/rastertiles.py` draws PMTiles from a GeoTIFF of
+> numbers, in the colours of the legend, and works a sample of the pixels out
+> again afterwards. Vegetation and low ground go through it. **Not done:** the
+> run that takes an export out of Earth Engine and through it, and the COG to
+> download.
+
 `docs/architecture.md` specifies static rasters as raster PMTiles. No packaging
 step exists. Add it to the pipeline and install `tippecanoe` and the PMTiles
 CLI in the workflow (`requirements.txt` notes they are not pip-installable).
@@ -734,7 +749,13 @@ architecture working as designed.
 
 ## Phase 4 — Terrain susceptibility (HAND)
 
-### 4.1 🔧 Acquire FABDEM
+### 4.1 🔧 Acquire FABDEM ✅
+
+> **Done.** `pipeline/terrain/fabdem.py` takes the eighteen tiles that Sierra Leone
+> needs out of the University of Bristol's archives, by range request. What is
+> made from them is CC BY-NC-SA 4.0, and `LICENSE-DATA`, the methods page and the
+> credit on the map say so.
+
 Copernicus GLO-30 with buildings and trees removed. The bare-earth correction
 matters enormously in Freetown, where an uncorrected DEM reads dense roofscape
 as terrain and puts settlements on phantom high ground. **Check the licence** —
@@ -742,17 +763,30 @@ FABDEM is CC BY-NC-SA for non-commercial use, which is compatible with this
 project but *not* with the CC BY 4.0 the repo offers its own data under. Record
 the distinction in `LICENSE-DATA`.
 
-### 4.2 🔧 Implement HAND
+### 4.2 🔧 Implement HAND ✅
+
+> **Done.** `pipeline/terrain/hand.py`, on compiled loops of our own in
+> `kernels.py`, which are tested against the same rules written out slowly.
+> `hand.py --sensitivity` prints the table on the methods page: with streams of
+> 100 to 10,000 cells, the share of the country within 5 m of one goes from 44%
+> to 24%. The streams were compared with those that people have mapped.
+> **Known gap:** the heights have not been checked on the ground, and what has
+> been built out into the sea since 2014 is not in them.
+
 No file exists yet — create `pipeline/terrain/hand.py`. Derive flow
 accumulation, threshold to a channel network, compute height above nearest
 drainage. `HAND_ACCUMULATION_THRESHOLD = 1000` is already in `config.py` with
 the warning that output is highly sensitive to it: publish a sensitivity
 analysis rather than one number.
 
-### 4.3 📄 Fill in the methods page
+### 4.3 📄 Fill in the methods page ✅
 Record the flow-accumulation cutoff, the DEM conditioning, and the resolution.
 
-### 4.4 🔧 Keep the label honest
+### 4.4 🔧 Keep the label honest ✅
+
+> **Done, and to be kept.** The layer's own words on the map say that it is not a
+> map of floods.
+
 Manifest title is already "Low ground" / "Grɔn we lo". Never let it become
 "flood risk" anywhere in the UI, the OG card, or a press description.
 
@@ -792,14 +826,15 @@ number cannot be screenshotted away from its caveats.
 
 ## Phase 6 — Vegetation anomaly
 
-Last, by design: it needs the dekadal cron working reliably before it means
-anything.
+It was to be the last, because it needed a cron of its own every ten days. It
+does not any more: Digital Earth Africa publishes the anomaly ready made, every
+month, against 1984 to 2020. The layer is made from that, and 6.1 to 6.4 were
+written for the plan before it.
 
 ### 6.1 ⚠️ The dekad definition drops days ✅
 
-> **Done.** Month-based dekads (1–10, 11–20, 21–end), matching CHIRPS and
-> FEWS NET. `tests/test_dekads.py` checks that every day of common and leap
-> years falls in exactly one dekad. Written down in the methods page.
+> **Done, then no longer needed.** The dekads were put right, and went with
+> `vegetation/ndvi_anomaly.py` when the layer became a monthly one.
 
 `doy_start = (dekad - 1) * 10 + 1` with `DEKADS_PER_YEAR = 36` covers days
 1–360. Days 361–365 fall outside every dekad, and leap years shift the whole
@@ -809,12 +844,11 @@ write it down, and handle the remainder explicitly.
 
 ### 6.2 ⚠️ State the baseline's weakness numerically ✅
 
-> **Done in the pipeline.** `anomaly()` outputs `n_baseline` next to
-> `ndvi_z`, and the methods page explains why. It counts acquisition days, not
-> images: overlapping Sentinel-2 granules are mosaicked per day first, or one
-> acquisition in an overlap would count up to four times. The cloud cut and the
-> standard-deviation floor moved into `config.py` and the threshold check. Showing it in the interface
-> belongs with 6.4, when the layer can render at all.
+> **Done, by another baseline.** It has 37 years instead of six, and a pixel needs
+> ten clear views in it instead of three, or it has no colour. The methods page
+> has the share of extreme values by the number of clear views in the month.
+> **Known gap:** recent years come out greener than usual, whether from the plants
+> or from the change of satellites. The page says so, with the numbers.
 
 `NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
 observations is a very thin basis for a standard deviation. `sd.max(0.01)`
@@ -824,10 +858,20 @@ still permits enormous z-scores that look like a dramatic anomaly and are
 really just a thin baseline. Publish the per-pixel baseline count alongside the
 anomaly so a reader can see where the number is soft.
 
-### 6.3 🔧 Build the dekadal cron
+### 6.3 🔧 Build the dekadal cron ✅
+
+> **Done, monthly.** The Pages workflow runs on the 8th of each month and takes up
+> the new month when enough of the country could be seen in it. From about May to
+> October none can, and April stays up. The sixty days of 10.1 apply to it.
+
 No workflow exists. Also handles 6.4's freshness.
 
-### 6.4 🔧 Serve as COG, not PMTiles
+### 6.4 🔧 Serve as COG, not PMTiles ✅
+
+> **Decided the other way.** It is raster PMTiles like the rest. Drawing 36 MB
+> again once a month takes a minute, and a second way to draw would have to be
+> downloaded by every reader.
+
 Per `docs/architecture.md`, rasters that update stay as COGs read directly by
 the client. `MapView.tsx` only knows how to add `pmtiles://` sources — it needs
 a COG path (`maplibre-cog-protocol` or equivalent) before this layer can
@@ -984,7 +1028,9 @@ That is an operations problem, not an engineering one.
 `docs/hosting.md` names the trap: **scheduled GitHub Actions auto-disable after
 60 days of repository inactivity.** For a project explicitly designed to outlive
 its funding, this is *the* failure mode. Add a keepalive job and an alert if a
-scheduled run has not completed in 45 days.
+scheduled run has not completed in 45 days. The Pages workflow's monthly run is
+the first schedule that this can happen to: the site stays up, and its vegetation
+stops at the month it had.
 
 ### 10.2 🌍 Set spend caps on day one
 Vercel and Cloudflare both offer spend management. A viral flood story is

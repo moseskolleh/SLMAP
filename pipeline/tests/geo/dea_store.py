@@ -1,0 +1,38 @@
+"""A small Digital Earth Africa of our own, for the tests: whatever they put in
+it, on the real grid, with the real names, and no network."""
+import numpy as np
+import rasterio
+from deafrica import CRS, ORIGIN, PIXEL_M, TILE_M, TILE_PX, Product, Tile
+from rasterio.transform import from_origin
+
+
+class FakeStore:
+    def __init__(self, root):
+        self.root = root
+        #: (product name, tile) -> the periods it has
+        self.held: dict[tuple[str, Tile], set[str]] = {}
+        self.fetched: list[str] = []
+
+    def put(self, product: Product, tile: Tile, period: str, band: str, values, *,
+            dtype="float32", transform=None):
+        """`values`: a number for the whole tile, or an array of it."""
+        path = self.root / product.key(tile, period, band)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        array = np.broadcast_to(np.asarray(values, dtype=dtype), (TILE_PX, TILE_PX))
+        corner = transform or from_origin(ORIGIN[0] + tile.x * TILE_M,
+                                          ORIGIN[1] + (tile.y + 1) * TILE_M, PIXEL_M, PIXEL_M)
+        with rasterio.open(path, "w", driver="GTiff", width=TILE_PX, height=TILE_PX, count=1,
+                           dtype=dtype, crs=CRS, transform=corner, tiled=True,
+                           compress="deflate") as dst:
+            dst.write(array, 1)
+        self.held.setdefault((product.name, tile), set()).add(period)
+
+    def periods(self, product, tile):
+        return sorted(self.held.get((product.name, tile), ()))
+
+    def fetch(self, key, to):
+        self.fetched.append(key)
+        return self.root / key
+
+    def processed(self, product, tile, period):
+        return f"{period[:7]}-28T00:00:00Z"

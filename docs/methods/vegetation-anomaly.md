@@ -1,86 +1,154 @@
 # Vegetation anomaly
 
-**Status:** pending
+**Status:** in use. A new month is added when enough of the country could be seen.
 
 ## The question
 
-*Is vegetation here greener or browner than normal for this time of year?*
+*Is it greener or browner here than is usual for this month?*
 
-The seasonal baseline is what makes this meaningful. Raw NDVI in Sierra Leone
-mostly measures the calendar — everything is green in September. Comparing
-against the same month across prior years is what turns it into a signal.
+Everything in Sierra Leone is green in September, so how green a place is mostly
+tells you the time of year. Setting each month against the same month in other
+years is what makes it say something.
 
 ## Source
 
-**Sentinel-2 L2A** surface reflectance, 10m, 5-day revisit.
+| Property | Value |
+|---|---|
+| Greenness | [Digital Earth Africa, Monthly NDVI Anomaly](https://docs.digitalearthafrica.org/en/latest/data_specs/NDVI_Anomaly_specs.html), from the satellites Sentinel-2 and Landsat 8 and 9 |
+| What is usual | their NDVI Climatology, from Landsat 5, 7 and 8, 1984 to 2020 |
+| Water | their Water Observations from Space, all years |
+| Resolution | 30 m, one value a month |
+| Licence | CC BY 4.0 |
+
+Digital Earth Africa works the anomaly out for the whole continent, and this map
+does not do it again. What is done here is to choose the month and the pixels that
+can be believed, and to draw them.
+
+An earlier plan was to make it from Sentinel-2 alone, every ten days, against 2019
+to 2024. Six years are too few to say what is usual. This has 37, and gives up the
+ten days for them.
 
 ## Processing
 
-Per-pixel NDVI from cloud-masked Sentinel-2 (Cloud Score+ `cs_cdf` ≥ 0.6),
-composited to dekads. Overlapping Sentinel-2 granules are merged first, so one
-acquisition day is one observation however many tiles it appears in. Each
-pixel's median NDVI for the dekad is compared against the mean and standard
-deviation of every clear acquisition day in the same dekad across the baseline
-years, and reported as a z-score.
+NDVI is a number for how green the ground is, from the red and infrared light it
+sends back. For each pixel, Digital Earth Africa takes the mean of the month,
+subtracts the mean of that month in 1984 to 2020, and divides by how much that
+month went up and down from year to year (the standard deviation). So 0 is a usual
+month, and −1 is about as brown as one year in six.
+
+`pipeline/vegetation/anomaly.py` then does this:
+
+1. **Leaves out** pixels with too few clear views, in the baseline or in the
+   month, and pixels that are mostly water.
+2. **Chooses the month:** the newest one in which at least 60% of the country has a
+   value.
+3. **Holds** values beyond −2 and +2 at −2 and +2, the ends of the legend. A few
+   pixels are at ten or twenty, under a cloud that was missed, and would colour
+   the ones around them.
+4. **Averages** three pixels by three into one of 90 m, on the grid of the map.
 
 ### Parameters
 
-| Parameter | Value | In code |
+| Parameter | Value | In `pipeline/config.py` |
 |---|---|---|
-| Dekads per year | **36** | `DEKADS_PER_YEAR` in `pipeline/config.py` |
-| Baseline period | **2019**–**2024** | `NDVI_BASELINE_YEARS` |
-| Minimum baseline observations per pixel | **3** | `NDVI_MIN_BASELINE_OBS` |
-| Clear-pixel Cloud Score+ `cs_cdf` | ≥ **0.6** | `NDVI_CLOUD_SCORE_MIN` |
-| Floor on the baseline standard deviation | **0.01** | `NDVI_SD_FLOOR` |
+| Years that make "usual" | **1984 to 2020** | `NDVI_BASELINE_YEARS`, set by Digital Earth Africa |
+| A pixel needs in those years, for the month | **10 clear views** | `NDVI_MIN_BASELINE_OBS`, set by Digital Earth Africa |
+| A pixel needs in the month shown | **2 clear views** | `NDVI_MIN_CLEAR_VIEWS` |
+| A pixel is water when it was under water in | **50% of its clear views** or more | `NDVI_MAX_WATER_FREQUENCY` |
+| A month is shown when it has a value for | **60% of the country** | `NDVI_MIN_MONTH_COVER` |
+| Size of a pixel on the map | **90 m** | `NDVI_PIXEL_M` |
+| A pixel, at any zoom, has a colour when what is under it has values for | **50% of its footprint** | `OVERVIEW_MIN_VALID_FRACTION` |
 
-### The dekad calendar
+### Why it stops in the rains
 
-Month-based, as CHIRPS and the FEWS NET products define it: each month has
-three dekads, days 1–10, 11–20, and 21 to the end of the month. The third dekad
-therefore runs 8 to 11 days — 21–28 February in a common year, 21–29 in a leap
-year, 21–31 in a 31-day month. Every day of every year falls in exactly one
-dekad, and a leap day shifts nothing after it. Dekad 1 is 1–10 January; dekad
-36 is 21–31 December. `dekad_bounds` in `pipeline/vegetation/ndvi_anomaly.py`
-is the definition, and `pipeline/tests/test_dekads.py` checks that it tiles the
-year with no gaps or overlaps.
+Cloud covers the country from June to September. This is how much of it had an
+anomaly in 2026:
 
-An earlier draft counted dekads as 10-day blocks of the day of year. That
-covered days 1–360, silently dropped the last five or six days of every year,
-and shifted every dekad after February by a day in leap years. ROADMAP 6.1.
+| Jan | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov |
+|---|---|---|---|---|---|---|---|---|
+| 99.7% | 96% | 51% | 2% | 0% | 0% | 13% | 57% | 96% |
 
-### The baseline count is published with the anomaly
+So from about May the map goes on showing April, and says so, until October or
+November is out. It does not fill the gap with a guess. A new month comes out on
+about the 5th of the next one, and the site takes it up on the 8th.
 
-Every output carries two bands: `ndvi_z`, the z-score, and `n_baseline`, the
-number of clear baseline acquisition days behind it. Pixels with fewer than 3
-are no-data.
+### Why not at 30 m
 
-Days, not images. Sentinel-2 is distributed as overlapping 110 km granules, and
-the UTM 28/29 zone boundary at 12°W runs through Sierra Leone, where the overlap
-is wider still. Counted per image, one clear acquisition in an overlap would
-count two to four times — enough to pass the minimum on its own, with a spread
-of near-identical values that drives the standard deviation to the floor. The
-granules of each day are mosaicked before anything is counted.
+The tiles for the whole country are 36 MB at 90 m and 361 MB at 30 m. That is a
+cost to every reader on mobile data, and most of what it buys is speckle.
 
-The count is published, not just used as a mask, because three observations is
-a thin basis for a standard deviation. The divisor is floored at 0.01 to avoid
-dividing by zero, which is correct as far as it goes — but where a thin baseline
-makes the true variability look tiny, the floor still permits enormous z-scores
-that look like a dramatic anomaly and are really just a small sample.
+## Validation
 
-Where the baseline count is low, the z-score is soft, and the interface must be
-able to say so. ROADMAP 6.2.
+**The rules were checked against the files.** A pixel has an anomaly where its
+baseline has 10 clear views, and nowhere else. The build tests this for the country
+each time, and stops if it no longer holds.
+
+**One clear view is not enough.** These are the pixels of November 2026, over the
+whole country, by the number of clear views each had in the month:
+
+| Clear views in the month | Share of the country | Below −2 | Above +2 |
+|---|---|---|---|
+| 1 (left out) | 3% | 2.8% | 1.6% |
+| 2 | 11% | 2.0% | 0.6% |
+| 3 | 18% | 1.5% | 0.3% |
+| 4 to 7 | 58% | 1.3 to 1.5% | 0.3 to 0.4% |
+
+**It has not been checked on the ground.** Nobody has compared it with harvests, or
+with what farmers in Sierra Leone say of a season. Until somebody does, it is a
+reason to go and look, and not a finding.
+
+### Recent years lean green
+
+This is the thing to know before quoting the map. These are the Novembers of the
+middle of the country, 8.3 to 9.8° N and 10.9 to 12.9° W, which is a little under
+half of it:
+
+| November | Middle value | Below zero |
+|---|---|---|
+| 2017 | −0.74 | 77% |
+| 2018 | 0.12 | 43% |
+| 2019 | 0.17 | 41% |
+| 2020 | −0.20 | 60% |
+| 2021 | 0.08 | 47% |
+| 2022 | 0.37 | 28% |
+| 2023 | 0.34 | 30% |
+| 2025 | 0.31 | 30% |
+| 2026 | 0.52 | 18% |
+
+November 2024 is not in the table, because only 27% of that area could be judged.
+
+If 1984 to 2020 were still what is usual, about half of the land would be below
+zero. In 2017 to 2021 it was 41 to 77%. Since 2022 it has been 18 to 30%. Some of
+that may be real: more rain, more trees or fields left to grow over. Some may
+come from the instruments, since "usual" was measured by older satellites than the
+ones that measure now. We cannot tell the two apart.
+
+So compare places with each other, on the same map. A brown patch in a green
+country means something. "The country is greener than normal" does not, from this.
 
 ## Known failure modes
 
-- **Cloud.** Freetown in August may yield no usable optical observations at all.
-  Return no-data rather than a stale composite.
-- **Short baseline.** Sentinel-2 starts in 2015, so the baseline is thin and a
-  z-score is noisier than the number suggests.
-- **Not a crop model.** A brown pixel may be harvest, fallow, a fire, or a new
-  building. It is not automatically drought, and must not be captioned as such.
-- **Mixed pixels** at 10m over smallholder plots — typical field sizes in Sierra
-  Leone are at or below the resolution limit.
+- **It is not a crop map.** Brown can be a harvest, a burnt field, a new road, a mine
+  or a house. It is not drought until somebody has looked.
+- **Missed cloud and smoke look brown.** Thin cloud, haze and the smoke of the dry
+  season take green away. Two clear views are little protection, and a small patch
+  with straight or ragged edges is more likely this than the plants.
+- **A month is an average.** A dry spell of ten days does not show, and neither
+  does the week in which a field was cut.
+- **Fields are smaller than the pixels.** Many farms in Sierra Leone are less than a
+  hectare, and a pixel of 90 m is 0.8 of one. It shows a landscape and not a farm.
+- **Towns.** Where there is next to nothing green, a small change is a large number.
+  Do not read Freetown street by street.
+- **Places that were cleared since.** A forest cut down in 2015 is brown every month
+  after that, and the baseline does not learn of it.
 
 ## Citation
 
-Pending first release.
+Salone Watch, *Vegetation anomaly of Sierra Leone*, from Digital Earth Africa,
+Monthly NDVI Anomaly (CC BY 4.0), with the month shown on the map. There is no DOI
+yet: one comes with the first release. Please credit the source as well:
+
+- Digital Earth Africa, Monthly Normalised Difference Vegetation Index (NDVI)
+  Anomaly and NDVI Climatology. https://www.digitalearthafrica.org
+- Contains modified Copernicus Sentinel data, and Landsat data courtesy of the U.S.
+  Geological Survey.

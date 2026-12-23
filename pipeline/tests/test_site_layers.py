@@ -1,0 +1,556 @@
+"""What goes out with the site, and what must not.
+
+site_layers.py runs before every deployment, with nobody watching. When
+something is wrong it may leave a layer out, or put up an older one that says
+how old it is. It may not put up a layer under a legend, a date or a name that
+is not its own.
+
+Light tier: the layer here is a stand-in, and so are its tiles. They come from
+fakes.fake_pmtiles, with the legend that the manifest of the day describes.
+geo/test_site_layers_make.py has the real tiler. `desk.deploy()` is one
+deployment: a fresh checkout, a run of site_layers.py, and then the site is
+whatever that run made and nothing else, as it is on GitHub Pages.
+"""
+import hashlib
+import http.client
+import importlib
+import io
+import json
+import sys
+import types
+import urllib.error
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+import config as C
+import fakes
+import fields
+import palettes as P
+import publish
+import pytest
+import site_layers as S
+from jsonschema import Draft202012Validator, FormatChecker
+
+VEGETATION = "vegetation-anomaly"
+TERRAIN = "terrain-susceptibility"
+FLOOD = "flood-frequency"
+EXPOSURE = "population-exposure"
+
+SITE = "https://salone.test/SLMAP"
+INDEX = f"{SITE}/layers/index.json"
+TILES = f"{SITE}/layers/{VEGETATION}.pmtiles"
+
+COMMITTED = C.MANIFEST.read_bytes()
+
+
+def layer_of(m: dict, lid: str = VEGETATION) -> dict:
+    return next(l for l in m["layers"] if l["id"] == lid)
+
+
+class Answer(io.BytesIO):
+    def __init__(self, body: bytes):
+        super().__init__(body)
+        self.headers = {"Content-Length": str(len(body))}
+
+
+class Web:
+    """What is at each address: bytes, or the error that asking gives.
+    Anything else is a 404. web.py itself is the real one."""
+
+    def __init__(self):
+        self.at: dict[str, bytes | Exception] = {}
+        self.asked: list[str] = []
+
+    def urlopen(self, request, timeout):
+        url = request.full_url
+        self.asked.append(url)
+        found = self.at.get(url, status(404))
+        if isinstance(found, Exception):
+            raise found
+        return Answer(found)
+
+
+def status(code: int) -> Exception:
+    return urllib.error.HTTPError(SITE, code, "", {}, io.BytesIO())
+
+
+class FakeLayer:
+    """A layer's module: what it would be made from now, and how it goes."""
+
+    def __init__(self, month: str):
+        self.month = month
+        self.no_plan: Exception | None = None
+        self.no_build: Exception | None = None
+        #: What to say in the tiles in place of the truth.
+        self.tiles_say: dict = {}
+        self.planned = self.built = 0
+
+    def plan(self) -> fields.Plan:
+        self.planned += 1
+        if self.no_plan:
+            raise self.no_plan
+        return fields.Plan({"newest_month": self.month}, self.build)
+
+    def build(self, work: Path) -> fields.Field:
+        self.built += 1
+        if self.no_build:
+            raise self.no_build
+        return fields.Field(path=work / "field.tif", band="z", period=self.month,
+                            updated=f"{self.month}-28T06:00:00Z", credit="a credit")
+
+    def breaks(self, how: str, why: str = "the store is down"):
+        self.no_plan = self.no_build = None
+        setattr(self, how, OSError(why))
+
+
+@dataclass
+class Deployment:
+    code: int
+    manifest: dict
+    #: The manifest as it was in the checkout, and as this run left it.
+    before: bytes
+    after: bytes
+    public: Path
+    out: str
+    err: str
+
+    @property
+    def layer(self) -> dict:
+        return layer_of(self.manifest)
+
+    @property
+    def tiles(self) -> bytes | None:
+        path = self.public / S.FOLDER / f"{VEGETATION}.pmtiles"
+        return path.read_bytes() if path.exists() else None
+
+    @property
+    def index(self) -> dict:
+        return json.loads((self.public / S.FOLDER / S.INDEX).read_text())
+
+
+class Desk:
+    def __init__(self, root: Path, monkeypatch, capsys):
+        self.root, self.patch, self.capsys = root, monkeypatch, capsys
+        self.web = Web()
+        self.layers: dict[str, FakeLayer] = {}
+        self.runs = 0
+        #: Set, the runs share it, as they do on a laptop. A runner's is new.
+        self.work: Path | None = None
+        self.public: Path
+
+    def add(self, layer_id: str, month: str = "2026-10") -> FakeLayer:
+        layer, module = FakeLayer(month), types.ModuleType(f"fake_{len(self.layers)}")
+        module.plan = layer.plan
+        self.patch.setitem(sys.modules, module.__name__, module)
+        self.patch.setitem(S.LAYERS, layer_id, module.__name__)
+        self.layers[layer_id] = layer
+        return layer
+
+    def make(self, layer: dict, plan, recipe: str, work: Path) -> S.Made:
+        """site_layers.make, less the numbers and the tiler."""
+        field = plan.build(work)
+        says = {
+            "layer_id": layer["id"],
+            "render": P.render_contract(layer["palette"], layer["domain"]),
+            "unit": layer["unit"],
+            "period": field.period,
+            **self.layers[layer["id"]].tiles_say,
+        }
+        path = fakes.fake_pmtiles(work / f"{layer['id']}.pmtiles", source_sha256="cd" * 32, **says)
+        return S.Made(path, {
+            "recipe": recipe,
+            "period": field.period,
+            "updated": field.updated,
+            "sha256": publish.sha256_of(path),
+            "bytes": path.stat().st_size,
+        })
+
+    def checkout(self, edit=None) -> bytes:
+        """The repository as it is committed, with `edit` made to its manifest."""
+        self.runs += 1
+        here = self.root / f"run-{self.runs}"
+        self.public = here / "public"
+        self.public.mkdir(parents=True)
+        body = COMMITTED
+        if edit:
+            manifest = json.loads(COMMITTED)
+            edit(manifest)
+            body = json.dumps(manifest).encode()
+        (here / "manifest.json").write_bytes(body)
+        self.patch.setattr(C, "MANIFEST", here / "manifest.json")
+        self.patch.setattr(C, "WORK", self.work or here / "work")
+        return body
+
+    def deploy(self, *argv: str, edit=None) -> Deployment:
+        before = self.checkout(edit)
+        self.web.asked.clear()
+        self.capsys.readouterr()
+        code = S.main(["--site", SITE, "--public", str(self.public), *argv])
+        if code == 0:
+            folder = self.public / S.FOLDER
+            self.web.at = {f"{SITE}/{S.FOLDER}/{f.name}": f.read_bytes() for f in folder.iterdir()}
+        after = C.MANIFEST.read_bytes()
+        said = self.capsys.readouterr()
+        return Deployment(code, json.loads(after), before, after, self.public, said.out, said.err)
+
+
+@pytest.fixture
+def desk(tmp_path, monkeypatch, capsys):
+    d = Desk(tmp_path, monkeypatch, capsys)
+    methods = tmp_path / "docs" / "methods"
+    methods.mkdir(parents=True)
+    for layer in json.loads(COMMITTED)["layers"]:
+        (methods / f"{layer['methods']}.md").write_text("# A finished page\n")
+    monkeypatch.setattr(C, "ROOT", tmp_path)
+    monkeypatch.setattr(S, "LAYERS", {})
+    monkeypatch.setattr(S, "make", d.make)
+    monkeypatch.setattr(S.web.urllib.request, "urlopen", d.web.urlopen)
+    monkeypatch.setattr(S.web.time, "sleep", lambda seconds: None)
+    # In CI this is set, and then warnings are written another way.
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    return d
+
+
+@pytest.fixture
+def vegetation(desk) -> FakeLayer:
+    return desk.add(VEGETATION)
+
+
+def assert_left_out(d: Deployment, layer_id: str = VEGETATION):
+    """The site goes out without the layer, and the run says why."""
+    assert d.code == 0
+    assert layer_of(d.manifest, layer_id)["status"] == "pending"
+    assert layer_of(d.manifest, layer_id)["url"] is None
+    assert layer_id not in d.index
+    assert not (d.public / S.FOLDER / f"{layer_id}.pmtiles").exists()
+    assert "  ! " in d.err
+
+
+def assert_valid(m: dict, schema: dict):
+    checker = Draft202012Validator(schema, format_checker=FormatChecker())
+    assert [e.message for e in checker.iter_errors(m)] == []
+
+
+# --- the first deployment ----------------------------------------------------------
+
+
+def test_the_first_deployment_makes_the_layer(desk, vegetation, schema):
+    d = desk.deploy()
+    assert d.code == 0
+    assert vegetation.built == 1
+    assert d.layer["url"] == TILES
+    assert d.layer["status"] == "ready"
+    assert d.layer["updated"] == "2026-10-28T06:00:00Z"
+    assert d.layer["period"] == "2026-10"
+    assert datetime.fromisoformat(d.manifest["generated"]).tzinfo is not None
+    assert_valid(d.manifest, schema)
+
+    entry = d.index[VEGETATION]
+    assert entry["sha256"] == hashlib.sha256(d.tiles).hexdigest()
+    assert entry["bytes"] == len(d.tiles)
+    assert (entry["period"], entry["updated"]) == ("2026-10", d.layer["updated"])
+
+
+def test_nothing_else_in_the_manifest_changes(desk, vegetation):
+    d = desk.deploy()
+    was, now = json.loads(d.before), d.manifest
+    for m in (was, now):
+        del m["generated"]
+        for key in ("url", "status", "updated", "period"):
+            layer_of(m).pop(key, None)
+    assert now == was
+
+
+@pytest.mark.parametrize("index", [
+    status(503),
+    b"<!doctype html><title>Not found</title>",
+    b"[]",
+    # What web.get raises when the connection drops half way, every time.
+    http.client.IncompleteRead(b'{"vegetation-', 300),
+], ids=["503", "not json", "not an index", "cut short"])
+def test_a_site_that_cannot_say_what_it_has_is_taken_to_have_nothing(desk, vegetation, index):
+    desk.web.at[INDEX] = index
+    d = desk.deploy()
+    assert d.code == 0
+    assert d.layer["status"] == "ready"
+    assert vegetation.built == 1
+
+
+# --- the second one ----------------------------------------------------------------
+
+
+def test_what_has_not_changed_is_taken_from_the_site(desk, vegetation):
+    first = desk.deploy()
+    second = desk.deploy()
+    assert vegetation.built == 1
+    assert TILES in desk.web.asked
+    assert second.tiles == first.tiles
+    assert second.layer == first.layer
+    assert second.index == first.index
+    assert second.err == ""
+
+
+def new_month(desk, monkeypatch):
+    desk.layers[VEGETATION].month = "2026-11"
+
+
+def new_tiler(desk, monkeypatch):
+    monkeypatch.setattr(C, "RASTER_PACKAGER_VERSION", C.RASTER_PACKAGER_VERSION + 1)
+
+
+def legend(**change):
+    return lambda desk, monkeypatch: lambda m: layer_of(m).update(change)
+
+
+@pytest.mark.parametrize("change", [
+    new_month,
+    new_tiler,
+    legend(domain=[-3, 3]),
+    legend(palette="terrain"),
+    legend(unit="standard deviations"),
+], ids=["recipe", "tiler", "domain", "palette", "unit"])
+def test_what_has_changed_is_made_again(desk, vegetation, monkeypatch, change):
+    first = desk.deploy()
+    second = desk.deploy(edit=change(desk, monkeypatch))
+    assert vegetation.built == 2
+    assert TILES not in desk.web.asked
+    assert second.index[VEGETATION]["recipe"] != first.index[VEGETATION]["recipe"]
+    assert second.layer["status"] == "ready"
+
+
+def test_it_is_made_again_when_asked(desk, vegetation):
+    desk.deploy()
+    assert desk.deploy("--rebuild").code == 0
+    assert vegetation.built == 2
+
+
+# --- when it cannot be made ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["no_plan", "no_build"])
+def test_the_sites_copy_stays_up_under_its_own_month(desk, vegetation, how, schema):
+    october = desk.deploy()
+    vegetation.month = "2026-11"
+    vegetation.breaks(how)
+    d = desk.deploy()
+    assert d.code == 0
+    assert d.tiles == october.tiles
+    assert d.layer == october.layer
+    assert d.layer["period"] == "2026-10"
+    assert_valid(d.manifest, schema)
+    assert "the copy from 2026-10 stays up" in d.err
+    assert "the store is down" in d.err
+
+    # The index still says October's recipe, so the next run tries again.
+    assert d.index == october.index
+    vegetation.no_plan = vegetation.no_build = None
+    assert desk.deploy().layer["period"] == "2026-11"
+
+
+@pytest.mark.parametrize("how", ["no_plan", "no_build"])
+def test_with_no_copy_the_site_goes_out_without_it(desk, vegetation, how):
+    vegetation.breaks(how)
+    d = desk.deploy()
+    assert_left_out(d)
+    assert d.after == d.before
+    assert d.index == {}
+
+
+def test_a_copy_in_an_old_legend_does_not_stay_up(desk, vegetation):
+    """Yesterday's colours beside today's legend would be read wrongly."""
+    desk.deploy()
+    vegetation.breaks("no_build")
+    d = desk.deploy(edit=lambda m: layer_of(m).update(domain=[-3, 3]))
+    assert TILES in desk.web.asked
+    assert_left_out(d)
+
+
+def test_one_layer_that_fails_does_not_keep_back_the_next(desk):
+    terrain, vegetation = desk.add(TERRAIN, "2021"), desk.add(VEGETATION)
+    terrain.breaks("no_build")
+    d = desk.deploy(edit=lambda m: layer_of(m, TERRAIN).update(citation="a citation"))
+    assert (terrain.built, vegetation.built) == (1, 1)
+    assert_left_out(d, TERRAIN)
+    assert d.layer["status"] == "ready"
+    assert set(d.index) == {VEGETATION}
+
+
+def test_what_an_earlier_run_left_behind_does_not_go_out(desk, vegetation, monkeypatch):
+    vegetation.breaks("no_build")
+    checkout = desk.checkout
+
+    def with_leftovers(edit=None):
+        before = checkout(edit)
+        (desk.public / S.FOLDER).mkdir()
+        (desk.public / S.FOLDER / f"{VEGETATION}.pmtiles").write_bytes(b"from last week")
+        return before
+
+    monkeypatch.setattr(desk, "checkout", with_leftovers)
+    assert_left_out(desk.deploy())
+
+
+def test_on_github_a_warning_is_one_line_that_it_will_show(desk, vegetation, monkeypatch):
+    """GitHub reads a warning up to the end of the line, and shows no more."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    vegetation.breaks("no_build", why="the store is down\nand so is the other one")
+    [line] = [l for l in desk.deploy().out.splitlines() if l.startswith("::warning")]
+    assert line.startswith(f"::warning title=Layer {VEGETATION}::")
+    assert line.endswith("the store is down and so is the other one")
+
+
+# --- a copy that is not the one in the index -------------------------------------------
+
+
+def another_file(desk) -> bytes:
+    """Good tiles in the right legend, so that only the digest tells."""
+    layer = layer_of(json.loads(COMMITTED))
+    return fakes.fake_pmtiles(
+        desk.root / "another.pmtiles", layer_id=VEGETATION, unit=layer["unit"], period="2025-03",
+        render=P.render_contract(layer["palette"], layer["domain"]), source_sha256="ab" * 32,
+    ).read_bytes()
+
+
+def test_a_copy_that_is_another_file_is_made_again(desk, vegetation):
+    first = desk.deploy()
+    desk.web.at[TILES] = another_file(desk)
+    d = desk.deploy()
+    assert vegetation.built == 2
+    assert d.tiles == first.tiles
+
+
+def test_a_copy_that_is_another_file_does_not_stay_up(desk, vegetation):
+    desk.deploy()
+    desk.web.at[TILES] = another_file(desk)
+    vegetation.month = "2026-11"
+    vegetation.breaks("no_build")
+    d = desk.deploy()
+    assert TILES in desk.web.asked
+    assert_left_out(d)
+
+
+def test_an_older_copy_on_this_disk_is_not_taken_for_the_sites(desk, vegetation):
+    """On a laptop the work folder is there from the last run. What it holds
+    may be September, when the site has October by now."""
+    desk.work = desk.root / "work"
+    vegetation.month = "2026-09"
+    september = desk.deploy()
+    assert desk.deploy().tiles == september.tiles  # the site's copy, by way of the work folder
+
+    vegetation.month = "2026-10"
+    october = desk.deploy()
+    d = desk.deploy()
+    assert d.layer["period"] == "2026-10"
+    assert d.tiles == october.tiles, "September's tiles went out as October's"
+
+
+# --- what may not go out ----------------------------------------------------------------
+
+
+def unfinished_page():
+    page = C.ROOT / "docs" / "methods" / f"{VEGETATION}.md"
+    page.write_text("# Vegetation\n\n## Validation\n\nTO BE WRITTEN\n")
+
+
+def no_citation():
+    return lambda m: layer_of(m).update(citation=None)
+
+
+@pytest.mark.parametrize("on_the_site", [False, True])
+@pytest.mark.parametrize("why,says", [
+    (unfinished_page, "TO BE WRITTEN"),
+    (no_citation, "no citation"),
+])
+def test_a_layer_that_has_not_earned_it_is_held_back(desk, vegetation, on_the_site, why, says):
+    """Whether or not the site has it already. It is not even asked for."""
+    if on_the_site:
+        desk.deploy()
+    planned, built = vegetation.planned, vegetation.built
+    d = desk.deploy(edit=why())
+    assert (vegetation.planned, vegetation.built) == (planned, built)
+    assert desk.web.asked == [INDEX]
+    assert_left_out(d)
+    assert "Held back" in d.err and says in d.err
+
+
+@pytest.mark.parametrize("say", [
+    {"render": P.render_contract("diverging", [-3, 3])},
+    {"render": P.render_contract("terrain", [-2, 2])},
+    {"unit": "% of observations"},
+    {"layer_id": TERRAIN},
+], ids=["domain", "palette", "unit", "layer"])
+def test_tiles_made_for_another_legend_are_refused(desk, vegetation, say):
+    """The tiler takes the legend from the manifest, so this is a fault in the
+    code and not in the data. The layer stays off the site, whatever becomes of
+    the others."""
+    vegetation.tiles_say = say
+    d = desk.deploy()
+    assert_left_out(d)
+    assert d.after == d.before
+    assert "tiles were rendered" in d.err
+
+
+def test_a_manifest_that_breaks_the_schema_is_not_written(desk, vegetation):
+    vegetation.month = "October"
+    d = desk.deploy()
+    assert d.code == 3
+    assert d.after == d.before
+    assert not (d.public / S.FOLDER / S.INDEX).exists()
+
+
+@pytest.mark.parametrize("site", ["", "/SLMAP", "salone.test/SLMAP"])
+def test_a_site_without_a_full_address_is_refused(desk, vegetation, site):
+    desk.checkout()
+    with pytest.raises(SystemExit) as e:
+        S.main(["--site", site, "--public", str(desk.public)])
+    assert e.value.code == 2
+    assert C.MANIFEST.read_bytes() == COMMITTED
+    assert vegetation.planned == 0
+
+
+# --- which layers it can make -------------------------------------------------------------
+
+
+def test_flood_and_people_are_not_layers_it_makes(tmp_path):
+    """Flood frequency is to be checked against Freetown before anybody sees
+    it, and the people in the flood zone are counted from it. ROADMAP 3.7, 5.1."""
+    assert FLOOD not in S.LAYERS
+    assert EXPOSURE not in S.LAYERS
+    for layer_id in (FLOOD, EXPOSURE):
+        with pytest.raises(SystemExit) as e:
+            S.main(["--site", SITE, "--public", str(tmp_path), "--only", layer_id])
+        assert e.value.code == 2
+
+
+def test_the_layers_it_does_not_make_stay_as_they_were(desk, vegetation):
+    d = desk.deploy()
+    was = json.loads(d.before)
+    for layer_id in (FLOOD, EXPOSURE):
+        assert layer_of(d.manifest, layer_id) == layer_of(was, layer_id)
+        assert layer_of(d.manifest, layer_id)["status"] == "pending"
+
+
+def test_people_in_the_flood_zone_could_not_be_made_even_if_it_were_listed(desk):
+    """With a module, a citation and a finished page, there is still no way
+    from here to a count of people: only a layer with a legend can be made."""
+    people = desk.add(EXPOSURE, "2026")
+    d = desk.deploy(edit=lambda m: layer_of(m, EXPOSURE).update(citation="a citation"))
+    assert people.built == 0
+    assert_left_out(d, EXPOSURE)
+
+
+def test_every_layer_it_makes_is_in_the_manifest_and_has_a_plan(manifest):
+    """A name that is in one and not in the other is passed over in silence."""
+    assert set(S.LAYERS) <= {l["id"] for l in manifest["layers"]}
+    for module in S.LAYERS.values():
+        assert callable(importlib.import_module(module).plan)
+
+
+def test_in_the_repository_no_layer_has_been_made(manifest):
+    """The manifest that site_layers.py writes is for the build that follows it.
+    Committed by mistake, it would promise tiles that nobody has made."""
+    for layer in manifest["layers"]:
+        assert layer["status"] == "pending", layer["id"]
+        assert layer["url"] is None, layer["id"]
+        assert layer["updated"] is None, layer["id"]
+        assert "period" not in layer, layer["id"]

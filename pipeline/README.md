@@ -11,7 +11,10 @@ pip install -r pipeline/requirements.txt
 |---|---|---|
 | `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
 | `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
-| `vegetation/ndvi_anomaly.py` | NDVI z-score vs seasonal baseline | drafted, build after cron proven |
+| `vegetation/anomaly.py` | is it greener or browner than is usual for the month, from Digital Earth Africa | **works**, needs numpy and rasterio |
+| `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |
+| `site_layers.py` | makes those two and puts them on the site, in the Pages workflow | **works** |
+| `rastertiles.py` | a layer's numbers to tiles in the colours of its legend | **works** |
 | `exposure/zonal.py` | People in the flood zone | deliberately unimplemented |
 | `places/build_gazetteer.py` | the places the search box knows, from OpenStreetMap and COD-AB | **works, stdlib only** |
 | `basemap/cut_basemap.py` | the background map, cut out of Protomaps' daily map of the world | **works, stdlib only** |
@@ -41,6 +44,24 @@ For Actions, use a service account key in `GEE_SERVICE_ACCOUNT_KEY` — never
 commit it. `.gitignore` covers `*-service-account.json`, `*-key.json`,
 `gee-key.json` and `.env`, and the repository has GitHub secret scanning with
 push protection enabled so this is enforced rather than merely documented.
+
+## The layers that need no account
+
+```bash
+pip install --require-hashes -r pipeline/requirements-flood.txt   # Python 3.11, Linux
+python pipeline/site_layers.py --site https://moseskolleh.github.io/SLMAP
+```
+
+This is what the Pages workflow runs. It asks what each layer would be made from
+today, takes the site's own copy when that has not changed, and otherwise makes
+the layer: `--only vegetation-anomaly` for one of them, `--rebuild` to make it in
+any case. The tiles go to `apps/web/public/layers/`, and it marks the layers as
+ready in `data/manifest.json`. **Do not commit that**: in the repository a layer
+is `pending`, because the repository does not hold it.
+
+To add a layer, write a module with a `plan()` (see `fields.py`), and give it a
+line in `LAYERS`. `deafrica.py` reads anything that Digital Earth Africa
+publishes, for the country, without an account.
 
 ## Every threshold lives in config.py
 

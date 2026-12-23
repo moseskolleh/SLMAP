@@ -7,7 +7,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { card, expect, found, openMap, searchBox, test } from "./fixtures";
+import { card, expect, found, openMap, readyLayer, searchBox, test } from "./fixtures";
 
 async function check(page: Page, what: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -54,6 +54,19 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("the map, over the satellite pictures", async ({ page }) => {
       await openMap(page, "?bg=hybrid");
       await check(page, "over the pictures");
+    });
+
+    test("the map, with a layer of data on it", async ({ page }) => {
+      await readyLayer(page);
+      await openMap(page, "?layer=vegetation-anomaly");
+      const legend = page.locator(".legend");
+      await expect(legend).toBeVisible();
+      await check(page, "a layer");
+      await legend.getByText("Where there is no colour", { exact: true }).click();
+      await check(page, "a layer, and what it means where there is none of it");
+      await openMap(page, "embed/?layer=vegetation-anomaly");
+      await expect(legend).toBeVisible();
+      await check(page, "a layer in a frame");
     });
 
     test("the map, with a chiefdom chosen, in Krio", async ({ page }) => {

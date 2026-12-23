@@ -332,7 +332,9 @@ describe("layer lookup", () => {
     expect(getLayer(bundledManifest, "nope")).toBeUndefined();
   });
 
-  it("reports no ready layers, because none has shipped", () => {
+  it("reports no ready layers: they are made before a deployment, and not committed", () => {
+    // pipeline/site_layers.py writes them into data/manifest.json. After a run
+    // of it on your own machine this fails, until the file is as it was.
     expect(readyLayers(bundledManifest)).toEqual([]);
   });
 });

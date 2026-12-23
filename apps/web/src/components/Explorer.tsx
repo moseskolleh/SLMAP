@@ -15,7 +15,7 @@ import SearchBox from "./SearchBox";
 import ShareButton from "./ShareButton";
 import { withBase } from "@/lib/base-path";
 import { LANGS, tr, type Lang } from "@/lib/i18n";
-import type { ResolvedManifest } from "@/lib/manifest";
+import { bundledManifest, type Layer, type ResolvedManifest } from "@/lib/manifest";
 import { BUNDLED, ManifestProvider } from "@/lib/manifest-context";
 import { ZOOM, type Place } from "@/lib/places";
 import { createSearch, type Hit } from "@/lib/search";
@@ -47,6 +47,10 @@ function savedLang(): Lang | null {
     return null; // storage is blocked; the choice just does not outlive the page
   }
 }
+
+/** The layer, if it is one that may not be shown on a business's page. */
+const notForBusiness = (id: string | null): Layer | undefined =>
+  bundledManifest.layers.find((l) => l.id === id && l.commercialUse === false);
 
 const aim = (p: Place): Camera["to"] => ({ center: [p.lng, p.lat], zoom: ZOOM[p.kind] });
 
@@ -115,8 +119,12 @@ export default function Explorer({
     // A link that says nothing about language opens in the reader's own. In a
     // frame, whoever wrote the page around it has chosen.
     if (!sp.has("lang") && !embed) v.lang = savedLang() ?? v.lang;
-    // Not on a page that may be a business's: see lib/imagery.ts.
-    if (embed) v.background = "map";
+    // Not on a page that may be a business's: see lib/imagery.ts, and
+    // `commercialUse` in the manifest.
+    if (embed) {
+      v.background = "map";
+      if (notForBusiness(v.layer)) v.layer = null;
+    }
 
     const area = v.unit ? unitByCode.get(v.unit) : undefined;
     if (area) {
@@ -517,8 +525,12 @@ export default function Explorer({
             <div className="panel">
               <EmbedCode
                 lang={lang}
-                query={serialiseView({ ...view, background: "map" }, { position: positioned })}
+                query={serialiseView(
+                  { ...view, background: "map", layer: notForBusiness(view.layer) ? null : view.layer },
+                  { position: positioned },
+                )}
                 pictures={view.background !== "map"}
+                without={notForBusiness(view.layer)}
               />
             </div>
           </aside>

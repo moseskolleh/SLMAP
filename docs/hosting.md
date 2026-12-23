@@ -44,17 +44,13 @@ What a static site gives up, against the server deployment:
 | | Server (Vercel) | Static (GitHub Pages) |
 |---|---|---|
 | `/api/manifest` | re-fetches the published manifest hourly | fetched once, at build time |
-| New data from the pipeline | reaches readers within the hour | needs a rebuild: run the Pages workflow |
+| New data from the pipeline | reaches readers within the hour | needs a rebuild, which the Pages workflow does by itself once a month |
 | Link cards | one for the front page and one for each district, made at build time; `/api/og` draws one for any place on request | the same ones made at build time; no `/api/og` |
 | Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
 | Everything else: the map, district and methods pages, downloads, embed, offline use | the same | the same |
 
-The background map is served with the site: see [below](#the-background-map).
-
-None of that costs anything today: no data layer has shipped, and the CDN in
-`data/manifest.json` is still the placeholder. It starts to matter when the
-pipeline publishes on a schedule (ROADMAP 6.3): the publishing job must then
-dispatch the Pages workflow, or readers keep the manifest from the last build.
+The [background map](#the-background-map) and the [data layers](#the-data-layers)
+are served with the site.
 
 Two things the static build does that the server one does not need to:
 
@@ -89,6 +85,49 @@ zoom 15. The Pages workflow makes it before every build, with
   without an ETag it works, and is not kept for offline use.
 - **Once there is a bucket** (ROADMAP 2.2), `cut_basemap.py` without `--out` writes
   the file where `publish.py` looks for it.
+
+## The data layers
+
+There is no bucket yet (ROADMAP 2.2). Until there is, the layers are made by the
+Pages workflow and go out with the site, under `/layers/`.
+`pipeline/site_layers.py` does it, before every build:
+
+- **When nothing has changed, nothing is made.** The site keeps a list of what
+  each layer was made from, `/layers/index.json`. If that is still what it would
+  be made from today, the copy on the site is taken along. A push that has nothing
+  to do with a layer costs a download.
+- **A new month.** The workflow runs by itself on the 8th, a few days after Digital
+  Earth Africa has the last month out. When that month can be shown, the
+  vegetation is made again, which takes about two minutes.
+- **A changed setting**, in `config.py` or in the layer's legend, makes the layer
+  again at the next push. Low ground takes ten minutes or more.
+- **When the source cannot be reached**, the copy on the site stays up. The legend
+  names its month, so it does not pass for a newer one. With no copy the layer is
+  marked "Not built yet", and the run says so in a warning. The site goes out
+  either way.
+- **The repository does not know.** In `data/manifest.json` as committed, every
+  layer is `pending`. The workflow fills in what it has made, for that build. So
+  `npm run dev` on a laptop shows no layers, unless you make them:
+  `python pipeline/site_layers.py --site http://localhost:3000`, and do not commit
+  the change to the manifest.
+
+| | Size | From |
+|---|---|---|
+| Vegetation health, 90 m | 36 MB | 1.1 GB from Digital Earth Africa's bucket |
+| Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
+
+With the background map that is about 350 MB of the 1 GB a Pages site may have. A
+tile is some 30 KB, and a phone's screen shows four to eight.
+
+**Low ground is not in frames.** FABDEM may not be used commercially, and `/embed`
+is meant for newspapers, whose pages are commercial. The layer says so in the
+manifest, `"commercialUse": false`, and a frame that asks for it gets the map
+without it. The code for a frame says why.
+
+**GitHub stops the schedule** after sixty days without a commit in the repository,
+and sends a mail first (ROADMAP 10.1). The site stays up, with the month it had.
+Running the workflow by hand from the Actions tab brings it up to date, and the
+button to start the schedule again is there too.
 
 ## The satellite pictures
 

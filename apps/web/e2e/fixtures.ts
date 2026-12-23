@@ -1,6 +1,9 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
 import { GROUND, INK } from "../src/lib/basemap";
+import type { ResolvedManifest } from "../src/lib/manifest";
+import { PALETTES } from "../src/lib/palettes";
+import { smallLayer } from "./small-layer.mjs";
 
 /**
  * A page that can reach nothing but the site, and that fails its test when
@@ -73,4 +76,50 @@ export async function middle(page: Page): Promise<string> {
   return (
     { [water]: "sea", [GROUND.light.homes]: "houses", [land]: "no background" }[colour] ?? colour
   );
+}
+
+/** In the two ends of the legend: from afar all of it is the first, and close by
+ *  the square around Bo is the second. */
+const TILES = smallLayer(PALETTES.diverging[0], PALETTES.diverging[4]);
+
+/**
+ * A site on which a layer is ready, vegetation health if no other is named. In the repository it never is:
+ * pipeline/site_layers.py makes it before a deployment, and writes into the
+ * manifest what is written into it here. The tiles are the tests' own, under a
+ * name that no real layer has.
+ *
+ * What it returns says what becomes of the file: it is "there", the connection
+ * is "lost" on every read of it, it is "gone" from the server, or the reads of
+ * its tiles are lost and only its "index" comes.
+ */
+export async function readyLayer(page: Page, id = "vegetation-anomaly") {
+  const file: { is: "there" | "lost" | "gone" | "index" } = { is: "there" };
+  await page.route("**/api/manifest", async (route) => {
+    const resolved = (await (await route.fetch()).json()) as ResolvedManifest;
+    Object.assign(resolved.manifest.layers.find((l) => l.id === id)!, {
+      status: "ready",
+      url: new URL("../layers/of-the-tests.pmtiles", route.request().url()).href,
+      period: "2026-11",
+      updated: "2026-12-05T00:20:39Z",
+    });
+    await route.fulfill({ json: resolved });
+  });
+  await page.route("**/layers/of-the-tests.pmtiles", (route) => {
+    if (file.is === "lost") return route.abort("connectionreset");
+    if (file.is === "gone") return route.fulfill({ status: 404, body: "no such file" });
+    const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? "");
+    if (!range) return route.fulfill({ status: 400, body: "asked for all of it" });
+    if (file.is === "index" && range[1] !== "0") return route.abort("connectionreset");
+    const part = TILES.subarray(Number(range[1]), Number(range[2]) + 1);
+    return route.fulfill({
+      status: 206,
+      contentType: "application/octet-stream",
+      headers: {
+        "Content-Range": `bytes ${range[1]}-${Number(range[1]) + part.length - 1}/${TILES.length}`,
+        ETag: '"of-the-tests"',
+      },
+      body: part,
+    });
+  });
+  return file;
 }
