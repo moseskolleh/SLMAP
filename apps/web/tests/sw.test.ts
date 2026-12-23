@@ -81,11 +81,6 @@ describe("the harness itself", () => {
 });
 
 describe("what the worker handles", () => {
-  it("caches boundary GeoJSON — the thing most worth having offline", () => {
-    expect(route(`${ORIGIN}/api/boundaries/adm2.json`)).toBe("data");
-    expect(route(`${ORIGIN}/api/boundaries/adm3.json`)).toBe("data");
-  });
-
   it("caches the manifest, the outlines and the places the map draws from", () => {
     expect(route(`${ORIGIN}/api/manifest`)).toBe("data");
     expect(route(`${ORIGIN}/api/outlines/adm2.json`)).toBe("data");
@@ -118,13 +113,18 @@ describe("what the worker keeps its hands off", () => {
     // A range read is PMTiles. A 206 cannot be stored with Cache.put, and
     // pretending otherwise would silently drop every tile on the floor.
     expect(route(`${ORIGIN}/basemap.pmtiles`, { range: true })).toBe("pass");
-    expect(route(`${ORIGIN}/api/boundaries/adm2.json`, { range: true })).toBe("pass");
+    expect(route(`${ORIGIN}/api/outlines/adm2.json`, { range: true })).toBe("pass");
   });
 
   it("passes through anything that is not a GET", () => {
     for (const method of ["POST", "PUT", "DELETE", "HEAD"]) {
       expect(route(`${ORIGIN}/api/manifest`, { method })).toBe("pass");
     }
+  });
+
+  it("passes through the downloads, so that nobody is handed last year's file", () => {
+    expect(route(`${ORIGIN}/api/boundaries/adm2.json`)).toBe("pass");
+    expect(route(`${ORIGIN}/downloads/places-osm.csv`)).toBe("pass");
   });
 
   it("passes through other API routes, which are per-request", () => {
@@ -163,7 +163,7 @@ describe("a site served under a base path, as on GitHub Pages", () => {
 
   it("applies the same rules inside the base", () => {
     expect(at("/SLMAP/api/manifest")).toBe("data");
-    expect(at("/SLMAP/api/boundaries/adm2.json")).toBe("data");
+    expect(at("/SLMAP/api/outlines/adm2.json")).toBe("data");
     expect(at("/SLMAP/_next/static/chunks/main.js")).toBe("shell");
     expect(at("/SLMAP/?place=kroo-bay", { mode: "navigate" })).toBe("navigate");
     expect(at("/SLMAP", { mode: "navigate" })).toBe("navigate");

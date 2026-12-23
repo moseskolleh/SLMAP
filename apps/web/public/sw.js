@@ -11,7 +11,9 @@
  *   /_next/static/*         the saved copy: the name changes with the content
  *   other scripts, images   the saved copy, refreshed behind it
  *   /api/manifest, outlines,
- *   places, boundaries      the saved copy, refreshed behind it
+ *   places                  the saved copy, refreshed behind it
+ *   downloads               not handled: whoever takes a file away to work with
+ *                           wants today's, and not the one from last time
  *
  * What is NOT kept: the background map. Its tiles are HTTP range requests to
  * another site. A 206 response cannot be stored with Cache.put, which rejects
@@ -94,9 +96,9 @@ function routeFor(rawUrl, req = {}) {
 
   if (req.mode === "navigate") return "navigate";
 
-  if (/^\/api\/(boundaries|outlines)\//.test(path)) return "data";
+  if (path.startsWith("/api/outlines/")) return "data";
   if (path === "/api/manifest" || path === "/api/places.json") return "data";
-  // Anything else server-rendered per request stays live.
+  // The boundary files, which are downloads, and what is drawn per request.
   if (path.startsWith("/api/")) return "pass";
 
   if (path.startsWith("/_next/") || /\.(css|js|woff2?|png|svg|ico)$/.test(path)) {
