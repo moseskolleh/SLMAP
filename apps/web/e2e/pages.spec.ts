@@ -85,6 +85,16 @@ test("the districts lead from the map to a page and back to the map", async ({ p
   await expect(page.locator(".pin")).toBeVisible();
 });
 
+test("a link asks for the page, and depends on nothing else", async ({ page }) => {
+  // Next's own links ask for what is new on the page, a file that ends in
+  // .txt. When it was lost on the way, that file is where they led.
+  await page.route(/\.txt/, (route) => route.abort());
+  await openMap(page);
+  await page.getByRole("link", { name: "About this site" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("About Salone Watch");
+  await expect(page).toHaveURL(/\/about\/$/);
+});
+
 test("a district on the drawing can be pressed", async ({ page }) => {
   await page.goto("./districts/");
   // The middle of its name, which is over it and must not be in the way.
