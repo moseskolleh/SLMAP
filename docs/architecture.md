@@ -31,6 +31,7 @@ built yet instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
+| Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |
 | Tile serving | Cloudflare R2 + PMTiles | Range requests, no tile server, $0 egress |
@@ -51,11 +52,8 @@ A PMTiles read is an HTTP Range request, and the response is `206 Partial
 Content`. **The Cache API refuses to store a 206** — `Cache.put` rejects it
 outright. Tiles do not cache cleanly in a service worker; they need a byte-range
 key and a reconstructed 200, which is possible but is not what "cleanly" means.
-On top of that, the basemap is currently a cross-origin public demo bucket, so
-the response is opaque: its status cannot be read and caching it can pin a
-failure in place with nothing able to detect it.
 
-`apps/web/public/sw.js` therefore keeps the half that can be kept, and says so:
+So there are two halves. `apps/web/public/sw.js` keeps what is fetched whole:
 
 | What | Strategy |
 |---|---|
@@ -66,11 +64,26 @@ failure in place with nothing able to detect it.
 | Downloads | not touched: whoever takes a file away wants today's |
 | Any other site, any range request, anything but a GET | passed straight through |
 
+The page itself keeps the background map, in `apps/web/src/lib/tiles.ts`. It has
+the bytes in hand, on a first visit too, when there is no worker yet. Each part
+is stored as an answer of its own, under its byte range, with the ETag of the
+file it came from:
+
+- A part that is kept is not asked for again. Only the start of the file is, on
+  every visit and behind the kept one, to see whether the ETag is still the same.
+  When it is not, all that was kept goes: a part is of no use with the index of
+  another file.
+- Five hundred parts stay, about ten megabytes, and make room in the order in
+  which they were last used.
+- The two tiles that show the whole country are read on the first visit,
+  whatever was opened, unless the reader has asked to save data. Where a closer
+  tile was never seen, the map draws from those.
+
 So after one visit the map opens with no connection at all: districts, towns,
-search, and every page already read. The background tiles are missing, the map
-draws the towns itself instead, and a notice says why. Revisit range caching
-once the background is on our own domain (ROADMAP 2.1, 2.2): then the response
-can be read, and a cache keyed on ranges becomes worth writing.
+search, every page already read, and the background as far as it was looked at.
+None of this is done for a map in somebody else's page, or for data layers, of
+which there are none yet: whether last month's flood map may be shown without a
+connection, and how it should say so, is to be decided with the first of them.
 
 Rasters that never change (terrain, historical flood frequency) get pre-rendered
 to raster PMTiles. Rasters that update (vegetation anomaly) stay as COGs and are

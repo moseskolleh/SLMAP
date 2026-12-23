@@ -10,12 +10,12 @@ for the public and the press, versioned and citable for research.
 > ahead of the code, which is the right way round. Phase 0 of the roadmap is
 > done — the build works, CI runs on every commit, and there are tests — but
 > **no data layer has shipped yet** (all four are `pending`). What can be used
-> today is what they will be drawn on: the sixteen districts, a search over
-> 8,000 towns and villages, a page for each district, and the files behind
-> them to download. Provinces and districts are current, so per-district
-> statistics are unblocked; chiefdoms are still pre-2017 and stay blocked. Read
-> [`ROADMAP.md`](ROADMAP.md) before starting work — it lists every known defect
-> and the order to fix them in.
+> today is what they will be drawn on: a map of the country down to its houses,
+> the sixteen districts, a search over 8,000 towns and villages, a page for
+> each district, and the files behind them to download. Provinces and districts
+> are current, so per-district statistics are unblocked; chiefdoms are still
+> pre-2017 and stay blocked. Read [`ROADMAP.md`](ROADMAP.md) before starting
+> work — it lists every known defect and the order to fix them in.
 
 **Not a hydraulic model.** This publishes *observed* flooding — where satellites
 have actually seen water — plus terrain susceptibility and vegetation anomaly.
@@ -90,12 +90,15 @@ cd slmap
 cd apps/web
 cp .env.example .env.local   # every variable in it is optional
 npm install
+npm run basemap              # once: the background map, about 100 MB
 npm run dev                  # http://localhost:3000 — works today
 ```
 
-`npm run dev` works and renders a live map of Sierra Leone with no cloud account
-configured: the basemap falls back to the Protomaps public demo bucket until you
-publish your own.
+None of it needs a cloud account. `npm run basemap` cuts Sierra Leone out of the
+map of the world that [Protomaps](https://protomaps.com) makes from
+OpenStreetMap every day, and puts it in `public/`, where the app finds it. It
+takes some ten seconds and needs Python 3.11, nothing else. Without it the map
+draws the districts and the towns by itself.
 
 ```bash
 npm run typecheck    # tsc --noEmit
@@ -109,19 +112,24 @@ The same app builds as plain files for GitHub Pages, which
 push to `main`:
 
 ```bash
-NEXT_PUBLIC_BASE_PATH=/SLMAP npm run build:pages   # writes out/
-NEXT_PUBLIC_BASE_PATH=/SLMAP npm run check:export  # every file there, every link leading somewhere, nothing too heavy
+export NEXT_PUBLIC_BASE_PATH=/SLMAP
+export NEXT_PUBLIC_BASEMAP_URL=/SLMAP/sierra-leone-basemap.pmtiles
+npm run build:pages    # writes out/
+npm run check:export   # every file there, every link leading somewhere, nothing too heavy
 ```
 
 The browser tests run on that export, on a computer's screen and on a phone's:
 
 ```bash
-npx playwright install --only-shell chromium       # once
-NEXT_PUBLIC_BASE_PATH=/SLMAP npm run e2e
+npx playwright install --only-shell chromium   # once
+npm run e2e
 ```
 
-They reach nothing outside your machine, so they pass on a train. After
-changing a Krio phrase, `npm run krio-sheet` writes the review sheet again.
+They reach nothing outside your machine, so they pass on a train. For a
+background they bring a map of a kilobyte, which is why the build has to be told
+that there will be one: that is the second line above.
+
+After changing a Krio phrase, `npm run krio-sheet` writes the review sheet again.
 
 What a static site does without is in
 [`docs/hosting.md`](docs/hosting.md#github-pages).
@@ -182,12 +190,12 @@ Verified by running it, not by reading it:
 | The map in somebody else's page, at `/embed` | ✅ the code for it is under the map's panel |
 | Keyboard, screen reader, contrast | ✅ no axe violations on any kind of page, light or dark — not yet tried with a real screen reader |
 | Mobile layout, touch targets, reduced motion | ✅ — not yet tested on a real handset |
-| Offline | ✅ after one visit: the map with districts, towns and search, and every page already read; background tiles are not kept, and the app says so |
+| Offline | ✅ after one visit: the map with districts, towns and search, every page already read, and what was looked at of the background map — [`docs/architecture.md`](docs/architecture.md#what-the-offline-story-actually-is) |
 | `/api/manifest` | ✅ serves the published manifest, falls back to the committed copy |
 | Place search | ✅ 8,775 places from OpenStreetMap and COD-AB, forgiving about spelling — [`docs/methods/places.md`](docs/methods/places.md) |
 | `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation, and any release that renumbers the units |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
-| Basemap | ⚠ Protomaps public demo planet — ROADMAP **2.1** |
+| Background map | ✅ Sierra Leone to zoom 15, cut out of Protomaps' daily map of the world at every deployment and served with the site — [`docs/hosting.md`](docs/hosting.md#the-background-map) |
 | `flood/wofs.py`, `vegetation/ndvi_anomaly.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5, 6.1, 6.2) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |

@@ -14,6 +14,7 @@ pip install -r pipeline/requirements.txt
 | `vegetation/ndvi_anomaly.py` | NDVI z-score vs seasonal baseline | drafted, build after cron proven |
 | `exposure/zonal.py` | People in the flood zone | deliberately unimplemented |
 | `places/build_gazetteer.py` | the places the search box knows, from OpenStreetMap and COD-AB | **works, stdlib only** |
+| `basemap/cut_basemap.py` | the background map, cut out of Protomaps' daily map of the world | **works, stdlib only** |
 | `publish.py` | uploads pipeline/out/ to R2, writes + publishes the manifest | **works** |
 
 `exposure/zonal.py` raises `NotImplementedError` on purpose. It produces the

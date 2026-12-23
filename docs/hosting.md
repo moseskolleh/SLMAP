@@ -43,6 +43,8 @@ What a static site gives up, against the server deployment:
 | Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
 | Everything else: the map, district and methods pages, downloads, embed, offline use | the same | the same |
 
+The background map is served with the site: see [below](#the-background-map).
+
 None of that costs anything today: no data layer has shipped, and the CDN in
 `data/manifest.json` is still the placeholder. It starts to matter when the
 pipeline publishes on a schedule (ROADMAP 6.3): the publishing job must then
@@ -59,6 +61,28 @@ Two things the static build does that the server one does not need to:
   `<owner>.github.io`, so they share cookies, storage and the service worker's
   Cache Storage. `public/sw.js` therefore touches only URLs under its own base
   and deletes only caches named `slmap-*`.
+
+## The background map
+
+One PMTiles file, `sierra-leone-basemap.pmtiles`: 97 MB, all of Sierra Leone to
+zoom 15. The Pages workflow makes it before every build, with
+`pipeline/basemap/cut_basemap.py`, and it goes out with the site.
+
+- **How old it is.** As old as the last deployment. Running the Pages workflow by
+  hand, from the Actions tab, makes a new one of that day.
+- **When Protomaps cannot be reached**, the copy that the site already has is
+  carried over. If that fails too the site is published without a background map,
+  the run says so in a warning, and the map draws the districts and the towns by
+  itself.
+- **What it weighs.** Of the 1 GB a Pages site may have, a tenth. A reader fetches
+  70 to 300 KB of it for a view, and keeps that. The 100 GB a month that Pages is
+  meant to send are more than 300,000 such views.
+- **On a server instead of Pages**, run `npm run basemap` before the build, or put
+  the file somewhere else and name it in `NEXT_PUBLIC_BASEMAP_URL`. That place has
+  to answer range requests, and to send `ETag` and expose it to other origins:
+  without an ETag it works, and is not kept for offline use.
+- **Once there is a bucket** (ROADMAP 2.2), `cut_basemap.py` without `--out` writes
+  the file where `publish.py` looks for it.
 
 ## The egress rule
 

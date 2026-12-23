@@ -276,7 +276,7 @@ Referenced across the code, documented nowhere:
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | `app/layout.tsx`, `lib/url-state.ts` | OG `metadataBase`, share URLs |
 | `NEXT_PUBLIC_CDN_BASE` | `lib/manifest.ts` | overrides manifest `cdn` |
-| `NEXT_PUBLIC_BASEMAP_URL` | `lib/manifest.ts` | own basemap vs Protomaps demo |
+| `NEXT_PUBLIC_BASEMAP_URL` | `next.config.mjs`, `lib/manifest.ts` | the background map, when it is not in `public/` |
 | `R2_BUCKET`, `R2_ENDPOINT`, `CDN_BASE` | `pipeline/config.py` | object storage |
 | `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
 | `GCS_STAGING_BUCKET` | `pipeline/config.py` | Earth Engine export staging (GCS), added with 3.2 |
@@ -469,7 +469,25 @@ Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 Per `docs/architecture.md`: *"Basemap + admin boundaries + search. Proves the
 shell."* Most of this is built; it needs real data underneath it.
 
-### 2.1 🔧 Build a Sierra Leone basemap
+### 2.1 🔧 Build a Sierra Leone basemap ✅
+
+> **Done.** The demo bucket below was taken away, and for as long as the site
+> depended on it readers had a grey rectangle for a map.
+> `pipeline/basemap/cut_basemap.py` now cuts Sierra Leone out of the map of the
+> world that Protomaps makes from OpenStreetMap every day: 113,779 tiles to zoom
+> 15, 97 MB, in some ten seconds, with nothing but Python. Those are the tiles
+> planetiler would have drawn, so there was no need to draw them again. The
+> Pages workflow does this before every build and serves the file with the site,
+> and when no build can be had it carries over the copy that the site has. The
+> style in `lib/basemap.ts` is written for what goes on top of it: pale land,
+> grey water, the names people find their way by, and no borders but the
+> government's. **Known gap:** OpenStreetMap is uneven. Freetown has its
+> houses one by one, but of the 8,640 villages and hamlets in
+> `data/places-osm.json`, 3,864 had no house drawn within 500 metres on
+> 22 December 2026. So nothing may be counted from this map, people least of
+> all (Phase 5), and `/about` tells readers that a place that looks empty may
+> well be lived in.
+
 `basemapUrl()` falls back to `https://demo-bucket.protomaps.com/v4.pmtiles` —
 a **whole-planet demo bucket with no availability guarantee**, fine for first
 boot, unacceptable in production. Extract Sierra Leone from an OSM planet
@@ -482,13 +500,13 @@ configure CORS to permit **HTTP range requests** — PMTiles is unusable without
 them. Replace the `https://data.example.org` placeholder in
 `data/manifest.json` and `config.py`. Set a spend cap the same day.
 
-### 2.3 🔧 Point the app at the real basemap ◐
+### 2.3 🔧 Point the app at the real basemap ✅
 
-> **Partly done.** `NEXT_PUBLIC_BASEMAP_URL` is documented in
-> `apps/web/.env.example`, `basemapUrl()` prefers a published basemap over the
-> demo bucket automatically once the CDN is real, and `MapView` logs a loud
-> warning when the demo planet is in use. The remaining half is 2.1 and 2.2:
-> there is no basemap to point at yet.
+> **Done.** The app takes `NEXT_PUBLIC_BASEMAP_URL` when that is set, then the
+> file that `npm run basemap` puts in `public/`, then the published one, once
+> the CDN in the manifest is real (2.2). There is no fallback to anybody else's
+> server any more. With no background the map draws the districts and the towns
+> by itself, and the console says how to get one.
 
 Set `NEXT_PUBLIC_BASEMAP_URL`, keep the demo fallback for local development
 only, and log a visible warning when the fallback is in use.
@@ -547,21 +565,24 @@ layer panel, screen-reader descriptions for map state, a contrast audit of the
 three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 (`MapView` hard-codes a 900ms `flyTo`).
 
-### 2.7 🔧 Offline and low-bandwidth ◐
+### 2.7 🔧 Offline and low-bandwidth ✅
 
-> **Partly done — built the true half, corrected the claim.** The doc was wrong
+> **Done — built it, and corrected the claim.** The doc was wrong
 > in a way worth spelling out: a PMTiles read is a Range request, the response
 > is 206, and the Cache API refuses to store a 206 outright. Tiles do not cache
 > cleanly in a service worker. `public/sw.js` keeps what can be kept: the map's
 > own page, its scripts, the district outlines and the names of every village on
 > the first visit, and each page as it is read. After that the map opens with no
-> connection, finds a village and says which district it is in. The background
-> tiles are missing, and the map says so. Pages are asked for from the network
-> first and the saved copy answers when it fails or takes over four seconds;
-> downloads, other sites, range requests and anything but a GET are left alone.
-> `tests/sw.test.ts` checks those rules and `e2e/offline.spec.ts` unplugs the
-> network and uses the map. **Not done:** keeping background tiles, which
-> becomes worth writing once 2.1 and 2.2 put a basemap on our own domain.
+> connection, finds a village and says which district it is in. Pages are asked
+> for from the network first and the saved copy answers when it fails or takes
+> over four seconds; downloads, other sites, range requests and anything but a
+> GET are left alone. **Since then:** the background map, since 2.1 put it on our
+> own domain. The page keeps the parts it reads, in `lib/tiles.ts`, each under
+> its byte range: what was looked at close by is there again without a
+> connection, and the rest of the country from afar. `tests/sw.test.ts` and
+> `tests/tiles.test.ts` check the rules, and `e2e/offline.spec.ts` unplugs the
+> network and uses the map. **Known gap:** nobody can choose a district to take
+> along whole. They have to look at it first.
 
 `docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
 which is what makes the offline story plausible for a user in Kenema on 3G."
@@ -934,7 +955,9 @@ too, and they are the hardest strings to get right.
 > 142 KB, the map library 276 KB and the districts 86 KB. The page can be read
 > and searched before the map library arrives, and shows a drawing of the
 > districts until then. `npm run check:export` fails when any of the three grows
-> past its limit. **Not done:** timing it on a real 3G connection.
+> past its limit. The background map comes after all that, and once: on a phone
+> 71 KB for the whole country and 139 KB for Kroo Bay, on a computer's screen
+> 175 and 252 KB. **Not done:** timing it on a real 3G connection.
 
 Measure and budget the first-load payload on a throttled 3G connection.
 MapLibre plus the Protomaps basemap style is not small.
