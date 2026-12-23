@@ -326,7 +326,7 @@ def osm_number(ref: str) -> tuple[int, str]:
 
 def give_ids(places: list[dict], taken: set[str]) -> None:
     """A word for cities and towns, which is what a shared link should read as,
-    and the OpenStreetMap object for everything smaller: there are sixteen
+    and the OpenStreetMap object for everything smaller: there are fifteen
     Nyandehuns in Moyamba District alone."""
     taken = set(taken) | set(KEEP_ID.values())
     for p in places:

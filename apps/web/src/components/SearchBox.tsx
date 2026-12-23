@@ -58,7 +58,7 @@ export default function SearchBox({
     const district = districts.get(place.district);
     if (district) parts.push(tr("inDistrict", lang, { name: district.name }));
     if (place.kind === "village" || place.kind === "hamlet") {
-      // There are sixteen Nyandehuns in Moyamba District. This is what tells
+      // There are fifteen Nyandehuns in Moyamba District. This is what tells
       // one from the next.
       const near = nearestTown(place, towns);
       if (near) parts.push(tr("kmFrom", lang, { km: Math.max(1, Math.round(near.km)), town: near.name }));

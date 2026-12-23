@@ -7,6 +7,7 @@ readers search is those, not the code that made them.
 import io
 import json
 import zipfile
+from collections import Counter
 
 import places.build_gazetteer as bg
 import pytest
@@ -337,3 +338,26 @@ def test_the_freetown_places_are_in_the_peninsula(freetown_json):
     centre = (-13.2342, 8.49)
     for p in rows(freetown_json):
         assert distance_km(centre, (p["lng"], p["lat"])) < 15, p["name"]
+
+
+def test_the_methods_page_says_what_the_files_hold(osm_json, freetown_json, root):
+    """The page is what a reader is asked to trust, so its numbers are held to
+    the files and to the code, like the thresholds in config.py."""
+    page = " ".join((root / "docs/methods/places.md").read_text(encoding="utf-8").split())
+    n = Counter(p["kind"] for p in rows(osm_json))
+    assert (
+        f"{sum(n.values()):,} settlements: {n['city']} cities, {n['town']} towns, "
+        f"{n['village']:,} villages, {n['hamlet']:,} hamlets and {n['neighbourhood']} "
+        "neighbourhoods of Freetown"
+    ) in page
+    assert f"{len(bg.SECTIONS)} neighbourhoods of Freetown" in page
+    assert len(rows(freetown_json)) == len(bg.SECTIONS) + len(bg.POINTS)
+
+    for said in (
+        f"up to {bg.OFFSHORE_KM:g} km outside every district",
+        f"the same name within {bg.SAME_PLACE_KM:g} km",
+        f"the distance is {bg.SAME_NEIGHBOURHOOD_KM:g} km",
+        f"to {bg.DECIMALS} decimal places",
+        f"fewer than {bg.MIN_PLACES:,} places",
+    ):
+        assert said in page, f"docs/methods/places.md does not say {said!r}"
