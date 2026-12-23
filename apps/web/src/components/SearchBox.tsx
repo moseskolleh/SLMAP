@@ -62,21 +62,25 @@ export default function SearchBox({
         }}
       />
       {open && results.length > 0 && (
-        <ul className="search-results" role="listbox">
-          {results.map((p, i) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={i === cursor ? "active" : ""}
-                onMouseEnter={() => setCursor(i)}
-                onClick={() => pick(p)}
-              >
-                <span className="place-name">{p.name}</span>
-                <span className="place-district">{p.district}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        // Card and scroller are separate elements, for the same reason as the
+        // unit readout's: see .search-results in globals.css.
+        <div className="search-results">
+          <ul role="listbox">
+            {results.map((p, i) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  className={i === cursor ? "active" : ""}
+                  onMouseEnter={() => setCursor(i)}
+                  onClick={() => pick(p)}
+                >
+                  <span className="place-name">{p.name}</span>
+                  <span className="place-district">{p.district}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
