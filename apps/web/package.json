@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "krio-sheet": "vitest run tests/krio-sheet.test.ts --update"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.0.0",
