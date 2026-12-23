@@ -5,14 +5,19 @@
  * manifest every hour, and /api/og renders a card for whatever place is in
  * the query string.
  *
- * SLMAP_STATIC_EXPORT=1: plain files in out/, for GitHub Pages. Every route
- * that can be rendered once, at build time, is: the page, the methods pages,
- * the manifest, the boundaries. The manifest is then fixed until the next
- * build, so new data needs a rebuild rather than an hour. /api/og is left out
- * because it renders per request, and there is no request in a static file.
+ * SLMAP_STATIC_EXPORT=1: plain files in out/, for GitHub Pages. Everything that
+ * can be made once, at build time, is: every page, the downloads, the cards for
+ * the districts, the manifest, the outlines. The manifest is then fixed until
+ * the next build, so new data needs a rebuild rather than an hour. /api/og is
+ * left out because it renders per request, and there is no request in a static
+ * file.
  * `.github/workflows/pages.yml` builds this mode.
  */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 const STATIC_EXPORT = process.env.SLMAP_STATIC_EXPORT === "1";
+const REPOSITORY = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /**
  * The path the site is served under. Empty at a domain root (Vercel, a custom
@@ -45,6 +50,12 @@ const nextConfig = {
   // the build. Today that is /api/og alone. Next 15 does not cope with every
   // segment config in such a file — `runtime = "edge"` fails the build — so
   // `npm run build` is the test of any change to one.
+  // That route reads data/ while it answers, so on Vercel those files have to
+  // go along with it. They are outside this folder, hence the wider root.
+  outputFileTracingRoot: REPOSITORY,
+  outputFileTracingIncludes: {
+    "/api/og": ["../../data/sle-*.geojson", "../../data/places-*.json"],
+  },
   pageExtensions: STATIC_EXPORT ? ["tsx", "ts"] : ["dynamic.tsx", "tsx", "ts"],
   ...(STATIC_EXPORT
     ? {

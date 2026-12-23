@@ -1,0 +1,17 @@
+name: Correct the Krio
+description: A phrase in Krio that reads wrong
+body:
+  - type: textarea
+    id: phrase
+    attributes:
+      label: Which phrase, and what should it say?
+      description: >-
+        The phrase, or its number on
+        [the sheet](https://github.com/moseskolleh/slmap/blob/main/docs/krio-review.md),
+        and what you would say yourself. As many as you like.
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: Your name, if you would like to be credited

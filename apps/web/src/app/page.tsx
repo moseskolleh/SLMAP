@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
+
 import Explorer from "@/components/Explorer";
 import { corePlaces, unitIndex } from "@/lib/server-data";
+
+/** Every view of the map is this page with something after the "?". */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /**
  * Rendered once, at build time. Nothing here depends on the request: Explorer
