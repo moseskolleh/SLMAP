@@ -13,7 +13,16 @@ import { periodName, tr, type Lang } from "@/lib/i18n";
 const signed = (n: number, diverging: boolean) =>
   diverging && n > 0 ? `+${n}` : String(n);
 
-export default function Legend({ layerId, lang }: { layerId: string | null; lang: Lang }) {
+export default function Legend({
+  layerId,
+  lang,
+  onPictures,
+}: {
+  layerId: string | null;
+  lang: Lang;
+  /** Satellite pictures are under the layer, and in its gaps. */
+  onPictures: boolean;
+}) {
   const manifest = useManifest();
   if (!layerId) return null;
   const layer = getLayer(manifest, layerId);
@@ -23,36 +32,45 @@ export default function Legend({ layerId, lang }: { layerId: string | null; lang
   const [lo, hi] = layer.domain ?? [0, 1];
   const diverging = layer.palette === "diverging";
   const words = layer.legend;
+  // The map has a grey in the gaps: see MapView.
+  const unknown = onPictures ? undefined : words?.unknown;
 
   return (
     <div className="legend">
-      <p className="legend-head">
-        <strong>{layer.title[lang] ?? layer.title.en}</strong>
-        {/* Which month this is. In the rains it is not the last one. */}
-        {layer.period && <span>{periodName(layer.period, lang)}</span>}
-      </p>
-      <div
-        className="ramp"
-        style={{ background: `linear-gradient(to right, ${ramp.join(",")})` }}
-      />
-      <div className="ramp-labels">
-        <span>{signed(lo, diverging)}</span>
-        <span className="unit">{layer.unit}</span>
-        <span>{signed(hi, diverging)}</span>
-      </div>
-      {words && (
-        <div className="ramp-words">
-          <span>{words.low[lang] ?? words.low.en}</span>
-          <span>{words.high[lang] ?? words.high.en}</span>
+      <div className="legend-body">
+        <p className="legend-head">
+          <strong>{layer.title[lang] ?? layer.title.en}</strong>
+          {/* Which month this is. In the rains it is not the last one. */}
+          {layer.period && <span>{periodName(layer.period, lang)}</span>}
+        </p>
+        <div
+          className="ramp"
+          style={{ background: `linear-gradient(to right, ${ramp.join(",")})` }}
+        />
+        <div className="ramp-labels">
+          <span>{signed(lo, diverging)}</span>
+          <span className="unit">{layer.unit}</span>
+          <span>{signed(hi, diverging)}</span>
         </div>
-      )}
-      {/* Absence of observation is not absence of flooding. Say so where a
-          user can actually see it, not only in the methods doc. What a gap
-          means is not the same for every layer, so a layer can say it itself. */}
-      <details className="nodata">
-        <summary>{tr(words ? "blankTitle" : "noDataTitle", lang)}</summary>
-        <p>{words ? (words.blank[lang] ?? words.blank.en) : tr("noDataBody", lang)}</p>
-      </details>
+        {words && (
+          <div className="ramp-words">
+            <span>{words.low[lang] ?? words.low.en}</span>
+            <span>{words.high[lang] ?? words.high.en}</span>
+          </div>
+        )}
+        {/* Absence of observation is not absence of flooding. Say so where a
+            user can actually see it, not only in the methods doc. What a gap
+            means is not the same for every layer, so a layer can say it itself.
+            Where the gaps have a colour, this is the line that has it. */}
+        <details className={unknown ? "nodata unknown" : "nodata"}>
+          <summary>
+            {unknown
+              ? (unknown[lang] ?? unknown.en)
+              : tr(words ? "blankTitle" : "noDataTitle", lang)}
+          </summary>
+          <p>{words ? (words.blank[lang] ?? words.blank.en) : tr("noDataBody", lang)}</p>
+        </details>
+      </div>
     </div>
   );
 }

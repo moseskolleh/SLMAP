@@ -19,8 +19,10 @@ import {
   cdnUrl,
   getLayer,
   manifestProblems,
+  newerOf,
   readyLayers,
   type Manifest,
+  type ResolvedManifest,
 } from "@/lib/manifest";
 import { validateManifest } from "@/lib/manifest-validate";
 
@@ -336,5 +338,58 @@ describe("layer lookup", () => {
     // pipeline/site_layers.py writes them into data/manifest.json. After a run
     // of it on your own machine this fails, until the file is as it was.
     expect(readyLayers(bundledManifest)).toEqual([]);
+  });
+});
+
+describe("a manifest that was fetched, against the one the page came with", () => {
+  const of = (generated: string | null, period = "2026-11"): ResolvedManifest => {
+    const manifest = { ...clone(), generated };
+    getLayer(manifest, "vegetation-anomaly")!.period = period;
+    return { manifest, source: "cdn", problems: [] };
+  };
+  const NOVEMBER = "2026-12-14T06:00:00Z";
+  const DECEMBER = "2027-01-14T06:00:00Z";
+
+  it("is taken when it is newer", () => {
+    const next = of(DECEMBER, "2026-12");
+    expect(newerOf(of(NOVEMBER), next)).toBe(next);
+  });
+
+  it("is refused when it is older, or from before there was a date", () => {
+    // The tiles keep their name, so it would call December's November.
+    const inUse = of(DECEMBER, "2026-12");
+    expect(newerOf(inUse, of(NOVEMBER))).toBe(inUse);
+    expect(newerOf(inUse, of(null))).toBe(inUse);
+    expect(newerOf(inUse, of("yesterday"))).toBe(inUse);
+  });
+
+  it("is taken when the page's own has no date, for then nobody can tell", () => {
+    const [dated, undated] = [of(NOVEMBER), of(null, "2026-10")];
+    expect(newerOf(of(null), dated)).toBe(dated);
+    expect(newerOf(of(null), undated)).toBe(undated);
+  });
+
+  it("is no news when it is the same: the map would draw its layers again", () => {
+    const inUse = of(NOVEMBER);
+    expect(newerOf(inUse, of(NOVEMBER))).toBe(inUse);
+    // The same day's, put right by hand.
+    const corrected = of(NOVEMBER, "2026-10");
+    expect(newerOf(inUse, corrected)).toBe(corrected);
+  });
+});
+
+describe("what a gap in a layer is", () => {
+  const unknown = (id: string) => getLayer(bundledManifest, id)!.legend?.unknown;
+
+  it("is grey where nobody could see, and the map where the gap is an answer", () => {
+    expect(unknown("vegetation-anomaly")).toEqual({ en: "No clear view", kri: expect.any(String) });
+    expect(unknown("terrain-susceptibility")).toBeUndefined();
+  });
+
+  it("is told in both languages with how high low ground goes", () => {
+    const { blank } = getLayer(bundledManifest, "terrain-susceptibility")!.legend!;
+    // Most of a pixel, and not all of it: narrow valleys are lost from afar.
+    expect(blank.en).toMatch(/most of the ground is more than 25 m/);
+    expect(blank.kri).toContain("25 m");
   });
 });

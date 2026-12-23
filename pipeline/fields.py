@@ -6,13 +6,18 @@ number for each pixel of a grid, in a GeoTIFF. The second knows nothing of the
 subject: rastertiles.py paints that file in the colours of the legend and
 site_layers.py puts it on the site. This is what they agree on.
 
-A layer's module has one function for the outside, `plan()`. It says what the
+A layer's module has two functions for the outside. `plan()` says what the
 layer would be made from now, which is quick to find out, and how to make it,
 which is not. site_layers.py compares the first with what the site already has
-and calls the second only when they differ.
+and calls the second only when they differ. `settings()` is the part of the
+first that this repository decides. It asks nobody, so it is known when the
+source cannot be reached, and then says whether the site's copy may stay.
 """
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
+import json
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -24,6 +29,9 @@ import config as C  # noqa: E402
 #: The value of a pixel that has none. Far outside anything a layer measures;
 #: config.EXPORT_NODATA, which is -1, is an ordinary vegetation anomaly.
 NODATA = -9999.0
+
+#: The country, as its five provinces: what every layer is cut to.
+OUTLINE = C.DATA / "sle-adm1.geojson"
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,40 @@ class Plan:
     #: plans that are the same make the same layer.
     recipe: dict
     build: Callable[[Path], Field]
+    #: The newest month that the source has, `2026-11`, where a new one is due
+    #: every month. None for a source that is finished.
+    newest: str | None = None
+
+
+def outline() -> list[dict]:
+    """The shapes in OUTLINE, in degrees."""
+    return [f["geometry"] for f in json.loads(OUTLINE.read_text())["features"]]
+
+
+def outline_digest() -> str:
+    """Names what is in OUTLINE. It belongs in the settings of every layer:
+    without it, a layer would stay cut to the old border when a new one comes."""
+    return hashlib.sha256(OUTLINE.read_bytes()).hexdigest()[:16]
+
+
+def ended(month: str) -> dt.date:
+    """The first day on which a month, `2026-11`, is over."""
+    year, number = int(month[:4]), int(month[5:7])
+    return dt.date(year + number // 12, number % 12 + 1, 1)
+
+
+def held(values, lo: float, hi: float):
+    """`values`, none beyond the ends of the legend, as they go into the file.
+    The file has 32 bits for a number, and 0.15 in 32 bits is a little more than
+    0.15: rastertiles.py would refuse it, as it should."""
+    import numpy as np
+
+    low, high = np.float32(lo), np.float32(hi)
+    if float(low) < lo:  # as a float32 it would be compared in 32 bits, and equal
+        low = np.nextafter(low, np.float32(np.inf))
+    if float(high) > hi:
+        high = np.nextafter(high, np.float32(-np.inf))
+    return np.clip(np.asarray(values, dtype=np.float32), low, high)
 
 
 def write(path: Path, values, valid, transform, band: str) -> Path:

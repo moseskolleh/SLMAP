@@ -62,7 +62,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const legend = page.locator(".legend");
       await expect(legend).toBeVisible();
       await check(page, "a layer");
-      await legend.getByText("Where there is no colour", { exact: true }).click();
+      await legend.getByText("No clear view", { exact: true }).click();
       await check(page, "a layer, and what it means where there is none of it");
       await openMap(page, "embed/?layer=vegetation-anomaly");
       await expect(legend).toBeVisible();

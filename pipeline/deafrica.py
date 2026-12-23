@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as C  # noqa: E402
+import fields  # noqa: E402
 import web  # noqa: E402
 
 BUCKET = "https://deafrica-services.s3.af-south-1.amazonaws.com"
@@ -202,13 +203,12 @@ def mosaic(store: Store, product: Product, period: str, band: str, tiles: Iterab
     return out
 
 
-def land(frame: Frame, boundaries: Path = C.DATA / "sle-adm1.geojson"):
+def land(frame: Frame):
     """True where the country is: a pixel whose centre is inside a province."""
     from rasterio.features import rasterize
     from rasterio.warp import transform_geom
 
-    shapes = [transform_geom("EPSG:4326", CRS, f["geometry"])
-              for f in json.loads(boundaries.read_text())["features"]]
+    shapes = [transform_geom("EPSG:4326", CRS, shape) for shape in fields.outline()]
     return rasterize(shapes, frame.shape, transform=frame.transform).astype(bool)
 
 

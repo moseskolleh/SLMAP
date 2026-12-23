@@ -24,10 +24,22 @@ const WAITS_MS = [800, 2400];
 const mayPass = (e: unknown) =>
   e instanceof TypeError || (e instanceof Error && /code: (429|5\d\d)$/.test(e.message));
 
+/** What pmtiles says when it asked for a part and was sent the whole file. */
+const gotAllOfIt = (e: unknown) => e instanceof Error && /HTTP Byte Serving/.test(e.message);
+
 export class PatientSource extends FetchSource {
+  /** The ETag that the start of the file came with, the last time. */
+  private edition?: string;
+  private begun = false;
+
+  /**
+   * @param onStart Called when the start of the file has been read, for the
+   *   first time or from another file than before. `replaced` says which.
+   */
   constructor(
     url: string,
     private waits: number[] = WAITS_MS,
+    private onStart: (replaced: boolean) => void = () => {},
   ) {
     super(url);
   }
@@ -38,9 +50,56 @@ export class PatientSource extends FetchSource {
     signal?: AbortSignal,
     etag?: string,
   ): Promise<RangeResponse> {
+    const read = await this.patiently(offset, length, signal, etag);
+    if (offset === 0 && !(this.begun && read.etag === this.edition)) {
+      const replaced = this.begun;
+      this.begun = true;
+      this.edition = read.etag;
+      this.onStart(replaced);
+    }
+    return read;
+  }
+
+  /**
+   * One read, and a second one if the file was replaced since the last visit.
+   *
+   * The browser may still have parts of the old file. It then asks for this
+   * part on the condition that the file is the same, and where it is not the
+   * server sends all of the new one, tens of megabytes. pmtiles will not have
+   * that. Asked again, past what the browser has, the server sends the part.
+   */
+  private async once(
+    offset: number,
+    length: number,
+    signal?: AbortSignal,
+    etag?: string,
+  ): Promise<RangeResponse> {
+    const mine = new AbortController();
+    const stop = () => mine.abort(signal?.reason);
+    if (signal?.aborted) stop();
+    signal?.addEventListener("abort", stop);
+    try {
+      return await super.getBytes(offset, length, mine.signal, etag);
+    } catch (e) {
+      // Whatever is still coming in, nobody is going to read it.
+      mine.abort();
+      if (this.mustReload || !gotAllOfIt(e)) throw e;
+      this.mustReload = true;
+      return this.once(offset, length, signal, etag);
+    } finally {
+      signal?.removeEventListener("abort", stop);
+    }
+  }
+
+  private async patiently(
+    offset: number,
+    length: number,
+    signal?: AbortSignal,
+    etag?: string,
+  ): Promise<RangeResponse> {
     for (const wait of this.waits) {
       try {
-        return await super.getBytes(offset, length, signal, etag);
+        return await this.once(offset, length, signal, etag);
       } catch (e) {
         // With no network at all, waiting only puts off saying so.
         if (signal?.aborted || !mayPass(e) || navigator.onLine === false) throw e;
@@ -49,7 +108,7 @@ export class PatientSource extends FetchSource {
         signal?.throwIfAborted();
       }
     }
-    return super.getBytes(offset, length, signal, etag);
+    return this.once(offset, length, signal, etag);
   }
 }
 
@@ -204,10 +263,13 @@ export class Tiles {
   /**
    * @param background The address of the background map, if there is one.
    * @param keep Whether what is read of it stays on the device.
+   * @param onLayer Called when the start of any other file has been read, for
+   *   the first time or because the file was replaced.
    */
   constructor(
     private background: string | null = null,
     private keep = false,
+    private onLayer: (replaced: boolean) => void = () => {},
   ) {}
 
   /** For `maplibregl.addProtocol("pmtiles", …)`. */
@@ -215,7 +277,7 @@ export class Tiles {
     const url = FILE.exec(params.url)?.[1];
     const isBackground = Boolean(url) && url === this.background;
     if (url && !this.protocol.get(url)) {
-      const source = new PatientSource(url);
+      const source = new PatientSource(url, WAITS_MS, isBackground ? undefined : this.onLayer);
       this.protocol.add(new PMTiles(isBackground && this.keep ? new KeptSource(source) : source));
     }
     const answer = await this.protocol.tile(params, abort);

@@ -76,6 +76,10 @@ HAND_SENSITIVITY = (100, 300, 3000, 10_000)
 # of 30 m, is a bridge, a road or trees that FABDEM left in, and is cut
 # through. Anything longer is taken for ground.
 HAND_BRIDGE_CELLS = 15
+# Ground that is higher than this above its stream, metres, has no colour. It
+# is also the top of the layer's legend in data/manifest.json, and hand.py
+# stops when the two are not the same.
+HAND_MAX_M = 25
 # Heights are rounded to this, metres. FABDEM is off by more than that nearly
 # everywhere, so nothing is lost, and the tiles are an eighth smaller.
 HAND_STEP_M = 0.5
@@ -83,28 +87,29 @@ HAND_STEP_M = 0.5
 HAND_ALGORITHM_VERSION = 1
 
 # --- Vegetation (see docs/methods/vegetation-anomaly.md) ------------------
-# The first two are Digital Earth Africa's, not ours to change: the years its
-# baseline is made from, and the clear views that a pixel needs in the baseline
-# for the month. They are here because the methods page states them, and
-# because vegetation/anomaly.py works out from the second which months can be
-# used, before it downloads one, and checks that it still holds.
-NDVI_BASELINE_YEARS = (1984, 2020)
-NDVI_MIN_BASELINE_OBS = 10
-# Clear views of a pixel within the month. With one, a single thin cloud that
-# was missed is the whole month.
+# The month shown is set against the same month in the years from this one on.
+# It is the first that Digital Earth Africa has.
+NDVI_FIRST_YEAR = 2017
+# Earlier years that a pixel needs with NDVI_MIN_CLEAR_VIEWS in that month. The
+# middle value of five is not moved by one bad year, or by one missed cloud.
+NDVI_MIN_EARLIER_YEARS = 5
+# Clear views of a pixel within the month, in the year shown and in every year
+# that it is set against. With one, a single thin cloud that was missed is the
+# whole month.
 NDVI_MIN_CLEAR_VIEWS = 2
 # A pixel that Landsat has found under water in this share of its clear views
 # or more is a river or the estuary, and has no greenness to compare.
 NDVI_MAX_WATER_FREQUENCY = 0.50
 # The share of the country that must have a value for a month to be shown. In
-# the rains hardly any of it does, and the last month that did stays up.
-NDVI_MIN_MONTH_COVER = 0.60
+# the rains hardly any of it does, and the last month that did stays up. That
+# can be for half a year, so it should not be one with a third of it blank.
+NDVI_MIN_MONTH_COVER = 0.75
 # Pixels of the layer, metres: three of the source's by three. At 30 m the
 # tiles would be ten times as many bytes, and what they add is speckle.
 NDVI_PIXEL_M = 90
 # Bump by hand when vegetation/anomaly.py comes to give other numbers for the
 # same data and the same settings. The site then makes the layer again.
-NDVI_ALGORITHM_VERSION = 1
+NDVI_ALGORITHM_VERSION = 2
 
 # --- Output ---------------------------------------------------------------
 SCHEMA_VERSION = 1
@@ -183,6 +188,10 @@ STAGING_LIFECYCLE_DAYS = 14
 # The watchdog alerts when the live flood layer was last updated longer ago
 # than this. ROADMAP 10.1.
 STALE_AFTER_DAYS = 45
+# For a layer whose source has a new month every month: site_layers.py says so
+# in a warning when the newest one ended longer ago than this. A month that is
+# only late is not meant: August 2026 came 42 days after it ended.
+NEWEST_MONTH_MAX_AGE_DAYS = 60
 # Lowest zoom raster tiles are rendered at: MapView's minZoom, below which the
 # map never asks. test_config_contract.py holds the two together.
 TILE_MIN_ZOOM = 6

@@ -5,7 +5,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 
-import { expect, openMap, test } from "./fixtures";
+import { expect, openMap, readyLayer, test } from "./fixtures";
 
 /** The other site, for as long as a test takes. A real one, on a port of its
  *  own: a browser does not let a page it was only told about frame a server on
@@ -69,6 +69,34 @@ test("the way to the whole site opens beside the article, on the same view", asy
   const site = await opened;
   await expect(site.locator(".unit-readout")).toContainText("Kroo Bay");
   expect(page.url()).toBe(address);
+});
+
+test("the address of the main page, put into a frame, is the map for a frame", async ({
+  page,
+  baseURL,
+}) => {
+  // Neither low ground nor the satellite pictures may be used by a business, and
+  // nobody knows whose page this is.
+  await readyLayer(page, "terrain-susceptibility");
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  const view = "?unit=SL0206&layer=terrain-susceptibility&bg=satellite&lang=kri";
+  const frame = await publish(page, `<iframe src="${baseURL}${view}" title="Map" width="100%" height="480"></iframe>`);
+
+  await expect(frame.locator(".unit-readout")).toContainText("Falaba");
+  await expect(frame.locator("html")).toHaveAttribute("lang", "kri");
+  await expect(frame.locator(".embed-bar")).toBeVisible();
+  expect(await frame.locator("html").evaluate(() => location.href)).toBe(`${baseURL}embed/${view}`);
+  for (const part of [".topbar", ".sidebar", ".legend"]) {
+    await expect(frame.locator(part)).toHaveCount(0);
+  }
+  const ours = [new URL(baseURL!).origin, new URL(address).origin];
+  expect(asked.filter((url) => url.includes("/layers/"))).toEqual([]);
+  expect(asked.filter((url) => url.startsWith("http") && !ours.includes(new URL(url).origin))).toEqual([]);
+
+  // Outside a frame it is itself.
+  await openMap(page, view, "adm2");
+  await expect(page.locator(".topbar")).toBeVisible();
 });
 
 test("a wheel on its way down the article is not caught by the map", async ({

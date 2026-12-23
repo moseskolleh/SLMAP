@@ -11,7 +11,7 @@ pip install -r pipeline/requirements.txt
 |---|---|---|
 | `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
 | `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
-| `vegetation/anomaly.py` | is it greener or browner than is usual for the month, from Digital Earth Africa | **works**, needs numpy and rasterio |
+| `vegetation/anomaly.py` | is it greener or browner than in the same month of recent years, from Digital Earth Africa | **works**, needs numpy and rasterio |
 | `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |
 | `site_layers.py` | makes those two and puts them on the site, in the Pages workflow | **works** |
 | `rastertiles.py` | a layer's numbers to tiles in the colours of its legend | **works** |
@@ -55,13 +55,14 @@ python pipeline/site_layers.py --site https://moseskolleh.github.io/SLMAP
 This is what the Pages workflow runs. It asks what each layer would be made from
 today, takes the site's own copy when that has not changed, and otherwise makes
 the layer: `--only vegetation-anomaly` for one of them, `--rebuild` to make it in
-any case. The tiles go to `apps/web/public/layers/`, and it marks the layers as
-ready in `data/manifest.json`. **Do not commit that**: in the repository a layer
-is `pending`, because the repository does not hold it.
+any case, `--keep` to make nothing and take what the site has. The tiles go to
+`apps/web/public/layers/`, and it marks the layers as ready in
+`data/manifest.json`, with the time of the run. **Do not commit that**: in the
+repository a layer is `pending`, because the repository does not hold it.
 
-To add a layer, write a module with a `plan()` (see `fields.py`), and give it a
-line in `LAYERS`. `deafrica.py` reads anything that Digital Earth Africa
-publishes, for the country, without an account.
+To add a layer, write a module with a `plan()` and a `settings()` (see
+`fields.py`), and give it a line in `LAYERS`. `deafrica.py` reads anything that
+Digital Earth Africa publishes, for the country, without an account.
 
 ## Every threshold lives in config.py
 

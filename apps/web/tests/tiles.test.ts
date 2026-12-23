@@ -76,6 +76,35 @@ describe("a read of a tile file", () => {
   });
 });
 
+describe("a file that was replaced since the last visit", () => {
+  /** The whole of it, which is what a server sends when a browser asks for a
+   *  part "if it is still the one I have", and it is not. */
+  const all = () => new Response(new Uint8Array(9), { status: 200, headers: { "Content-Length": "9" } });
+
+  it("is asked for again, past what the browser still has of the old one", async () => {
+    const fetch = network(all, bytes);
+    expect(new Uint8Array((await read()).data)).toEqual(new Uint8Array([1, 2, 3]));
+    const cache = fetch.mock.calls.map((call: unknown[]) => (call[1] as RequestInit).cache);
+    expect(cache).toEqual([undefined, "reload"]);
+  });
+
+  it("is given up when the server never sends a part: then it cannot", async () => {
+    const fetch = network(all);
+    await expect(read()).rejects.toThrow("HTTP Byte Serving");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets go of the whole file, which can be tens of megabytes", async () => {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      signals.push(init.signal!);
+      return signals.length === 1 ? all() : bytes();
+    });
+    await read();
+    expect(signals.map((s) => s.aborted)).toEqual([true, false]);
+  });
+});
+
 // --- the background map ----------------------------------------------------------
 
 const ORIGIN = "https://slmap.example";
@@ -283,6 +312,34 @@ describe("what is kept of the background map", () => {
     expect(await tile(new Tiles(FILE, true), BO)).toContain("residential");
     vi.stubGlobal("caches", undefined);
     expect(await tile(new Tiles(FILE, true), BO)).toContain("residential");
+  });
+});
+
+describe("the start of a layer's file", () => {
+  const LAYER = `${ORIGIN}/vegetation-anomaly.pmtiles`;
+  const layerTile = (tiles: Tiles, zxy: string) => ask(tiles, `${LAYER}/${zxy}`);
+
+  it("is reported once, and again when the file is another one", async () => {
+    const net = server();
+    const reads: boolean[] = [];
+    const tiles = new Tiles(FILE, false, (replaced) => reads.push(replaced));
+    await ask(tiles, LAYER, "json");
+    await layerTile(tiles, BO);
+    expect(reads).toEqual([false]);
+
+    // The next month, under the same name, while the page is open.
+    net.put(smallMap(), '"2"');
+    await layerTile(tiles, "6/29/30");
+    expect(reads).toEqual([false, true]);
+    await layerTile(tiles, BO);
+    expect(reads).toEqual([false, true]);
+  });
+
+  it("is not reported of the background map, which the manifest dates nothing of", async () => {
+    server();
+    const reads: boolean[] = [];
+    await tile(new Tiles(FILE, false, (replaced) => reads.push(replaced)), BO);
+    expect(reads).toEqual([]);
   });
 });
 

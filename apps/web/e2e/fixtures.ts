@@ -73,26 +73,33 @@ export async function middle(page: Page): Promise<string> {
   }, png);
   const colour = `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
   const { land, water } = INK.light;
+  const { homes, unknown } = GROUND.light;
   return (
-    { [water]: "sea", [GROUND.light.homes]: "houses", [land]: "no background" }[colour] ?? colour
+    { [water]: "sea", [homes]: "houses", [land]: "no background", [unknown]: "no clear view" }[
+      colour
+    ] ?? colour
   );
 }
 
 /** In the two ends of the legend: from afar all of it is the first, and close by
  *  the square around Bo is the second. */
 const TILES = smallLayer(PALETTES.diverging[0], PALETTES.diverging[4]);
+/** The same with nothing in the square, where there is land and not the sea. */
+const WITH_A_GAP = smallLayer(PALETTES.diverging[0]);
 
 /**
- * A site on which a layer is ready, vegetation health if no other is named. In the repository it never is:
- * pipeline/site_layers.py makes it before a deployment, and writes into the
- * manifest what is written into it here. The tiles are the tests' own, under a
- * name that no real layer has.
+ * A site on which a layer is ready, vegetation health if no other is named. In
+ * the repository it never is: pipeline/site_layers.py makes it before a
+ * deployment, and writes into the manifest what is written into it here. The
+ * tiles are the tests' own, under a name that no real layer has. With `gap`,
+ * there is no value around Bo.
  *
  * What it returns says what becomes of the file: it is "there", the connection
  * is "lost" on every read of it, it is "gone" from the server, or the reads of
  * its tiles are lost and only its "index" comes.
  */
-export async function readyLayer(page: Page, id = "vegetation-anomaly") {
+export async function readyLayer(page: Page, id = "vegetation-anomaly", { gap = false } = {}) {
+  const tiles = gap ? WITH_A_GAP : TILES;
   const file: { is: "there" | "lost" | "gone" | "index" } = { is: "there" };
   await page.route("**/api/manifest", async (route) => {
     const resolved = (await (await route.fetch()).json()) as ResolvedManifest;
@@ -110,12 +117,12 @@ export async function readyLayer(page: Page, id = "vegetation-anomaly") {
     const range = /^bytes=(\d+)-(\d+)$/.exec(route.request().headers().range ?? "");
     if (!range) return route.fulfill({ status: 400, body: "asked for all of it" });
     if (file.is === "index" && range[1] !== "0") return route.abort("connectionreset");
-    const part = TILES.subarray(Number(range[1]), Number(range[2]) + 1);
+    const part = tiles.subarray(Number(range[1]), Number(range[2]) + 1);
     return route.fulfill({
       status: 206,
       contentType: "application/octet-stream",
       headers: {
-        "Content-Range": `bytes ${range[1]}-${Number(range[1]) + part.length - 1}/${TILES.length}`,
+        "Content-Range": `bytes ${range[1]}-${Number(range[1]) + part.length - 1}/${tiles.length}`,
         ETag: '"of-the-tests"',
       },
       body: part,

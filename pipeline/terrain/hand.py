@@ -22,15 +22,14 @@ What it does, in order:
      lower than its stream, behind a dam or in a hollow, counts as level with
      it: 0 is as low as it gets.
 
-Ground that is higher than the legend goes has no colour. It is not "25 m" and
-it is not missing; it is out of the reach of the question, and the words beside
-the legend say so.
+Ground more than HAND_MAX_M above its stream, where the legend ends, has no
+colour. It is not "25 m" and it is not missing; it is out of the reach of the
+question, and the words beside the legend say so.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
@@ -50,18 +49,25 @@ PERIOD = "2010-2014"
 MARGIN = 0.15
 
 
-def plan() -> fields.Plan:
-    recipe = {
+def settings() -> dict:
+    return {
         "algorithm": C.HAND_ALGORITHM_VERSION,
         "source": f"FABDEM {fabdem.VERSION}",
         "stream_cells": C.HAND_ACCUMULATION_THRESHOLD,
         "bridge_cells": C.HAND_BRIDGE_CELLS,
+        "max_m": C.HAND_MAX_M,
         "step_m": C.HAND_STEP_M,
         "min_pixel_cover": C.OVERVIEW_MIN_VALID_FRACTION,
         "bbox": C.BBOX,
         "margin": MARGIN,
+        "outline": fields.outline_digest(),
     }
-    return fields.Plan(recipe, build)
+
+
+def plan() -> fields.Plan:
+    """FABDEM is one edition and does not change, so the settings are all that
+    decides what the layer looks like."""
+    return fields.Plan(settings(), build)
 
 
 class Drainage:
@@ -93,12 +99,11 @@ class Drainage:
         return np.maximum(out, 0, out=out)
 
 
-def country(window: fabdem.Window, boundaries: Path = C.DATA / "sle-adm1.geojson"):
+def country(window: fabdem.Window):
     """True for a cell whose centre is in Sierra Leone."""
     from rasterio.features import rasterize
 
-    shapes = [f["geometry"] for f in json.loads(boundaries.read_text())["features"]]
-    return rasterize(shapes, window.shape, transform=window.transform).astype(bool)
+    return rasterize(fields.outline(), window.shape, transform=window.transform).astype(bool)
 
 
 def build(work: Path) -> fields.Field:
@@ -109,6 +114,9 @@ def build(work: Path) -> fields.Field:
     low, high = entry["domain"]
     if low != 0:
         raise ValueError(f"the legend of {LAYER} starts at {low}, and nothing is below its stream")
+    if high != C.HAND_MAX_M:
+        raise ValueError(f"the legend of {LAYER} ends at {high} m, and config.HAND_MAX_M, which "
+                         f"the methods page gives, is {C.HAND_MAX_M}")
 
     window = fabdem.Window.around(C.BBOX, MARGIN)
     drainage = Drainage(fabdem.heights(window, work / "fabdem"))
@@ -118,10 +126,10 @@ def build(work: Path) -> fields.Field:
     if known.sum() < 0.99 * inside.sum():
         raise ValueError(f"{1 - known.sum() / inside.sum():.0%} of the country has no height above "
                          f"drainage: its water leaves the window before it comes to a stream")
-    print(f"  {(above[known] <= high).mean():.0%} of the country is within {high} m of the stream "
-          f"or the sea that it drains to")
+    print(f"  {(above[known] <= C.HAND_MAX_M).mean():.0%} of the country is within "
+          f"{C.HAND_MAX_M} m of the stream or the sea that it drains to")
 
-    shown = known & (above <= high)
+    shown = known & (above <= C.HAND_MAX_M)
     above = np.round(np.where(shown, above, 0) / C.HAND_STEP_M) * C.HAND_STEP_M
     path = fields.write(work / f"{LAYER}.tif", above, shown, window.transform, BAND)
     return fields.Field(
@@ -143,16 +151,17 @@ def sensitivity(work: Path) -> str:
     chosen = drainage.above()[inside]
     # One cell, in square kilometres, in the middle of the country.
     cell = (111.32 / fabdem.PER_DEGREE) ** 2 * float(np.cos(np.radians(C.CENTER[1])))
+    top = C.HAND_MAX_M
     lines = ["| A stream begins at | Which is | Within 2 m | Within 5 m | Within 10 m "
-             "| Within 25 m | Moves by more than 5 m |",
+             f"| Within {top} m | Moves by more than 5 m |",
              "|---|---|---|---|---|---|---|"]
     for cells in sorted({*C.HAND_SENSITIVITY, C.HAND_ACCUMULATION_THRESHOLD}):
         this = cells == C.HAND_ACCUMULATION_THRESHOLD
         above = chosen if this else drainage.above(cells)[inside]
-        both = np.isfinite(above) & np.isfinite(chosen) & (np.minimum(above, chosen) <= 25)
-        moved = np.abs(np.minimum(above, 25) - np.minimum(chosen, 25))[both] > 5
+        both = np.isfinite(above) & np.isfinite(chosen) & (np.minimum(above, chosen) <= top)
+        moved = np.abs(np.minimum(above, top) - np.minimum(chosen, top))[both] > 5
         mark = "**" if this else ""
-        shares = " | ".join(f"{mark}{np.mean(above <= m):.0%}{mark}" for m in (2, 5, 10, 25))
+        shares = " | ".join(f"{mark}{np.mean(above <= m):.0%}{mark}" for m in (2, 5, 10, top))
         lines.append(f"| {mark}{cells:,} cells{mark} | {cells * cell:.2g} km² | {shares} | "
                      + ("–" if this else f"{moved.mean():.0%}") + " |")
     return "\n".join(lines)

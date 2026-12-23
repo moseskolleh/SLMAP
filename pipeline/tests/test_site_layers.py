@@ -20,7 +20,7 @@ import sys
 import types
 import urllib.error
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import config as C
@@ -80,17 +80,25 @@ class FakeLayer:
 
     def __init__(self, month: str):
         self.month = month
+        #: A number out of config.py that its methods page gives.
+        self.threshold = 1000
+        #: The newest month of the source, if it is one that has them.
+        self.newest: str | None = None
         self.no_plan: Exception | None = None
         self.no_build: Exception | None = None
         #: What to say in the tiles in place of the truth.
         self.tiles_say: dict = {}
         self.planned = self.built = 0
 
+    def settings(self) -> dict:
+        return {"threshold": self.threshold}
+
     def plan(self) -> fields.Plan:
         self.planned += 1
         if self.no_plan:
             raise self.no_plan
-        return fields.Plan({"newest_month": self.month}, self.build)
+        return fields.Plan({**self.settings(), "newest_month": self.month}, self.build,
+                           newest=self.newest)
 
     def build(self, work: Path) -> fields.Field:
         self.built += 1
@@ -141,7 +149,7 @@ class Desk:
 
     def add(self, layer_id: str, month: str = "2026-10") -> FakeLayer:
         layer, module = FakeLayer(month), types.ModuleType(f"fake_{len(self.layers)}")
-        module.plan = layer.plan
+        module.plan, module.settings = layer.plan, layer.settings
         self.patch.setitem(sys.modules, module.__name__, module)
         self.patch.setitem(S.LAYERS, layer_id, module.__name__)
         self.layers[layer_id] = layer
@@ -182,11 +190,11 @@ class Desk:
         self.patch.setattr(C, "WORK", self.work or here / "work")
         return body
 
-    def deploy(self, *argv: str, edit=None) -> Deployment:
+    def deploy(self, *argv: str, edit=None, today: date | None = None) -> Deployment:
         before = self.checkout(edit)
         self.web.asked.clear()
         self.capsys.readouterr()
-        code = S.main(["--site", SITE, "--public", str(self.public), *argv])
+        code = S.main(["--site", SITE, "--public", str(self.public), *argv], today)
         if code == 0:
             folder = self.public / S.FOLDER
             self.web.at = {f"{SITE}/{S.FOLDER}/{f.name}": f.read_bytes() for f in folder.iterdir()}
@@ -225,6 +233,16 @@ def assert_left_out(d: Deployment, layer_id: str = VEGETATION):
     assert layer_id not in d.index
     assert not (d.public / S.FOLDER / f"{layer_id}.pmtiles").exists()
     assert "  ! " in d.err
+
+
+def assert_only_stamped(d: Deployment):
+    """The manifest as it was committed, but for the time of the run. The page
+    needs that to know this manifest from an older one."""
+    now, was = dict(d.manifest), json.loads(d.before)
+    stamped = datetime.fromisoformat(now.pop("generated"))
+    assert abs(datetime.now(UTC) - stamped) < timedelta(minutes=5)
+    del was["generated"]
+    assert now == was
 
 
 def assert_valid(m: dict, schema: dict):
@@ -353,7 +371,7 @@ def test_with_no_copy_the_site_goes_out_without_it(desk, vegetation, how):
     vegetation.breaks(how)
     d = desk.deploy()
     assert_left_out(d)
-    assert d.after == d.before
+    assert_only_stamped(d)
     assert d.index == {}
 
 
@@ -364,6 +382,37 @@ def test_a_copy_in_an_old_legend_does_not_stay_up(desk, vegetation):
     d = desk.deploy(edit=lambda m: layer_of(m).update(domain=[-3, 3]))
     assert TILES in desk.web.asked
     assert_left_out(d)
+
+
+@pytest.mark.parametrize("how", ["no_plan", "no_build"])
+def test_a_copy_made_with_other_settings_does_not_stay_up(desk, vegetation, how):
+    """The methods page goes out in the same build, and gives the new number.
+    Nor does it matter that the source has a new month as well."""
+    desk.deploy()
+    vegetation.threshold = 3000
+    vegetation.month = "2026-11"
+    vegetation.breaks(how)
+    d = desk.deploy()
+    assert TILES not in desk.web.asked
+    assert_left_out(d)
+    assert "other settings" in d.err
+
+
+def test_a_copy_whose_settings_nobody_wrote_down_does_not_stay_up(desk, vegetation):
+    index = desk.deploy().index
+    del index[VEGETATION]["settings"]
+    desk.web.at[INDEX] = json.dumps(index).encode()
+    vegetation.breaks("no_build")
+    assert_left_out(desk.deploy())
+
+
+def test_a_new_tiler_does_not_take_a_good_copy_down(desk, vegetation, monkeypatch):
+    first = desk.deploy()
+    new_tiler(desk, monkeypatch)
+    vegetation.breaks("no_build")
+    d = desk.deploy()
+    assert d.tiles == first.tiles
+    assert d.layer == first.layer
 
 
 def test_one_layer_that_fails_does_not_keep_back_the_next(desk):
@@ -397,6 +446,90 @@ def test_on_github_a_warning_is_one_line_that_it_will_show(desk, vegetation, mon
     [line] = [l for l in desk.deploy().out.splitlines() if l.startswith("::warning")]
     assert line.startswith(f"::warning title=Layer {VEGETATION}::")
     assert line.endswith("the store is down and so is the other one")
+
+
+# --- when there is no time or no way left to make one -----------------------------------
+
+
+def test_keep_takes_what_the_site_has_and_makes_nothing(desk, vegetation, schema):
+    first = desk.deploy()
+    vegetation.month = "2026-11"
+    planned, built = vegetation.planned, vegetation.built
+    d = desk.deploy("--keep")
+    assert (vegetation.planned, vegetation.built) == (planned, built)
+    assert d.code == 0
+    assert (d.tiles, d.layer, d.index) == (first.tiles, first.layer, first.index)
+    assert d.manifest["generated"] is not None
+    assert d.err == ""
+    assert_valid(d.manifest, schema)
+    # The index still says October's recipe, so the next run makes November.
+    assert desk.deploy().layer["period"] == "2026-11"
+
+
+def test_keep_without_a_copy_leaves_the_layer_out(desk, vegetation):
+    d = desk.deploy("--keep")
+    assert vegetation.planned == vegetation.built == 0
+    assert_left_out(d)
+    assert_only_stamped(d)
+    assert "no copy to keep" in d.err
+
+
+def test_keep_has_the_same_checks(desk, vegetation):
+    """Another legend, other settings, another file: each is refused."""
+    desk.deploy()
+    site = dict(desk.web.at)
+    assert_left_out(desk.deploy("--keep", edit=lambda m: layer_of(m).update(domain=[-3, 3])))
+
+    desk.web.at = dict(site)
+    vegetation.threshold = 3000
+    d = desk.deploy("--keep")
+    assert_left_out(d)
+    assert "other settings" in d.err
+
+    desk.web.at = {**site, TILES: another_file(desk)}
+    vegetation.threshold = 1000
+    assert_left_out(desk.deploy("--keep"))
+
+    desk.web.at = dict(site)
+    unfinished_page()
+    assert_left_out(desk.deploy("--keep"))
+
+
+def test_keep_and_rebuild_cannot_both_be_meant(desk, vegetation):
+    desk.checkout()
+    with pytest.raises(SystemExit) as e:
+        S.main(["--site", SITE, "--public", str(desk.public), "--keep", "--rebuild"])
+    assert e.value.code == 2
+
+
+# --- a source that has gone quiet -------------------------------------------------------
+
+
+#: The last day on which it is too early to say so of November.
+NOT_YET = date(2026, 12, 1) + timedelta(days=C.NEWEST_MONTH_MAX_AGE_DAYS)
+
+
+def test_a_source_without_a_new_month_for_long_is_reported(desk, vegetation):
+    """Whether the layer is made or taken from the site. With nothing new the
+    recipe stays the same, and nothing else would ever say so."""
+    vegetation.newest = vegetation.month = "2026-11"
+    made = desk.deploy(today=NOT_YET + timedelta(days=1))
+    copied = desk.deploy(today=NOT_YET + timedelta(days=1))
+    assert vegetation.built == 1
+    for d in (made, copied):
+        assert d.layer["status"] == "ready"
+        assert (f"newest month that its source has is 2026-11, which ended "
+                f"{C.NEWEST_MONTH_MAX_AGE_DAYS + 1} days ago") in d.err
+
+
+def test_a_month_that_is_only_late_is_not_reported(desk, vegetation):
+    vegetation.newest = vegetation.month = "2026-11"
+    assert desk.deploy(today=NOT_YET).err == ""
+
+
+def test_a_source_that_is_finished_is_never_late(desk, vegetation):
+    assert vegetation.newest is None
+    assert desk.deploy(today=date(2040, 1, 1)).err == ""
 
 
 # --- a copy that is not the one in the index -------------------------------------------
@@ -486,7 +619,7 @@ def test_tiles_made_for_another_legend_are_refused(desk, vegetation, say):
     vegetation.tiles_say = say
     d = desk.deploy()
     assert_left_out(d)
-    assert d.after == d.before
+    assert_only_stamped(d)
     assert "tiles were rendered" in d.err
 
 
@@ -544,6 +677,20 @@ def test_every_layer_it_makes_is_in_the_manifest_and_has_a_plan(manifest):
     assert set(S.LAYERS) <= {l["id"] for l in manifest["layers"]}
     for module in S.LAYERS.values():
         assert callable(importlib.import_module(module).plan)
+
+
+@pytest.mark.parametrize("layer_id", sorted(S.LAYERS))
+def test_the_countrys_outline_is_one_of_every_layers_settings(layer_id, tmp_path, monkeypatch):
+    """Every layer is cut to it. Left out, low ground would end at the old
+    border for good when a new one comes. It is known without numpy, GDAL or a
+    network, because that is when it is asked for."""
+    module = importlib.import_module(S.LAYERS[layer_id])
+    before = S.settings_id(module)
+    outline = json.loads(fields.OUTLINE.read_text())
+    outline["features"].pop()
+    (tmp_path / "outline.geojson").write_text(json.dumps(outline))
+    monkeypatch.setattr(fields, "OUTLINE", tmp_path / "outline.geojson")
+    assert S.settings_id(module) != before
 
 
 def test_in_the_repository_no_layer_has_been_made(manifest):

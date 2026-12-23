@@ -34,13 +34,18 @@ MIDDLE = (WEST + EAST) / 2
 BLANK_FROM = 9.05
 
 
-def field(work, low=-2.0, high=2.0) -> fields.Field:
-    """`low` in the west of the country and `high` in the east, and nothing in
-    the north: turned over or round, it would look different."""
+def field(work, low=None, high=None, beyond=False) -> fields.Field:
+    """`low` in the west of the country and `high` in the east, the ends of the
+    legend if no others are given, and nothing in the north: turned over or
+    round, it would look different."""
+    ends = layer_of(publish.load())["domain"]
+    low, high = ends[0] if low is None else low, ends[1] if high is None else high
     height, width = round((NORTH - SOUTH) / PIXEL), round((EAST - WEST) / PIXEL)
     lon = WEST + (np.arange(width) + 0.5) * PIXEL
     lat = NORTH - (np.arange(height) + 0.5) * PIXEL
     values = np.broadcast_to(np.where(lon < MIDDLE, low, high), (height, width))
+    if not beyond:
+        values = fields.held(values, *ends)
     valid = np.broadcast_to(lat[:, None] < BLANK_FROM, (height, width))
     path = fields.write(work / "field.tif", values, valid, from_origin(WEST, NORTH, PIXEL, PIXEL),
                         "z")
@@ -125,7 +130,7 @@ def test_the_colours_are_the_legends_and_in_their_place(made):
 
 def test_a_number_beyond_the_legend_stops_it(tmp_path):
     """Drawn as the end of the legend, it would be a number that it is not."""
-    plan = fields.Plan({}, lambda work: field(work, high=2.5))
+    plan = fields.Plan({}, lambda work: field(work, high=2.5, beyond=True))
     with pytest.raises(R.DomainError):
         S.make(layer_of(publish.load()), plan, RECIPE, tmp_path / "make")
     assert list((tmp_path / "make").glob("*.pmtiles*")) == []
@@ -144,7 +149,8 @@ def test_a_whole_run_with_the_real_tiler(tmp_path, monkeypatch):
         raise OSError(f"nothing at {url}")
 
     module = types.ModuleType("fake_layer")
-    module.plan = lambda: fields.Plan({"newest_month": "2026-10"}, field)
+    module.settings = lambda: {"threshold": 1000}
+    module.plan = lambda: fields.Plan({**module.settings(), "newest_month": "2026-10"}, field)
     monkeypatch.setitem(S.sys.modules, "fake_layer", module)
     monkeypatch.setattr(S, "LAYERS", {LAYER: "fake_layer"})
     monkeypatch.setattr(S.web, "get", nothing_there)
@@ -163,6 +169,7 @@ def test_a_whole_run_with_the_real_tiler(tmp_path, monkeypatch):
     assert layer["url"] == f"https://salone.test/SLMAP/layers/{LAYER}.pmtiles"
     assert entry["sha256"] == publish.sha256_of(path)
     assert accepted(path)["params_hash"] == entry["recipe"]
+    assert entry["settings"] == S.settings_id(module)
 
 
 def test_the_field_is_what_this_file_says_it_is(tmp_path):
@@ -170,5 +177,6 @@ def test_the_field_is_what_this_file_says_it_is(tmp_path):
     with rasterio.open(field(tmp_path).path) as src:
         band = src.read(1)
         assert tuple(src.bounds) == pytest.approx(C.BBOX)
-        assert band[-1, 0] == -2 and band[-1, -1] == 2
+        lo, hi = layer_of(publish.load())["domain"]
+        assert band[-1, 0] == pytest.approx(lo) and band[-1, -1] == pytest.approx(hi)
         assert band[0, 0] == src.nodata == fields.NODATA

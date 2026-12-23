@@ -10,8 +10,10 @@
  *                           fails or takes longer than PATIENCE_MS
  *   /_next/static/*         the saved copy: the name changes with the content
  *   other scripts, images   the saved copy, refreshed behind it
- *   /api/manifest, outlines,
- *   places                  the saved copy, refreshed behind it
+ *   /api/manifest           the network, or the saved copy when that fails: it
+ *                           says which month the tiles are of, and the tiles are
+ *                           never kept here, so they are always today's
+ *   outlines, places        the saved copy, refreshed behind it
  *   downloads               not handled: whoever takes a file away to work with
  *                           wants today's, and not the one from last time
  *
@@ -65,7 +67,7 @@ const MOST_SCRIPTS = 160;
  *
  * @param {string} rawUrl
  * @param {{method?: string, mode?: string, sameOrigin?: boolean}} req
- * @returns {"pass"|"shell"|"data"|"navigate"}
+ * @returns {"pass"|"shell"|"data"|"latest"|"navigate"}
  */
 function routeFor(rawUrl, req = {}) {
   const method = req.method ?? "GET";
@@ -96,7 +98,8 @@ function routeFor(rawUrl, req = {}) {
   if (req.mode === "navigate") return "navigate";
 
   if (path.startsWith("/api/outlines/")) return "data";
-  if (path === "/api/manifest" || path === "/api/places.json") return "data";
+  if (path === "/api/places.json") return "data";
+  if (path === "/api/manifest") return "latest";
   // The boundary files, which are downloads, and what is drawn per request.
   if (path.startsWith("/api/")) return "pass";
 
@@ -178,6 +181,26 @@ function staleWhileRevalidate(request, cacheName) {
     .then((cache) => cache.match(request))
     .then((saved) => saved ?? network);
   return { answer, done: network.catch(() => {}) };
+}
+
+/**
+ * What the server has now, however long that takes, and the saved copy only when
+ * there is no good answer. The page draws from the one it came with until then,
+ * so nobody is waiting.
+ */
+async function networkFirst(request, cacheName) {
+  const saved = async () => (await caches.open(cacheName)).match(request);
+  let res;
+  try {
+    res = await fetch(request);
+  } catch (e) {
+    const copy = await saved();
+    if (copy) return copy;
+    throw e;
+  }
+  if (!worthKeeping(res)) return (await saved()) ?? res;
+  await save(cacheName, request, res.clone());
+  return res;
 }
 
 /** The saved copy, and the network only when there is none. */
@@ -289,7 +312,7 @@ async function keep(urls) {
   await Promise.all(
     urls.map(async (url) => {
       const route = routeFor(url);
-      if (route !== "shell" && route !== "data") return;
+      if (route === "pass" || route === "navigate") return;
       const cache = await caches.open(route === "shell" ? SHELL : DATA);
       if (!(await cache.match(url))) await precache(cache, url).catch(() => {});
     }),
@@ -335,6 +358,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, SHELL));
     return;
   }
+  if (route === "latest") {
+    event.respondWith(networkFirst(request, DATA));
+    return;
+  }
   const { answer, done } =
     route === "navigate"
       ? navigate(request)
@@ -346,7 +373,7 @@ self.addEventListener("fetch", (event) => {
 // Exported for tests; harmless in a worker.
 if (typeof module !== "undefined") {
   module.exports = {
-    routeFor, staleCaches, precache, precacheAll, navigate, keep,
+    routeFor, staleCaches, precache, precacheAll, navigate, networkFirst, keep,
     VERSION, BASE, OFFLINE_URL, PAGES, SHELL, DATA, MOST_SCRIPTS,
   };
 }

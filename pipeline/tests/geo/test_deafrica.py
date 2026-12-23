@@ -108,3 +108,10 @@ def test_the_country_is_where_it_should_be():
     land = D.land(frame)
     # 72,000 square kilometres, give or take the shore and the rivers' mouths.
     assert land.sum() * 0.0009 == pytest.approx(72_300, rel=0.02)
+
+
+def test_the_country_is_cut_to_the_outline_that_names_it_in_a_recipe(only_the_west):
+    only_the_west()
+    land = D.land(D.Frame.of(D.tiles_over(C.BBOX)))
+    # The Freetown peninsula and its islands: under 1% of the country.
+    assert 0 < land.sum() * 0.0009 < 1_000

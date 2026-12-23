@@ -1,12 +1,14 @@
 /**
  * A layer of data that is ready: that it can be switched on, that its legend
- * says what the colours mean and which month they are of, that the legend is
- * not in the way, and what happens when the file does not come. The tiles are
+ * says what the colours mean and which month they are of, that a gap in it is
+ * not taken for a value, that neither the legend nor the credits are in the way,
+ * and what happens when the file does not come. The tiles are
  * from small-layer.mjs, and `readyLayer` in fixtures.ts makes the site say that
  * the layer is there. What axe makes of it is in a11y.spec.ts, with the rest.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
+import { GROUND } from "../src/lib/basemap";
 import { bundledManifest, getLayer } from "../src/lib/manifest";
 import { expect, middle, openMap, query, readyLayer, test } from "./fixtures";
 
@@ -74,7 +76,7 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   // Shut until somebody asks: the map is what they came for.
   const blank = legend(page).getByText(WORDS.blank.en);
   await expect(blank).toBeHidden();
-  await legend(page).getByText("Where there is no colour", { exact: true }).click();
+  await legend(page).getByText(WORDS.unknown!.en, { exact: true }).click();
   await expect(blank).toBeVisible();
 
   // Whose numbers they are, on the map itself.
@@ -82,7 +84,50 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   await expect(page.locator(".notices")).toBeEmpty();
 });
 
-test("where the layer has no value the map is as it was, and nothing is wrong", async ({ page }) => {
+test("a gap in which nobody can say is grey, and the legend has the grey", async ({ page }) => {
+  await readyLayer(page, LAYER.id, { gap: true });
+  // With the boundaries and without: the outlines on the map may be gone.
+  for (const [adm, level] of [["adm2", "adm2"], ["none", null]] as const) {
+    await openMap(page, `?${BO}&${ON}&adm=${adm}`, level);
+    await expect.poll(() => painted(page), adm).toBe("no clear view");
+  }
+  const line = legend(page).getByText(WORDS.unknown!.en, { exact: true });
+  await expect(line).toBeVisible();
+  const swatch = () => line.evaluate((e) => getComputedStyle(e, "::after").backgroundColor);
+  const css = (hex: string) =>
+    `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+  expect(await swatch()).toBe(css(GROUND.light.unknown));
+
+  // It goes with the layer.
+  await button(page).click();
+  await expect.poll(() => painted(page)).toBe("houses");
+
+  // And in the dark it is a dark one.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openMap(page, `?${BO}&${ON}`);
+  await expect.poll(() => middle(page)).toBe(GROUND.dark.unknown);
+  expect(await swatch()).toBe(css(GROUND.dark.unknown));
+});
+
+test("a gap that is an answer is not grey, and nor is the ground from above", async ({ page }) => {
+  const LOW = getLayer(bundledManifest, "terrain-susceptibility")!;
+  await readyLayer(page, LOW.id, { gap: true });
+  await openMap(page, `?${BO}&layer=${LOW.id}`);
+  await expect(credit(page)).toContainText(LOW.citation!);
+  const title = legend(page).getByText("Where there is no colour", { exact: true });
+  await expect(title).toBeVisible();
+  await expect.poll(() => painted(page)).toBe("houses");
+
+  // Over the pictures the gap has the ground itself, whatever the layer.
+  await readyLayer(page, LAYER.id, { gap: true });
+  await openMap(page, `?${BO}&${ON}&bg=satellite`);
+  await expect(credit(page)).toContainText(LAYER.citation!);
+  await expect(title).toBeVisible();
+  await expect(legend(page)).not.toContainText(WORDS.unknown!.en);
+  expect(await painted(page)).not.toBe("no clear view");
+});
+
+test("where the layer has no value over water, there is the water", async ({ page }) => {
   await readyLayer(page);
   await openMap(page, `?${MAKALI}&${ON}`);
   await expect(credit(page)).toContainText(LAYER.citation!);
@@ -119,10 +164,16 @@ const places = (page: Page) =>
       const { left, top, right, bottom } = document.querySelector(selector)!.getBoundingClientRect();
       return { left, top, right, bottom };
     };
+    // The credits are as tall as they are, and scroll in their corner.
+    const [credit, corner] = [box(".maplibregl-ctrl-attrib"), box(".maplibregl-ctrl-bottom-right")];
     return {
       legend: box(".legend"),
       map: box(".map"),
-      credit: box(".maplibregl-ctrl-attrib"),
+      credit: {
+        ...credit,
+        top: Math.max(credit.top, corner.top),
+        bottom: Math.min(credit.bottom, corner.bottom),
+      },
       scale: box(".maplibregl-ctrl-scale"),
       buttons: box(".maplibregl-ctrl-top-right"),
     };
@@ -140,7 +191,7 @@ test("the legend covers no credit, and on a phone none of the map", async ({ pag
 
   for (const opened of [false, true]) {
     if (opened) {
-      await legend(page).getByText("Where there is no colour", { exact: true }).click();
+      await legend(page).getByText(WORDS.unknown!.en, { exact: true }).click();
       await expect(legend(page).getByText(WORDS.blank.en)).toBeVisible();
     }
     await expect(credit(page).getByRole("link").first()).toBeVisible();
@@ -245,11 +296,78 @@ test("in a low window the district's card and the legend are both to be read", a
     );
     expect(card.bottom, `${width} by ${height}`).toBeLessThanOrEqual(key.top);
     expect(card.height).toBeGreaterThan(60);
-    // With the card out of the way the legend says all it has to say again.
-    await page.getByRole("button", { name: "Close" }).click();
-    await expect(legend(page).getByText(WORDS.low.en, { exact: true })).toBeVisible();
+    // What the colours mean is there with the card open, and the grey is one.
+    for (const words of [WORDS.low, WORDS.high, WORDS.unknown!]) {
+      await expectInSight(legend(page).getByText(words.en, { exact: true }));
+    }
   }
 });
+
+/** That a reader sees it, and a finger finds it: nothing lies over its middle,
+ *  and it is not scrolled away. */
+const expectInSight = (what: Locator) =>
+  expect
+    .poll(() =>
+      what.evaluate((e) => {
+        const { left, top, width, height } = e.getBoundingClientRect();
+        const there = document.elementFromPoint(left + width / 2, top + height / 2);
+        return there !== null && (e.contains(there) || there.contains(e));
+      }),
+    )
+    .toBe(true);
+
+test("the legend keeps its words beside a card, in a frame and in a low window", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the window is made low here, whatever the device");
+  await readyLayer(page);
+  for (const lang of ["en", "kri"] as const) {
+    // The frame is the size that the site's own code gives it.
+    for (const [path, width, height] of [["embed/", 680, 480], ["", 1280, 600]] as const) {
+      await page.setViewportSize({ width, height });
+      await openMap(page, `${path}?unit=SL0206&lang=${lang}&${ON}`);
+      await expect(page.locator(".unit-readout")).toBeVisible();
+      for (const words of [WORDS.low, WORDS.high, WORDS.unknown!]) {
+        await expectInSight(legend(page).getByText(words[lang]!, { exact: true }));
+      }
+      const [card, key] = await page.evaluate(() =>
+        [".unit-readout", ".legend"].map((s) =>
+          document.querySelector(s)!.getBoundingClientRect().toJSON(),
+        ),
+      );
+      expect(card.bottom, `${width} by ${height}, ${lang}`).toBeLessThanOrEqual(key.top);
+    }
+  }
+});
+
+for (const [held, sizes] of [
+  ["on its side", [[568, 320], [640, 360], [740, 360]]],
+  ["upright", [[360, 640], [360, 560], [390, 844]]],
+] as const) {
+  test(`on a small phone ${held} the open credits leave the buttons free`, async ({ page }) => {
+    await readyLayer(page);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await openMap(page, `?${ON}`);
+      await expect(credit(page)).toContainText(LAYER.citation!);
+      // Open, as they are when the map opens, and to stay so while we look.
+      await credit(page).getByRole("link").first().focus();
+      await expect(credit(page)).toHaveClass(/maplibregl-compact-show/);
+      for (const button of await page.locator(".maplibregl-ctrl-top-right button").all()) {
+        await expectInSight(button);
+      }
+      const at = await places(page);
+      const size = `${width} by ${height}`;
+      expect(touch(at.credit, at.buttons), size).toBe(false);
+      expect(touch(at.credit, at.legend), size).toBe(false);
+      expect(touch(at.credit, at.scale), size).toBe(false);
+      // Enough of them to read, and the rest by scrolling.
+      expect(at.credit.bottom - at.credit.top, size).toBeGreaterThan(40);
+      await expectInSight(legend(page).getByText(WORDS.unknown!.en, { exact: true }));
+    }
+  });
+}
 
 test("on a small phone every button of the map is in sight with a layer on", async ({ page }) => {
   await readyLayer(page);

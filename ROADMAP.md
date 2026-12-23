@@ -827,9 +827,9 @@ number cannot be screenshotted away from its caveats.
 ## Phase 6 — Vegetation anomaly
 
 It was to be the last, because it needed a cron of its own every ten days. It
-does not any more: Digital Earth Africa publishes the anomaly ready made, every
-month, against 1984 to 2020. The layer is made from that, and 6.1 to 6.4 were
-written for the plan before it.
+does not any more: Digital Earth Africa publishes the mean greenness of every
+month since 2017. The layer sets the newest month against the same month in the
+years before it, and 6.1 to 6.4 were written for the plan before it.
 
 ### 6.1 ⚠️ The dekad definition drops days ✅
 
@@ -844,11 +844,14 @@ write it down, and handle the remainder explicitly.
 
 ### 6.2 ⚠️ State the baseline's weakness numerically ✅
 
-> **Done, by another baseline.** It has 37 years instead of six, and a pixel needs
-> ten clear views in it instead of three, or it has no colour. The methods page
-> has the share of extreme values by the number of clear views in the month.
-> **Known gap:** recent years come out greener than usual, whether from the plants
-> or from the change of satellites. The page says so, with the numbers.
+> **Done, without a standard deviation.** Usual is the middle one of the earlier
+> years since 2017, and a pixel needs five of them with two clear views in each, or
+> it has no colour. The layer is the difference in NDVI, so there is no small
+> divisor to blow it up. Digital Earth Africa's own baseline of 1984 to 2020 was
+> tried first and left: they advise against it where it has fewer than 30 clear
+> views, which in November is nine tenths of the country. The methods page has the
+> comparison. **Known gap:** nine years are few, and the recent ones come out
+> greener, whether from the plants or from the way it is measured.
 
 `NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
 observations is a very thin basis for a standard deviation. `sd.max(0.01)`
@@ -861,8 +864,9 @@ anomaly so a reader can see where the number is soft.
 ### 6.3 🔧 Build the dekadal cron ✅
 
 > **Done, monthly.** The Pages workflow runs on the 8th of each month and takes up
-> the new month when enough of the country could be seen in it. From about May to
-> October none can, and April stays up. The sixty days of 10.1 apply to it.
+> the new month when enough of the country could be seen in it, and again on the
+> 22nd for a month that came late. From about May to October none can, and April
+> stays up. The sixty days of 10.1 apply to it.
 
 No workflow exists. Also handles 6.4's freshness.
 
@@ -1028,9 +1032,9 @@ That is an operations problem, not an engineering one.
 `docs/hosting.md` names the trap: **scheduled GitHub Actions auto-disable after
 60 days of repository inactivity.** For a project explicitly designed to outlive
 its funding, this is *the* failure mode. Add a keepalive job and an alert if a
-scheduled run has not completed in 45 days. The Pages workflow's monthly run is
-the first schedule that this can happen to: the site stays up, and its vegetation
-stops at the month it had.
+scheduled run has not completed in 45 days. The Pages workflow's run on the 8th
+and the 22nd is the first schedule that this can happen to: the site stays up, and
+its vegetation stops at the month it had.
 
 ### 10.2 🌍 Set spend caps on day one
 Vercel and Cloudflare both offer spend management. A viral flood story is

@@ -20,15 +20,18 @@ import {
   basemapSource,
   basemapStyle,
   COUNTRY_BORDER,
+  GROUND,
   IMAGERY,
   inkOn,
+  LAST_OF_LAND,
+  LAYER_OPACITY,
   MAIN_TOWNS,
   OSM_CREDIT,
 } from "@/lib/basemap";
 import type { Bounds, Position } from "@/lib/geo";
 import { basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
-import { loadOutlines } from "@/lib/outlines";
+import { loadCountry, loadOutlines } from "@/lib/outlines";
 import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
 import { tr, type Lang } from "@/lib/i18n";
@@ -85,6 +88,8 @@ interface Props {
   onMove: (m: MapMove) => void;
   onSelectUnit: (pcode: string | null) => void;
   onHome: () => void;
+  /** The start of a layer's file has been read: see lib/use-live-manifest.ts. */
+  onLayerRead: (replaced: boolean) => void;
   onTrouble: (t: Partial<MapTrouble>) => void;
 }
 
@@ -96,6 +101,7 @@ const ADMIN_SELECTED = "admin-selected";
 const NAMES = "admin-names";
 const TOWNS = "fallback-towns";
 const DATA = "data-";
+const UNKNOWN = "unknown";
 
 /** Line weight by level: provinces read as structure, chiefdoms as texture. */
 const LINE_WIDTH: Record<AdminLevelId, number> = { adm1: 1.6, adm2: 1.1, adm3: 0.6 };
@@ -161,6 +167,10 @@ export default function MapView(props: Props) {
   const [bare, setBare] = useState(() => !basemapUrl(manifest));
   /** Which level's outlines are on the map right now, once they are. */
   const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
+  /** Which data layer is, once something of it is. */
+  const [painted, setPainted] = useState<string | null>(null);
+  /** How many times the file of a layer was replaced while the page was open. */
+  const [replacements, setReplacements] = useState(0);
 
   // The map is built once: building it again would throw away the reader's
   // position and every tile. What it needs from later renders is read through
@@ -188,7 +198,10 @@ export default function MapView(props: Props) {
 
     // PMTiles: one file, read with HTTP range requests. No tile server to run,
     // patch, or pay for.
-    const reader = new Tiles(file, !framed);
+    const reader = new Tiles(file, !framed, (replaced) => {
+      if (replaced) setReplacements((n) => n + 1);
+      now.current.onLayerRead(replaced);
+    });
     maplibregl.addProtocol("pmtiles", reader.load);
 
     let m: maplibregl.Map;
@@ -679,6 +692,8 @@ export default function MapView(props: Props) {
   }, [place, ready]);
 
   // --- draw the chosen data layer ----------------------------------------------------
+  // And once more when its file was replaced, or some of its tiles would be of
+  // the new month and the rest of the old one.
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !layer) return;
@@ -688,6 +703,10 @@ export default function MapView(props: Props) {
 
     const id = `${DATA}${chosen.id}`;
     const url = cdnUrl(manifest, chosen.url)!;
+    const onTile = (e: maplibregl.MapSourceDataEvent) => {
+      if (e.sourceId === id && e.tile) setPainted(chosen.id);
+    };
+    m.on("sourcedata", onTile);
     // Under the outlines, and under every name: data that hides what the place
     // is called cannot be read.
     const below = m.getLayer(ADMIN_FILL)
@@ -701,7 +720,7 @@ export default function MapView(props: Props) {
         tileSize: 256,
         attribution: chosen.citation ?? undefined,
       });
-      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0.75 } }, below);
+      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": LAYER_OPACITY } }, below);
     } else {
       m.addSource(id, { type: "vector", url: `pmtiles://${url}` });
       m.addLayer(
@@ -719,12 +738,63 @@ export default function MapView(props: Props) {
       );
     }
     return () => {
+      m.off("sourcedata", onTile);
+      setPainted(null);
       if (!map.current) return;
       m.removeLayer(id);
       m.removeSource(id);
       now.current.onTrouble({ layer: false });
     };
-  }, [layer, ready, manifest, attempt]);
+  }, [layer, ready, manifest, attempt, replacements]);
+
+  // --- and a grey where it cannot say ------------------------------------------------
+  // What a layer lets through where it has a value near the middle of its ramp
+  // looks like the land itself, and a gap that nobody could see into would be
+  // taken for a usual month. Not every layer: where a gap is an answer, the land
+  // is what should be there. Nor over the pictures, which are dark, and which
+  // the reader chose to see. And not before some of the layer is on the map: a
+  // file that does not come says nothing about the ground.
+  const cannotSay =
+    background === "map" &&
+    painted !== null &&
+    Boolean(getLayer(manifest, painted)?.legend?.unknown);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !cannotSay) return;
+    let live = true;
+    // The outlines of the page, and not the source above, which is not there
+    // for a reader who has switched the boundaries off.
+    loadCountry().then(
+      (country) => {
+        if (!live) return;
+        const { layers } = m.getStyle();
+        const under = layers.findLastIndex(
+          (l) => l.type === "background" || l.id === ADMIN_LAND || l.id === LAST_OF_LAND,
+        );
+        m.addSource(UNKNOWN, { type: "geojson", data: country });
+        m.addLayer(
+          {
+            id: UNKNOWN,
+            type: "fill",
+            source: UNKNOWN,
+            paint: { "fill-color": GROUND[dark ? "dark" : "light"].unknown },
+          },
+          layers[under + 1]?.id,
+        );
+      },
+      (e: unknown) => {
+        if (!live) return;
+        console.warn("[slmap] the country's outline did not load", e);
+        now.current.onTrouble({ outlines: true });
+      },
+    );
+    return () => {
+      live = false;
+      if (!map.current || !m.getLayer(UNKNOWN)) return;
+      m.removeLayer(UNKNOWN);
+      m.removeSource(UNKNOWN);
+    };
+  }, [cannotSay, dark, attempt]);
 
   return <div ref={container} className="map" data-ready={ready} data-drawn={drawn ?? ""} />;
 }

@@ -12,7 +12,7 @@ import { KRIO_ISSUES } from "@/lib/site";
 const ofLayers = bundledManifest.layers.flatMap((l) => [
   l.title,
   l.blurb,
-  ...(l.legend ? [l.legend.low, l.legend.high, l.legend.blank] : []),
+  ...Object.values(l.legend ?? {}),
 ]);
 
 const phrases = [

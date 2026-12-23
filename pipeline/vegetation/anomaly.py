@@ -1,26 +1,42 @@
-"""Vegetation health: is it greener or browner here than is usual for the month?
+"""Vegetation health: is it greener or browner here than in recent years?
 
-Digital Earth Africa answers that every month for the whole continent, at 30 m:
-the mean NDVI of the month, less the mean of the same month in 1984-2020,
-divided by how much that month varied from year to year. This does not work the
-anomaly out again. It decides which month to show and which pixels to believe,
-and puts those on the map. docs/methods/vegetation-anomaly.md is the page for it.
+Digital Earth Africa measures how green every 30 m of the continent was in each
+month since 2017 (the mean NDVI of the month) and how many clear views that is
+from. This sets the newest month against the same month in the years before it:
+the month, less the middle value of those years. The result is a difference in
+NDVI. docs/methods/vegetation-anomaly.md is the page for it.
+
+Why not their own anomaly
+-------------------------
+They publish one ready made, against 1984 to 2020, and this layer was first
+made from it. But they advise against that baseline where a pixel has fewer
+than about 30 clear views in it, and in Sierra Leone nine in ten pixels have
+fewer in November. Where cloud is that common, the early years are hardly there.
+The years since 2017 are few, but they are measured often, and all alike.
 
 Which month
 -----------
 The newest one in which most of the country can be judged. That is not always
-the newest one there is. A pixel has an anomaly only where its baseline has ten
-clear views of that month, and from June to September cloud leaves nearly none:
-in July and August not one pixel in a thousand. So from May the map goes on
-showing April, and says April, until November is out.
+the newest one there is: from June to September cloud hides nearly all of it. So
+from about May the map goes on showing the last clear month, and says which.
 
-How many pixels a month has can be known from two small files, the number of
-views in the baseline and the number in the month. The anomaly itself is
-fifteen times their size, and is downloaded for the chosen month alone.
+A month also has to be whole. Digital Earth Africa made November 2024 on the 8th
+of that month, from about its first week, and never again. In the dry season a
+week can be enough for most of the country, and the map would then name a month
+and show seven days of it. So a month that was made before it was over is passed
+by, until it is made again. It is not one of the earlier years either.
+
+How many pixels a month has can be known from small files, the numbers of clear
+views. The NDVI itself is forty times their size, some 600 MB for a month of the
+country, and is read for the chosen month and its earlier years alone. That is
+done a tile at a time, and each tile's files are deleted once they are used: all
+of them together are six gigabytes.
 """
 from __future__ import annotations
 
+import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -29,50 +45,81 @@ import deafrica as D  # noqa: E402
 import fields  # noqa: E402
 
 LAYER = "vegetation-anomaly"
-BAND = "z"
+BAND = "change"
 
-ANOMALY = D.Product("ndvi_anomaly")
-BASELINE = D.Product("ndvi_climatology_ls")
+#: Their name for the product. What is read from it is `ndvi_mean`, the month's
+#: own NDVI, and not their anomaly.
+GREENNESS = D.Product("ndvi_anomaly")
 WATER = D.Product("wofs_ls_summary_alltime")
 
 MONTHLY = r"\d{4}-\d{2}--P1M"
-FIRST, LAST = C.NDVI_BASELINE_YEARS
-BASELINE_PERIOD = f"{FIRST}--P{LAST - FIRST + 1}Y"
-MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 #: A year of months without a usable one means something else is wrong.
 LOOK_BACK = 12
 
-CREDIT = ("Digital Earth Africa, NDVI Anomaly, CC BY 4.0. Contains modified Copernicus Sentinel "
-          "data, and Landsat data courtesy of the U.S. Geological Survey")
+
+def credit(month: str) -> str:
+    """Copernicus asks for the years of its data: the month's own, and those
+    that it is set against."""
+    return ("Digital Earth Africa, NDVI Anomaly (monthly mean NDVI), CC BY 4.0. Contains modified "
+            f"Copernicus Sentinel data {C.NDVI_FIRST_YEAR}-{month[:4]}, and Landsat data courtesy "
+            "of the U.S. Geological Survey")
 
 
-def plan(store: D.Store | None = None) -> fields.Plan:
-    store = store or D.Store()
-    tiles = D.tiles_over()
-    have = D.covered(store, ANOMALY, tiles, MONTHLY)
-    months = D.in_all(have)
-    if not months:
-        raise D.DEAfricaError(f"no month of {ANOMALY.name} is there for all of the country")
-    water = D.in_all(D.covered(store, WATER, have, r"\d{4}--P\d+Y"))
-    if not water:
-        raise D.DEAfricaError(f"no period of {WATER.name} is there for all of the country")
-
-    recipe = {
+def settings() -> dict:
+    return {
         "algorithm": C.NDVI_ALGORITHM_VERSION,
-        # Not the month that will be shown, which takes some work to know, but
-        # what decides it: with these files there, that is the month.
-        "newest_month": months[-1],
-        "water_record": water[-1],
-        "baseline": BASELINE_PERIOD,
-        "min_baseline_views": C.NDVI_MIN_BASELINE_OBS,
+        "first_year": C.NDVI_FIRST_YEAR,
+        "min_earlier_years": C.NDVI_MIN_EARLIER_YEARS,
         "min_clear_views": C.NDVI_MIN_CLEAR_VIEWS,
         "max_water_frequency": C.NDVI_MAX_WATER_FREQUENCY,
         "min_month_cover": C.NDVI_MIN_MONTH_COVER,
         "min_pixel_cover": C.OVERVIEW_MIN_VALID_FRACTION,
         "pixel_m": C.NDVI_PIXEL_M,
+        "outline": fields.outline_digest(),
     }
-    return fields.Plan(recipe, lambda work: build(store, sorted(have), months, water[-1], work))
+
+
+def plan(store: D.Store | None = None) -> fields.Plan:
+    store = store or D.Store()
+    tiles = D.tiles_over()
+    have = D.covered(store, GREENNESS, tiles, MONTHLY)
+    months = [m for m in D.in_all(have) if int(m[:4]) >= C.NDVI_FIRST_YEAR]
+    if not months:
+        raise D.DEAfricaError(f"no month of {GREENNESS.name} is there for all of the country")
+    water = D.in_all(D.covered(store, WATER, have, r"\d{4}--P\d+Y"))
+    if not water:
+        raise D.DEAfricaError(f"no period of {WATER.name} is there for all of the country")
+    made = whole(store, min(have), months)
+    recent = [m for m in months[-LOOK_BACK:] if m in made]
+    if not recent:
+        raise D.DEAfricaError(f"none of the last {LOOK_BACK} months was made after it was over")
+
+    recipe = {
+        **settings(),
+        # Not the month that will be shown, which takes some work to know, but
+        # what decides it and its colours: all the months there are, because
+        # they can come out late and out of turn, and when each was made,
+        # because one can be made again under the same name.
+        "months": made,
+        "water_record": water[-1],
+    }
+    return fields.Plan(recipe,
+                       lambda work: build(store, sorted(have), recent, list(made), water[-1], work),
+                       newest=recent[-1][:7])
+
+
+def whole(store: D.Store, tile: D.Tile, months: list[str]) -> dict[str, str]:
+    """When each of these months was made, less those that were made before
+    they were over. One tile answers for all: they are made within the hour."""
+    with ThreadPoolExecutor(D.READERS) as pool:
+        made = dict(zip(months, pool.map(lambda m: store.processed(GREENNESS, tile, m), months),
+                        strict=True))
+    for month, when in list(made.items()):
+        if when[:10] < fields.ended(month).isoformat():
+            print(f"  {month[:7]} is passed by: it was made on {when[:10]}, before it was over")
+            del made[month]
+    return made
 
 
 def limits(layer: str = LAYER) -> tuple[float, float]:
@@ -84,27 +131,37 @@ def limits(layer: str = LAYER) -> tuple[float, float]:
     return lo, hi
 
 
-def build(store: D.Store, tiles: list[D.Tile], months: list[str], water_period: str,
-          work: Path) -> fields.Field:
+def years_before(month: str, months: list[str]) -> list[str]:
+    """The same month in the years before it, oldest first."""
+    return sorted(m for m in months if m[4:] == month[4:] and m < month)
+
+
+def build(store: D.Store, tiles: list[D.Tile], recent: list[str], months: list[str],
+          water_period: str, work: Path) -> fields.Field:
+    """`recent`: the months that can be shown. `months`: those and all the ones
+    before them, that they are set against."""
     import numpy as np
 
     frame = D.Frame.of(tiles)
+    small = work / GREENNESS.name
 
-    def read(product, period, band, fill, dtype):
-        return D.mosaic(store, product, period, band, tiles, frame,
-                        fill=fill, dtype=dtype, work=work / product.name)
+    def seen(period):
+        views = D.mosaic(store, GREENNESS, period, "clear_count", tiles, frame,
+                         fill=0, dtype="int8", work=small)
+        return views >= C.NDVI_MIN_CLEAR_VIEWS
 
-    water = read(WATER, water_period, "frequency", np.nan, "float32")
+    water = D.mosaic(store, WATER, water_period, "frequency", tiles, frame,
+                     fill=np.nan, dtype="float32", work=work / WATER.name)
     # A pixel that was never seen clearly compares as false, and stays ground.
     ground = D.land(frame) & ~(water >= C.NDVI_MAX_WATER_FREQUENCY)
     del water
 
-    for month in reversed(months[-LOOK_BACK:]):
-        name = MONTHS[int(month[5:7]) - 1]
-        baseline = read(BASELINE, BASELINE_PERIOD, f"count_{name}", 0, "int16")
-        views = read(ANOMALY, month, "clear_count", 0, "int16")
-        usable = (ground & (baseline >= C.NDVI_MIN_BASELINE_OBS)
-                  & (views >= C.NDVI_MIN_CLEAR_VIEWS))
+    for month in reversed(recent):
+        earlier = years_before(month, months)
+        years = np.zeros(frame.shape, dtype="uint8")
+        for period in earlier:
+            years += seen(period)
+        usable = ground & seen(month) & (years >= C.NDVI_MIN_EARLIER_YEARS)
         cover = usable.sum() / ground.sum()
         shown = cover >= C.NDVI_MIN_MONTH_COVER
         print(f"  {month[:7]}: {cover:.0%} of the country can be judged"
@@ -113,41 +170,73 @@ def build(store: D.Store, tiles: list[D.Tile], months: list[str], water_period: 
             break
     else:
         raise D.DEAfricaError(f"none of the last {LOOK_BACK} months covers enough of the country")
+    del years
 
-    z = read(ANOMALY, month, "ndvi_std_anomaly", np.nan, "float32")
-    check_rule(np.isfinite(z), usable, ground & (baseline < C.NDVI_MIN_BASELINE_OBS))
-    usable &= np.isfinite(z)
+    change = np.zeros(frame.shape, dtype="float32")
+    for tile in tiles:
+        place = frame.place(tile)
+        if usable[place].any():
+            change[place] = against(store, tile, month, earlier, work)
+    lost = float((usable & ~np.isfinite(change)).sum() / usable.sum())
+    if lost > 0.01:
+        raise D.DEAfricaError(f"{lost:.1%} of the pixels with enough clear views have no NDVI: "
+                              "the files no longer mean what the methods page says")
+    usable &= np.isfinite(change)
 
-    # A handful of pixels, under a cloud that was missed or on a field that
-    # hardly ever changes, are ten or twenty from zero. They are held at the
-    # ends of the legend, which say "or more", before anything is averaged:
-    # one of them would otherwise drag the eight around it along.
+    # A few pixels, under a cloud that was missed or on a field that burnt, are
+    # far beyond the legend. They are held at its ends, which say "or more",
+    # before anything is averaged: one of them would otherwise drag the eight
+    # around it along.
     lo, hi = limits()
-    beyond = float(((z < lo) | (z > hi))[usable].mean())
-    z = np.clip(np.where(usable, z, 0), lo, hi)
-    print(f"  half of it is above {np.median(z[usable]):+.2f}, {(z[usable] < 0).mean():.0%} is "
-          f"below zero, {beyond:.1%} is beyond the ends of the legend")
+    beyond = float(((change < lo) | (change > hi))[usable].mean())
+    change = np.clip(np.where(usable, change, 0), lo, hi)
+    print(f"  against {len(earlier)} earlier years: half of it is above "
+          f"{np.median(change[usable]):+.3f}, {(change[usable] < 0).mean():.0%} is below zero, "
+          f"{beyond:.1%} is beyond the ends of the legend")
 
-    values, valid, grid = D.to_degrees(z, usable, frame, C.NDVI_PIXEL_M)
-    path = fields.write(work / f"{LAYER}.tif", np.clip(values, lo, hi), valid, grid, BAND)
+    values, valid, grid = D.to_degrees(change, usable, frame, C.NDVI_PIXEL_M)
+    path = fields.write(work / f"{LAYER}.tif", fields.held(values, lo, hi), valid, grid, BAND)
     return fields.Field(
         path=path,
         band=BAND,
         period=month[:7],
-        updated=max(store.processed(ANOMALY, t, month) for t in tiles),
-        credit=CREDIT,
+        updated=max(store.processed(GREENNESS, t, month) for t in tiles),
+        credit=credit(month),
     )
 
 
-def check_rule(has_value, usable, thin) -> None:
-    """The month was chosen by a rule read off Digital Earth Africa's files: a
-    pixel has an anomaly where the baseline has enough views, and nowhere else.
-    If they change it, the choice above is wrong, and so is the methods page."""
-    missing = float((usable & ~has_value).sum() / max(usable.sum(), 1))
-    extra = float((thin & has_value).sum() / max(thin.sum(), 1))
-    if missing > 0.01 or extra > 0.01:
-        raise D.DEAfricaError(
-            f"the anomaly no longer follows the rule of {C.NDVI_MIN_BASELINE_OBS} clear baseline "
-            f"views: {missing:.1%} of the pixels that have them are blank, and {extra:.1%} of "
-            f"those that do not have a value"
-        )
+def against(store: D.Store, tile: D.Tile, month: str, earlier: list[str], work: Path):
+    """One tile of the month's NDVI, less the middle value of the earlier years
+    in which the pixel had enough clear views. NaN where there are none."""
+    import numpy as np
+
+    frame = D.Frame.of([tile])
+    folder = work / f"{GREENNESS.name}-{tile.name}"
+    keys = [GREENNESS.key(tile, period, "ndvi_mean") for period in (month, *earlier)]
+    with ThreadPoolExecutor(D.READERS) as pool:
+        list(pool.map(lambda key: store.fetch(key, folder), keys))
+
+    def read(period, band, fill, dtype, where):
+        return D.mosaic(store, GREENNESS, period, band, [tile], frame,
+                        fill=fill, dtype=dtype, work=where)
+
+    stack = np.stack([read(p, "ndvi_mean", np.nan, "float32", folder) for p in earlier])
+    for layer, period in zip(stack, earlier, strict=True):
+        views = read(period, "clear_count", 0, "int8", work / GREENNESS.name)
+        layer[views < C.NDVI_MIN_CLEAR_VIEWS] = np.nan
+    out = read(month, "ndvi_mean", np.nan, "float32", folder) - middle(stack)
+    shutil.rmtree(folder, ignore_errors=True)
+    return out
+
+
+def middle(stack):
+    """The median down the first axis, of the values that are there. What
+    np.nanmedian gives, in a tenth of the time. `stack` is sorted in place."""
+    import numpy as np
+
+    stack[~np.isfinite(stack)] = np.nan
+    stack.sort(axis=0)  # NaN comes last
+    n = np.isfinite(stack).sum(axis=0)
+    low, high = np.maximum(n - 1, 0) // 2, np.minimum(n // 2, len(stack) - 1)
+    pair = [np.take_along_axis(stack, k[None], axis=0)[0] for k in (low, high)]
+    return (pair[0] + pair[1]) / 2

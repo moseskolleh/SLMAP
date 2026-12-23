@@ -15,8 +15,8 @@ import SearchBox from "./SearchBox";
 import ShareButton from "./ShareButton";
 import { withBase } from "@/lib/base-path";
 import { LANGS, tr, type Lang } from "@/lib/i18n";
-import { bundledManifest, type Layer, type ResolvedManifest } from "@/lib/manifest";
-import { BUNDLED, ManifestProvider } from "@/lib/manifest-context";
+import { bundledManifest, type Layer } from "@/lib/manifest";
+import { ManifestProvider } from "@/lib/manifest-context";
 import { ZOOM, type Place } from "@/lib/places";
 import { createSearch, type Hit } from "@/lib/search";
 import type { CorePlaces } from "@/lib/server-data";
@@ -32,6 +32,7 @@ import {
   type Background,
   type ViewState,
 } from "@/lib/url-state";
+import { useLiveManifest } from "@/lib/use-live-manifest";
 import { useVillages } from "@/lib/use-villages";
 
 type MapComponent = typeof import("./MapView").default;
@@ -77,10 +78,7 @@ export default function Explorer({
   // Null until the URL has been read, which happens in the browser.
   const [camera, setCamera] = useState<Camera | null>(null);
   const [dark, setDark] = useState(false);
-  // Start from the copy committed to the repo so the first paint is instant and
-  // a fresh clone works offline, then swap in whatever the pipeline last
-  // published. ROADMAP 0.5.
-  const [resolved, setResolved] = useState<ResolvedManifest>(BUNDLED);
+  const { resolved, layerRead } = useLiveManifest();
   const [trouble, setTrouble] = useState<MapTrouble>({
     script: false,
     map: false,
@@ -113,6 +111,15 @@ export default function Explorer({
   // After that the page's state is the source of truth and the URL follows it.
   // Everything this effect depends on is made once, so it runs once.
   useEffect(() => {
+    // Someone has put the address of this page into a frame, and not the code
+    // that the page gives them. What their page gets is the map for a frame, or
+    // it would have the satellite pictures and the layers that a business may
+    // not use. Before anything else: there is no map without `camera`, and so
+    // nothing of either has been asked for yet.
+    if (!embed && window.self !== window.top) {
+      window.location.replace(withBase("/embed/") + window.location.search);
+      return;
+    }
     const sp = new URLSearchParams(window.location.search);
     const v = parseView(sp);
     const at = parsePosition(sp);
@@ -238,32 +245,6 @@ export default function Explorer({
       live = false;
     };
   }, [MapView, attempt, report]);
-
-  // The manifest is fetched, not bundled, so a pipeline run reaches readers
-  // without a redeploy. If the fetch fails we keep the bundled copy — a stale
-  // map beats a blank one — and the banner below says which one is on screen.
-  useEffect(() => {
-    let live = true;
-    fetch(withBase("/api/manifest"))
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((m: ResolvedManifest) => {
-        if (live) setResolved(m);
-      })
-      .catch((e: unknown) => {
-        // Offline, the page says so already, and this adds nothing to it.
-        if (!live || !navigator.onLine) return;
-        setResolved({
-          ...BUNDLED,
-          problems: [
-            ...BUNDLED.problems,
-            `Could not load the live manifest (${e instanceof Error ? e.message : String(e)}).`,
-          ],
-        });
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
 
   // --- what the reader can do ------------------------------------------------------------
   const change = useCallback((patch: Partial<ViewState>) => {
@@ -401,6 +382,7 @@ export default function Explorer({
           onMove={moved}
           onSelectUnit={tapUnit}
           onHome={goHome}
+          onLayerRead={layerRead}
           onTrouble={report}
         />
       )}
@@ -441,7 +423,7 @@ export default function Explorer({
           </div>
         </noscript>
       </div>
-      <Legend layerId={view.layer} lang={lang} />
+      <Legend layerId={view.layer} lang={lang} onPictures={view.background !== "map"} />
     </main>
   );
 

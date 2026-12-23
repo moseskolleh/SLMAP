@@ -44,7 +44,7 @@ What a static site gives up, against the server deployment:
 | | Server (Vercel) | Static (GitHub Pages) |
 |---|---|---|
 | `/api/manifest` | re-fetches the published manifest hourly | fetched once, at build time |
-| New data from the pipeline | reaches readers within the hour | needs a rebuild, which the Pages workflow does by itself once a month |
+| New data from the pipeline | reaches readers within the hour | needs a rebuild, which the Pages workflow does by itself twice a month |
 | Link cards | one for the front page and one for each district, made at build time; `/api/og` draws one for any place on request | the same ones made at build time; no `/api/og` |
 | Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
 | Everything else: the map, district and methods pages, downloads, embed, offline use | the same | the same |
@@ -92,19 +92,36 @@ There is no bucket yet (ROADMAP 2.2). Until there is, the layers are made by the
 Pages workflow and go out with the site, under `/layers/`.
 `pipeline/site_layers.py` does it, before every build:
 
-- **When nothing has changed, nothing is made.** The site keeps a list of what
-  each layer was made from, `/layers/index.json`. If that is still what it would
-  be made from today, the copy on the site is taken along. A push that has nothing
-  to do with a layer costs a download.
-- **A new month.** The workflow runs by itself on the 8th, a few days after Digital
-  Earth Africa has the last month out. When that month can be shown, the
-  vegetation is made again, which takes about two minutes.
+- **When nothing has changed, nothing is made.** The site keeps a list,
+  `/layers/index.json`, with a digest of all that each layer was made from. If
+  that is still what it would be made from today, the copy on the site is taken
+  along. A push that has nothing to do with a layer costs a download.
+- **A new month.** The workflow runs by itself on the 8th and on the 22nd. Digital
+  Earth Africa usually has the last month out on the 5th, and now and then some
+  weeks later. A month that comes late, or is made again, counts as a change too:
+  the vegetation is then worked out anew, which takes six minutes or more, and shows
+  the newest month that can be shown.
 - **A changed setting**, in `config.py` or in the layer's legend, makes the layer
-  again at the next push. Low ground takes ten minutes or more.
-- **When the source cannot be reached**, the copy on the site stays up. The legend
-  names its month, so it does not pass for a newer one. With no copy the layer is
-  marked "Not built yet", and the run says so in a warning. The site goes out
-  either way.
+  again at the next push. So does a new outline of the country, in
+  `data/sle-adm1.geojson`. Low ground takes ten minutes or more.
+- **When the source cannot be reached**, the copy on the site stays up, if it was
+  made with the settings of today. If not, it goes: the methods page that goes out
+  with it would give another number than the one it was made with. With no copy the
+  layer is marked "Not built yet", and the run says so in a warning. The site goes
+  out either way.
+- **When the whole step breaks off**, because the hour it has ran out for one, the
+  workflow runs `site_layers.py --keep`. That makes nothing and takes along what
+  the site has.
+- **An older copy does not pass for a newer one.** The legend names the month. The
+  manifest has the time of the run that made the site, `generated`, and a page
+  that finds an older one in the reader's browser does not take it. A page that
+  is open while the tiles are replaced asks for the manifest again.
+- **When there is no new month for long**, the run says so in a warning, sixty
+  days after the newest one ended. The source may have stopped, or moved to
+  another folder, and the map would otherwise stay where it is without a word.
+- **The checks come first.** The workflow runs the tests that hold every threshold
+  to its methods page, and those of `site_layers.py`, before it makes a layer. If
+  one fails nothing is published, and the site stays as it is.
 - **The repository does not know.** In `data/manifest.json` as committed, every
   layer is `pending`. The workflow fills in what it has made, for that build. So
   `npm run dev` on a laptop shows no layers, unless you make them:
@@ -113,7 +130,7 @@ Pages workflow and go out with the site, under `/layers/`.
 
 | | Size | From |
 |---|---|---|
-| Vegetation health, 90 m | 36 MB | 1.1 GB from Digital Earth Africa's bucket |
+| Vegetation health, 90 m | 36 MB | 6 to 7 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. No more than half a gigabyte of it is on the disk at once |
 | Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
 
 With the background map that is about 350 MB of the 1 GB a Pages site may have. A

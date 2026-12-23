@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { GET, generateStaticParams } from "@/app/api/outlines/[file]/route";
 import { areaKm2, boundsOf, type AreaGeometry } from "@/lib/geo";
-import { decodeOutlines, type OutlineTopology } from "@/lib/outlines";
+import { decodeCountry, decodeOutlines, type OutlineTopology } from "@/lib/outlines";
 import { unitFeatures } from "@/lib/server-data";
 import { ADMIN_LEVELS } from "@/lib/url-state";
 
@@ -36,6 +36,18 @@ describe.each(ADMIN_LEVELS)("the outlines of %s", (level) => {
       });
       expect(areaKm2(a) / areaKm2(b), code).toBeCloseTo(1, 3);
     });
+  });
+});
+
+describe("the whole country", () => {
+  it("is its districts put together, with no lines between them", async () => {
+    const districts = (await (await call("adm2.json")).json()) as OutlineTopology;
+    const country = decodeCountry(districts) as AreaGeometry;
+    const parts = decodeOutlines(districts).features.map((f) => f.geometry as AreaGeometry);
+    const sum = parts.reduce((km2, part) => km2 + areaKm2(part), 0);
+    expect(areaKm2(country) / sum).toBeCloseTo(1, 4);
+    const points = (g: AreaGeometry) => g.coordinates.flat(g.type === "Polygon" ? 1 : 2).length;
+    expect(points(country)).toBeLessThan(parts.reduce((n, part) => n + points(part), 0) * 0.8);
   });
 });
 

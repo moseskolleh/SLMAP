@@ -198,7 +198,7 @@ Verified by running it, not by reading it:
 | `pipeline/boundaries/fetch_admin.py` | ✅ pulls OCHA COD-AB from HDX, recorded by SHA-256; refuses anything that fails validation, and any release that renumbers the units |
 | `pipeline/publish.py` | ✅ uploads, and refuses to promote a layer that has not earned it |
 | Background map | ✅ Sierra Leone to zoom 15, cut out of Protomaps' daily map of the world at every deployment and served with the site — [`docs/hosting.md`](docs/hosting.md#the-background-map) |
-| Vegetation health | ✅ Digital Earth Africa's monthly NDVI anomaly at 90 m, the newest month that cloud left enough of — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
+| Vegetation health | ✅ the greenness of the newest month that cloud left enough of, against the same month in earlier years since 2017, at 90 m, from Digital Earth Africa — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
 | Low ground | ✅ height above the nearest stream at 30 m, from FABDEM, **not for commercial use** — [`docs/methods/terrain-susceptibility.md`](docs/methods/terrain-susceptibility.md) |
 | `site_layers.py` | ✅ makes those two in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
 | `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested |
@@ -206,7 +206,7 @@ Verified by running it, not by reading it:
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
 | Flood and exposure layers | ⛔ `pending`: flood is being checked against Freetown first (ROADMAP **3.7**), and exposure waits for it |
-| Scheduled runs | ✅ the site is made again on the 8th of each month, with the new month's vegetation · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
+| Scheduled runs | ✅ the site is made again on the 8th and the 22nd of each month, with the newest vegetation that can be shown · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
 
 ### Two blockers you must not work around
 

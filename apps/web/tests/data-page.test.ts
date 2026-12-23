@@ -140,6 +140,14 @@ describe("when every layer is ready", () => {
   });
 });
 
+describe("the first paragraph", () => {
+  it("gives a business the files on the page, and not the whole map", () => {
+    // Low ground is on the map, and is not for business.
+    expect(read().html).toContain("Every file here is free to use, for business as well");
+    expect(read().html).not.toContain("All of it is free");
+  });
+});
+
 describe("the sources", () => {
   /** A table's rows by the name of the source. */
   const rows = (label: string) => {
@@ -154,11 +162,16 @@ describe("the sources", () => {
   const planned = rows("Sources for the layers that are not built yet");
 
   it("in use have the one that vegetation health is from, its licence and its credit", () => {
-    const row = inUse.get("Digital Earth Africa, NDVI Anomaly")!;
-    expect(row).toContain("Vegetation health");
-    expect(row).toContain('<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>');
+    const credit = () => rows("Sources in use").get("Digital Earth Africa, NDVI Anomaly")!;
+    expect(credit()).toContain("Vegetation health");
+    expect(credit()).toContain('<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>');
+    // Copernicus asks for the years, and before there is a month there is no last one.
+    expect(credit()).toContain("Copernicus Sentinel data”, with the years from 2017 to the one shown, and");
+    layer("vegetation-anomaly").period = "2026-11";
     // As pipeline/vegetation/anomaly.py writes it into the tiles.
-    expect(row).toContain("Contains modified Copernicus Sentinel data, and Landsat data courtesy of");
+    expect(credit()).toContain(
+      "“Contains modified Copernicus Sentinel data 2017-2026, and Landsat data courtesy of the U.S. Geological Survey”",
+    );
   });
 
   it("say of low ground that it is not for business, with the statement that is asked for", () => {

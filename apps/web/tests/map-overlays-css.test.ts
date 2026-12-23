@@ -5,10 +5,11 @@
  * A box over the WebGL map that is rounded, has a background and actually
  * scrolls makes Chromium leave out a piece of the map canvas the size of that
  * box, mirrored top to bottom, so the page shows through as a blank
- * rectangle. On a phone, tapping a district did exactly that. The unit readout
- * and the search results are each built as a card that never scrolls, holding
- * a scroller that paints no background of its own; see `.unit-body` in
- * globals.css. Only a browser shows the bug itself. This test keeps the CSS
+ * rectangle. On a phone, tapping a district did exactly that. The unit readout,
+ * the search results and the legend are each built as a card that never scrolls,
+ * holding a scroller that paints no background of its own; see `.unit-body` in
+ * globals.css. The credits are the other way round: a card in a corner that
+ * scrolls. Only a browser shows the bug itself. This test keeps the CSS
  * that avoids it from being folded back into one element.
  */
 import { describe, expect, it } from "vitest";
@@ -38,6 +39,8 @@ const properties = (body: string) =>
 const PAIRS: [card: string, scroller: string][] = [
   [".unit-readout", ".unit-body"],
   [".search-results", ".search-results ul"],
+  [".legend", ".legend-body"],
+  [".map .maplibregl-ctrl.maplibregl-ctrl-attrib", ".map .maplibregl-ctrl-bottom-right"],
 ];
 
 describe.each(PAIRS)("%s and %s", (card, scroller) => {

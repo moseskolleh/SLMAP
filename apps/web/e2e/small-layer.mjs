@@ -5,8 +5,8 @@
  * It has the shape of the ones that pipeline/rastertiles.py makes: 256 pixels
  * to a tile, from zoom 6, and a tile everywhere, with nothing to see on it
  * where the layer has no value. From afar all of it has the first of two
- * colours. Close by, the square around Bo has the second, and the rest of the
- * country has none.
+ * colours. Close by, the square around Bo has the second, if there is one, and
+ * the rest of the country has none.
  */
 import { crc32, deflateSync } from "node:zlib";
 
@@ -41,7 +41,7 @@ function plain(colour) {
   ]);
 }
 
-/** @param {string} afar @param {string} close @returns {Buffer} */
+/** @param {string} afar @param {string} [close] @returns {Buffer} */
 export function smallLayer(afar, close) {
   const [everywhere, square, nothing] = [plain(afar), plain(close), plain()];
   const entries = [];

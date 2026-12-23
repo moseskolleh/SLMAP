@@ -1,6 +1,7 @@
 # Low ground (height above drainage)
 
-**Status:** in use. It is made again when the settings on this page change.
+**Status:** in use. It is made again when the settings on this page or the
+country's outline change.
 
 ## The question
 
@@ -50,14 +51,20 @@ for this is HAND, height above the nearest drainage (Nobre and others, 2011).
 Ground more than 25 m above its stream has no colour. That is not a gap in the
 data. It is a quarter of the country.
 
+That is exact when you are zoomed in. Zoomed out, a colour is the average of the
+ground within 25 m of its stream, and higher ground in the same pixel is left out
+of it. So hills look lower than they are, and narrow valleys can vanish, until you
+zoom in.
+
 ### Parameters
 
 | Parameter | Value | In `pipeline/config.py` |
 |---|---|---|
 | Cells that make a stream | **1,000** | `HAND_ACCUMULATION_THRESHOLD` |
 | Longest thing across a stream that is cut through | **15 cells** | `HAND_BRIDGE_CELLS` |
+| Ground has a colour up to | **25 m above its stream** | `HAND_MAX_M` |
 | Step of the heights | rounded to **0.5 m** | `HAND_STEP_M` |
-| Zoomed out, a pixel has a colour when it has heights for | **50% of its footprint** | `OVERVIEW_MIN_VALID_FRACTION` |
+| Zoomed out, a pixel has a colour when ground within 25 m of its stream covers | **50% of its footprint** | `OVERVIEW_MIN_VALID_FRACTION` |
 
 ### What another choice would show
 
@@ -77,8 +84,10 @@ country:
 The last column is how much of the coloured ground would move by more than 5 m.
 So "a third of Sierra Leone is within 5 m of its stream" is a sentence about the
 size of stream as much as about Sierra Leone, and should not be quoted without it.
-What stays the same is the order: ground that is low with one choice is low
-with the others.
+
+Ground that is low when only large streams count is low with every smaller size
+too. The other way round it is not: of the ground within 5 m of its stream here,
+nearly a third (31%) is higher than that when a stream begins at 10,000 cells.
 
 How long a bridge may be hardly matters. With nothing cut through, with 5 cells or
 with 30 instead of 15, between 0.1 and 0.6% of the coloured ground moves by more
@@ -87,7 +96,7 @@ and 36%.
 
 ## Validation
 
-**The streams are where the streams are.** They were compared on 23 December 2026
+**Most mapped streams are where ours are.** Ours were compared on 23 December 2026
 with the rivers and streams that people have drawn in OpenStreetMap, in three
 areas. The last column is what chance would give: the same lines, moved by 700 m.
 
@@ -99,7 +108,12 @@ areas. The last column is what chance would give: the same lines, moved by 700 m
 
 Many of the mapped lines are smaller than one square kilometre of water and are
 not streams here by the choice above. With streams of 100 cells the shares are 73
-to 76%.
+to 76%, against 24 to 26% after moving them.
+
+The other way round, 56% of our streams around Freetown, 30% around Makeni and 17%
+around Bo have a mapped one within 90 m, about four times what chance gives. Many
+streams there may not be on OpenStreetMap, so this cannot tell a stream that is not
+mapped from one that is not there.
 
 **The heights have not been checked on the ground in Sierra Leone.** Elsewhere the
 makers of FABDEM found it wrong by 1.12 m on average in built-up areas and by 2.88

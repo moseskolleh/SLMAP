@@ -7,7 +7,7 @@ import { CITATION } from "@/lib/citation";
 import { CC_BY_IGO, downloads, ODBL, size, sizeOf } from "@/lib/downloads";
 import { periodName } from "@/lib/i18n";
 import { IMAGERY_HOME, IMAGERY_LICENCE, IMAGERY_YEAR } from "@/lib/imagery";
-import { bundledManifest, cdnUrl, readyLayers, type Layer } from "@/lib/manifest";
+import { bundledManifest, cdnUrl, getLayer, readyLayers, type Layer } from "@/lib/manifest";
 import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
 
@@ -33,6 +33,23 @@ const CC_BY_NC_SA = {
   url: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
 };
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
+
+/** Copernicus asks for the years of its data: from 2017, the first of the years
+ *  that a month is compared with, to the year of the month on the map. */
+function VegetationCredit() {
+  const year = getLayer(bundledManifest, "vegetation-anomaly")?.period?.slice(0, 4);
+  const landsat = "Landsat data courtesy of the U.S. Geological Survey";
+  return year ? (
+    <>
+      “Contains modified Copernicus Sentinel data 2017-{year}, and {landsat}”
+    </>
+  ) : (
+    <>
+      “Contains modified Copernicus Sentinel data”, with the years from 2017 to the one shown, and
+      “{landsat}”
+    </>
+  );
+}
 
 // Once a source is in use, its row moves from PLANNED to IN_USE, with the
 // credit it asks for.
@@ -66,7 +83,12 @@ const IN_USE: Source[] = [
   {
     name: "Digital Earth Africa, NDVI Anomaly",
     url: "https://docs.digitalearthafrica.org/en/latest/data_specs/NDVI_Anomaly_specs.html",
-    use: "Vegetation health. Rivers are left out of it with the Water Observations from Space of the same source. Credit Digital Earth Africa, and add “Contains modified Copernicus Sentinel data, and Landsat data courtesy of the U.S. Geological Survey”.",
+    use: (
+      <>
+        Vegetation health. Rivers are left out of it with the Water Observations from Space of the
+        same source. Credit Digital Earth Africa, and add <VegetationCredit />.
+      </>
+    ),
     licence: link(CC_BY),
   },
   {
@@ -210,8 +232,8 @@ export default function Data() {
       />
       <h1>Download the data</h1>
       <p className="lede">
-        What the map is drawn from, as files. CSV opens in a spreadsheet and GeoJSON in QGIS. All of
-        it is free to use, for business as well, if you give the credit it asks for.
+        What the map is drawn from, as files. CSV opens in a spreadsheet and GeoJSON in QGIS. Every
+        file here is free to use, for business as well, if you give the credit it asks for.
       </p>
 
       <h2>Files</h2>

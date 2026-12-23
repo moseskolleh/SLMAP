@@ -12,7 +12,7 @@ any of them yet, and the site says so to whoever switches to Krio.
   to sign in first; an account is free.
 
 **If you are putting corrections in,** change the phrases in
-`apps/web/src/lib/i18n.ts` and, for the last 14, in `data/manifest.json`. Then run
+`apps/web/src/lib/i18n.ts` and, for the last 15, in `data/manifest.json`. Then run
 `npm run krio-sheet` in `apps/web`, which writes this page from them.
 
 | | English | Krio now |
@@ -105,11 +105,12 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 86 | How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood. | Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod. |
 | 87 | Level with the stream | I lɛvɛl wit di wata |
 | 88 | 25 m above it | 25 m pas am |
-| 89 | Where there is no colour, the ground is more than 25 m above the stream that its water runs to. | Usai nɔ gɛt kɔlɔ, di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m. |
+| 89 | Where there is no colour, most of the ground is more than 25 m above the stream that its water runs to. Zoom in to see narrow valleys. | Usai nɔ gɛt kɔlɔ, bɔku pan di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m. Mek di map big fɔ si di smɔl vali dɛn. |
 | 90 | Vegetation health | Aw di bush de du |
-| 91 | Greener or browner than is usual for the month. Usual is 1984 to 2020. In the rains cloud hides the ground, and the last clear month stays up. | If di bush grin pas aw i kin de insay da mɔnt de, ɔ i nɔ grin rich. Aw i kin de na frɔm 1984 to 2020. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil. |
+| 91 | Greener or browner than in the same month of earlier years, since 2017. In the rains cloud hides the ground, and the last clear month stays up. | If di bush grin pas aw i bin de insay di sem mɔnt na di ɔda ia dɛn, frɔm 2017, ɔ i nɔ grin rich. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil. |
 | 92 | Browner than usual | I nɔ grin lɛk aw i kin de |
 | 93 | Greener than usual | I grin pas aw i kin de |
-| 94 | Where there is no colour, cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too. | Usai nɔ gɛt kɔlɔ, klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay. |
-| 95 | People in the flood zone | Pipul we de na di flod ples |
-| 96 | Population living where surface water is observed in more than one year in five. | Pipul we de na ples usai wata kin flod pas wan ia pan fɛv. |
+| 94 | Cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too. | Klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay. |
+| 95 | No clear view | Wi nɔ ebul si klia |
+| 96 | People in the flood zone | Pipul we de na di flod ples |
+| 97 | Population living where surface water is observed in more than one year in five. | Pipul we de na ples usai wata kin flod pas wan ia pan fɛv. |

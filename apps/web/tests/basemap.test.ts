@@ -15,10 +15,12 @@ import {
   IMAGERY,
   INK,
   inkOn,
+  LAST_OF_LAND,
+  LAYER_OPACITY,
   MAIN_TOWNS,
 } from "@/lib/basemap";
 import { bundledManifest, type Manifest } from "@/lib/manifest";
-import { contrast } from "@/lib/palettes";
+import { contrast, PALETTES } from "@/lib/palettes";
 
 const withMap = (): Manifest => ({ ...bundledManifest, cdn: "https://data.slmap.org" });
 const styles = (["light", "dark"] as const).map(
@@ -45,10 +47,28 @@ describe.each(["light", "dark"] as const)("the %s colours", (theme) => {
     expect(contrast(ink.land, ink.water)).toBeGreaterThan(1.3);
   });
 
-  it("are the page's too, where there is nothing to show", () => {
+  it("are the page's too, where there is nothing to show, and in the legend's grey", () => {
     const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
-    const grounds = [...css.matchAll(/--ground:\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
-    expect(grounds[theme === "light" ? 0 : 1]).toBe(ink.ground);
+    const inCss = (name: string) =>
+      [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
+    expect(inCss("ground")[theme === "light" ? 0 : 1]).toBe(ink.ground);
+    expect(inCss("unknown")[theme === "light" ? 0 : 1]).toBe(GROUND[theme].unknown);
+  });
+
+  it("have a usual month apart from a gap in which nobody can say", () => {
+    const { unknown } = GROUND[theme];
+    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    /** What the eye gets of a colour of the layer, with the grey under it. */
+    const over = (hex: string) =>
+      `#${channels(hex)
+        .map((v, i) => Math.round(v * LAYER_OPACITY + channels(unknown)[i] * (1 - LAYER_OPACITY)))
+        .map((v) => v.toString(16).padStart(2, "0"))
+        .join("")}`;
+    const ramp = PALETTES.diverging;
+    expect(contrast(over(ramp[(ramp.length - 1) / 2]), unknown)).toBeGreaterThan(1.5);
+    // And from the land outside the country, where the map is light: it is not
+    // to look as if the layer ended there.
+    if (theme === "light") expect(contrast(unknown, ink.land)).toBeGreaterThan(1.5);
   });
 });
 
@@ -61,6 +81,13 @@ describe.each(styles)("the %s style", (_, style) => {
     expect(style.glyphs).toBeUndefined();
     expect(style.sprite).toBeUndefined();
     expect(Object.keys(style.sources)).toEqual([BASEMAP]);
+  });
+
+  it("has the water, the roads and the names after the last of the land", () => {
+    // MapView puts the grey for "nobody can say" between the two.
+    const end = ids.indexOf(LAST_OF_LAND) + 1;
+    expect(ids.slice(0, end)).toEqual(["background", "earth", "reserves", "wetland", "homes", "grounds"]);
+    expect(ids.slice(end)).toEqual(expect.arrayContaining(["water", "roads_highway", "towns"]));
   });
 
   it("gives the main towns their room first", () => {

@@ -86,6 +86,9 @@ export const INK = {
 } as const;
 export type Ink = (typeof INK)[keyof typeof INK];
 
+/** How much of a layer of data covers what is under it. */
+export const LAYER_OPACITY = 0.75;
+
 /** The rest of the ground. Only the background map has these. */
 export const GROUND = {
   light: {
@@ -104,6 +107,10 @@ export const GROUND = {
     learning: "#f0e7cf",
     sand: "#f0e6c8",
     border: "#7d8794",
+    /** The land where a layer cannot say. --unknown in globals.css. The land's
+     *  own colour will not do for that: a usual month is nearly white, and with
+     *  the land showing through, nobody can tell one from the other. */
+    unknown: "#9aa3ac",
   },
   dark: {
     homes: "#2a3342",
@@ -120,6 +127,9 @@ export const GROUND = {
     learning: "#383430",
     sand: "#38362f",
     border: "#76839a",
+    // The land's own. In the dark that is far from a usual month already, and
+    // anything lighter would come near the two ends.
+    unknown: "#222b38",
   },
 } as const;
 
@@ -173,6 +183,10 @@ const oneOf = (...kinds: string[]): Expression => ["in", ["get", "kind"], ["lite
 const byZoom = (...stops: (number | Expression)[]): Expression =>
   ["interpolate", ["linear"], ["zoom"], ...stops] as Expression;
 
+/** The last of what the land is used for. After it come the water, the roads
+ *  and the names. */
+export const LAST_OF_LAND = "grounds";
+
 /**
  * What the land is used for, from what lies under to what lies on top.
  *
@@ -195,7 +209,7 @@ function landUse(theme: Theme): Layer[] {
     fill("wetland", [["wetland"], c.wetland]),
     fill("homes", [["residential"], c.homes]),
     fill(
-      "grounds",
+      LAST_OF_LAND,
       [["park", "cemetery", "golf_course", "pitch", "recreation_ground"], c.green],
       [["school", "college", "university", "kindergarten"], c.learning],
       [["hospital", "clinic"], c.care],

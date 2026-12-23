@@ -1,5 +1,8 @@
 """A small Digital Earth Africa of our own, for the tests: whatever they put in
 it, on the real grid, with the real names, and no network."""
+import datetime as dt
+
+import fields
 import numpy as np
 import rasterio
 from deafrica import CRS, ORIGIN, PIXEL_M, TILE_M, TILE_PX, Product, Tile
@@ -12,6 +15,9 @@ class FakeStore:
         #: (product name, tile) -> the periods it has
         self.held: dict[tuple[str, Tile], set[str]] = {}
         self.fetched: list[str] = []
+        #: (product name, period) -> when it was made, where that is not when
+        #: Digital Earth Africa usually makes it.
+        self.made: dict[tuple[str, str], str] = {}
 
     def put(self, product: Product, tile: Tile, period: str, band: str, values, *,
             dtype="float32", transform=None):
@@ -35,4 +41,8 @@ class FakeStore:
         return self.root / key
 
     def processed(self, product, tile, period):
+        if (product.name, period) in self.made:
+            return self.made[product.name, period]
+        if period.endswith("--P1M"):  # on the 5th of the next month
+            return f"{fields.ended(period) + dt.timedelta(days=4)}T00:00:00Z"
         return f"{period[:7]}-28T00:00:00Z"
