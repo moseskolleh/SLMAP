@@ -295,6 +295,11 @@ def settlements(features: list[dict], locate, ours: list[dict]) -> tuple[list[di
     for p in out:
         if p["kind"] != "city" and in_freetown(p):
             p["kind"] = "neighbourhood"
+        elif p["kind"] == "town" and (plain := re.sub(r"[ -]+Town$", "", p["name"])) != p["name"]:
+            # Mapped as "Lungi-Town" and "Bumbuna Town", and called Lungi and
+            # Bumbuna. In Freetown the word is part of the name: Allen Town.
+            p["also"].insert(0, p["name"])
+            p["name"] = plain
     give_ids(out, taken={p["id"] for p in ours})
     out.sort(key=lambda p: (key(p["name"]), osm_number(p["osm"])))
     return out, dropped

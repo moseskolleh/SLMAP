@@ -171,6 +171,16 @@ def test_a_part_of_freetown_is_a_neighbourhood_whatever_the_mapper_called_it():
     }
 
 
+def test_a_town_is_listed_by_what_people_call_it():
+    """Someone who types Lungi wants the town with the airport, which is mapped
+    as "Lungi-Town", and not a hamlet that is mapped as plain "Lungi"."""
+    places, _ = built(
+        osm("node/1", "Lungi-Town", "town", -12.9, 8.6),
+        osm("node/2", "Allen Town", "town", -13.16, 8.41),
+    )
+    assert {p["name"]: p["also"] for p in places} == {"Allen Town": [], "Lungi": ["Lungi-Town"]}
+
+
 def test_our_freetown_entry_wins_over_a_mapped_one():
     ours = [{"id": "lumley", "name": "Lumley", "also": [], "lng": -13.2676, "lat": 8.4588}]
     places, dropped = built(osm("node/1", "LUMLEY", "hamlet", -13.27, 8.45), ours=ours)
