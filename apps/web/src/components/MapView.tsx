@@ -20,7 +20,8 @@ import {
   basemapSource,
   basemapStyle,
   COUNTRY_BORDER,
-  INK,
+  IMAGERY,
+  inkOn,
   MAIN_TOWNS,
   OSM_CREDIT,
 } from "@/lib/basemap";
@@ -32,7 +33,7 @@ import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
 import { tr, type Lang } from "@/lib/i18n";
 import { nameFits, type Unit } from "@/lib/units";
-import { PAN_BOUNDS, ZOOM_RANGE, type AdminLevelId } from "@/lib/url-state";
+import { PAN_BOUNDS, ZOOM_RANGE, type AdminLevelId, type Background } from "@/lib/url-state";
 
 /** A request to look at something. A new `id` is a new request. */
 export interface Camera {
@@ -56,6 +57,8 @@ export interface MapTrouble {
   /** The browser cannot draw a map at all. */
   map: boolean;
   basemap: boolean;
+  /** Some of the satellite pictures. */
+  imagery: boolean;
   outlines: boolean;
   /** The data layer that was chosen. */
   layer: boolean;
@@ -73,6 +76,8 @@ interface Props {
   towns: Place[];
   lang: Lang;
   dark: boolean;
+  /** What is under everything. Another one is another map: see `key` in Explorer. */
+  background: Background;
   /** Goes up when the reader asks to try loading again. */
   attempt: number;
   /** On somebody else's page. */
@@ -146,7 +151,7 @@ class HomeControl implements maplibregl.IControl {
 }
 
 export default function MapView(props: Props) {
-  const { camera, admin, unit, layer, place, towns, lang, dark, attempt } = props;
+  const { camera, admin, unit, layer, place, towns, lang, dark, background, attempt } = props;
   const manifest = useManifest();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -164,7 +169,9 @@ export default function MapView(props: Props) {
   const now = useRef({ ...props, manifest });
   now.current = { ...props, manifest };
 
-  const ink = dark ? INK.dark : INK.light;
+  const ink = inkOn(dark, background);
+  // Lines have to stand out from a picture, and only to divide up a map.
+  const lineOpacity = background === "map" ? 0.55 : 0.85;
 
   // --- build the map --------------------------------------------------------
   useEffect(() => {
@@ -172,8 +179,8 @@ export default function MapView(props: Props) {
     if (!el) return;
     const { manifest: m0, camera: first, dark: isDark, framed, lang: spoken } = now.current;
 
-    const background = basemapUrl(m0);
-    if (!background) {
+    const file = basemapUrl(m0);
+    if (!file) {
       // Nothing is broken and readers are told nothing. This is for whoever
       // has just cloned the repository.
       console.info("[slmap] There is no background map here. `npm run basemap` makes one.");
@@ -181,14 +188,14 @@ export default function MapView(props: Props) {
 
     // PMTiles: one file, read with HTTP range requests. No tile server to run,
     // patch, or pay for.
-    const reader = new Tiles(background, !framed);
+    const reader = new Tiles(file, !framed);
     maplibregl.addProtocol("pmtiles", reader.load);
 
     let m: maplibregl.Map;
     try {
       m = new maplibregl.Map({
         container: el,
-        style: basemapStyle(m0, isDark),
+        style: basemapStyle(m0, isDark, now.current.background),
         ...("bounds" in first.to
           ? {
               bounds: first.to.bounds,
@@ -277,7 +284,7 @@ export default function MapView(props: Props) {
     // that began it. A flight we asked for does not.
     m.on("moveend", (e) => report(Boolean(e.originalEvent)));
     m.on("styleimagemissing", (e) =>
-      addMissingIcon(m, e.id, now.current.dark ? INK.dark : INK.light),
+      addMissingIcon(m, e.id, inkOn(now.current.dark, now.current.background)),
     );
 
     m.on("error", (e) => {
@@ -297,7 +304,8 @@ export default function MapView(props: Props) {
         // read there is no background at all.
         if (!tile) setBare(true);
         onTrouble({ basemap: true });
-      } else if (sourceId === ADMIN) onTrouble({ outlines: true });
+      } else if (sourceId === IMAGERY) onTrouble({ imagery: true });
+      else if (sourceId === ADMIN) onTrouble({ outlines: true });
       else if (sourceId.startsWith(DATA)) onTrouble({ layer: true });
     });
     m.on("sourcedata", (e) => {
@@ -314,6 +322,8 @@ export default function MapView(props: Props) {
       m.remove();
       map.current = null;
       maplibregl.removeProtocol("pmtiles");
+      // The next map may do without what this one could not get.
+      now.current.onTrouble({ imagery: false, basemap: false });
     };
   }, []);
 
@@ -356,12 +366,23 @@ export default function MapView(props: Props) {
   // Before the effects that add sources, which run again too.
   const tried = useRef(attempt);
   useEffect(() => {
-    if (!ready || attempt === tried.current) return;
+    const m = map.current;
+    if (!m || !ready || attempt === tried.current) return;
     tried.current = attempt;
-    now.current.onTrouble({ basemap: false, outlines: false, layer: false });
+    now.current.onTrouble({ basemap: false, imagery: false, outlines: false, layer: false });
     tiles.current?.forget();
     const url = basemapSource(now.current.manifest);
-    if (url) map.current?.getSource<maplibregl.VectorTileSource>(BASEMAP)?.setUrl(url);
+    if (url) m.getSource<maplibregl.VectorTileSource>(BASEMAP)?.setUrl(url);
+    // Off the map and on again. Told to load again where it is, MapLibre 5.24
+    // draws the pictures that never came, and throws because they are not there.
+    const { layers, sources } = m.getStyle();
+    const at = layers.findIndex((l) => l.id === IMAGERY);
+    if (at >= 0) {
+      m.removeLayer(IMAGERY);
+      m.removeSource(IMAGERY);
+      m.addSource(IMAGERY, sources[IMAGERY]);
+      m.addLayer(layers[at], layers[at + 1]?.id);
+    }
   }, [attempt, ready]);
 
   // --- a map of our own when there is no background -----------------------------
@@ -369,7 +390,8 @@ export default function MapView(props: Props) {
   // blank country. The page already has the towns, so it can still be a map.
   useEffect(() => {
     const m = map.current;
-    if (!m || !ready || !bare) return;
+    // "Satellite" has no names on it to replace.
+    if (!m || !ready || !bare || background === "satellite") return;
     m.addSource(TOWNS, {
       type: "geojson",
       data: {
@@ -403,7 +425,7 @@ export default function MapView(props: Props) {
       m.removeLayer(TOWNS);
       m.removeSource(TOWNS);
     };
-  }, [bare, ready, towns, ink]);
+  }, [background, bare, ready, towns, ink]);
 
   // --- administrative boundaries -----------------------------------------------
   // The join key for every number this project will ever publish. ROADMAP 2.4.
@@ -498,7 +520,7 @@ export default function MapView(props: Props) {
         id: ADMIN_LINE,
         type: "line",
         ...from,
-        paint: { "line-color": ink.line, "line-width": LINE_WIDTH[admin], "line-opacity": 0.55 },
+        paint: { "line-color": ink.line, "line-width": LINE_WIDTH[admin], "line-opacity": lineOpacity },
       },
       below,
     );
@@ -585,7 +607,7 @@ export default function MapView(props: Props) {
       }
       for (const id of [NAMES, ADMIN]) m.removeSource(id);
     };
-  }, [admin, ready, manifest, ink, attempt]);
+  }, [admin, ready, manifest, ink, lineOpacity, attempt]);
 
   // --- hover and click on a boundary --------------------------------------------
   useEffect(() => {

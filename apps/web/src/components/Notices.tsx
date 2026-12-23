@@ -55,6 +55,7 @@ export default function Notices({
   else if (trouble.script) notes.push(["script", <>{tr("mapFailed", lang)} {retry}</>]);
   else if (trouble.layer) notes.push(["layer", <>{tr("layerFailed", lang)} {retry}</>]);
   else if (trouble.outlines) notes.push(["outlines", <>{tr("outlinesFailed", lang)} {retry}</>]);
+  else if (trouble.imagery) notes.push(["imagery", <>{tr("imageryFailed", lang)} {retry}</>]);
   else if (trouble.basemap) notes.push(["basemap", <>{tr("basemapFailed", lang)} {retry}</>]);
   if (link) {
     notes.push([

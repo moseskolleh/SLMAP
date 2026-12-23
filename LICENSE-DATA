@@ -29,3 +29,8 @@ Files in data/ that are NOT under CC BY 4.0, because their sources are not:
 Nor is the background map, sierra-leone-basemap.pmtiles, which the site serves
 and this repository does not hold: ODbL 1.0 (© OpenStreetMap contributors),
 drawn by Protomaps.
+
+Nor are the satellite pictures behind the map, which the site does not serve
+either: a reader's browser takes them from EOX. CC BY-NC-SA 4.0, no commercial
+use. EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains
+modified Copernicus Sentinel data 2025).

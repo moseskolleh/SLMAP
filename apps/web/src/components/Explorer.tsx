@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import AdminSwitcher from "./AdminSwitcher";
+import BackgroundSwitcher from "./BackgroundSwitcher";
 import EmbedCode from "./EmbedCode";
 import LayerPanel from "./LayerPanel";
 import Legend from "./Legend";
@@ -28,6 +29,7 @@ import {
   parseView,
   serialiseView,
   type AdminLevelId,
+  type Background,
   type ViewState,
 } from "@/lib/url-state";
 import { useVillages } from "@/lib/use-villages";
@@ -79,6 +81,7 @@ export default function Explorer({
     script: false,
     map: false,
     basemap: false,
+    imagery: false,
     outlines: false,
     layer: false,
   });
@@ -112,6 +115,8 @@ export default function Explorer({
     // A link that says nothing about language opens in the reader's own. In a
     // frame, whoever wrote the page around it has chosen.
     if (!sp.has("lang") && !embed) v.lang = savedLang() ?? v.lang;
+    // Not on a page that may be a business's: see lib/imagery.ts.
+    if (embed) v.background = "map";
 
     const area = v.unit ? unitByCode.get(v.unit) : undefined;
     if (area) {
@@ -184,7 +189,8 @@ export default function Explorer({
   const report = useCallback((t: Partial<MapTrouble>) => setTrouble((was) => ({ ...was, ...t })), []);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const failed = useRef(false);
-  failed.current = trouble.script || trouble.basemap || trouble.outlines || trouble.layer;
+  failed.current =
+    trouble.script || trouble.basemap || trouble.imagery || trouble.outlines || trouble.layer;
   useEffect(() => {
     const changed = () => {
       setOffline(!navigator.onLine);
@@ -321,6 +327,18 @@ export default function Explorer({
     [change],
   );
 
+  /** Put something else under the map, which is then built again, and has to
+   *  be told where it was. */
+  const lay = useCallback(
+    (background: Background) => {
+      const { lng, lat, zoom } = position.current;
+      if (background === position.current.background) return;
+      look({ center: [lng, lat], zoom });
+      change({ background });
+    },
+    [change, look],
+  );
+
   const { lang } = view;
   // A link followed inside a frame would put a whole page into it.
   const newTab = embed ? "_blank" : undefined;
@@ -358,8 +376,8 @@ export default function Explorer({
       />
       {camera && MapView && (
         <MapView
-          // Another set of colours is another map.
-          key={dark ? "dark" : "light"}
+          // Another set of colours is another map. Over pictures there is one.
+          key={view.background === "map" ? (dark ? "dark" : "light") : view.background}
           camera={camera}
           admin={view.admin}
           unit={view.unit}
@@ -369,6 +387,7 @@ export default function Explorer({
           towns={towns}
           lang={lang}
           dark={dark}
+          background={view.background}
           attempt={attempt}
           framed={embed}
           onMove={moved}
@@ -478,6 +497,7 @@ export default function Explorer({
         <div className="body">
           <aside className="sidebar" aria-label={tr("layers", lang)}>
             {draft}
+            <BackgroundSwitcher lang={lang} active={view.background} onSelect={lay} />
             <AdminSwitcher
               lang={lang}
               level={view.admin}
@@ -495,7 +515,11 @@ export default function Explorer({
               <Link href="/about">{tr("about", lang)}</Link>
             </nav>
             <div className="panel">
-              <EmbedCode lang={lang} query={query} />
+              <EmbedCode
+                lang={lang}
+                query={serialiseView({ ...view, background: "map" }, { position: positioned })}
+                pictures={view.background !== "map"}
+              />
             </div>
           </aside>
 

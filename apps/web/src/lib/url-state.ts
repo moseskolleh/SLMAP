@@ -1,7 +1,7 @@
 /**
  * Every view is addressable:
  *   /?place=kroo-bay&layer=flood-frequency&lang=kri
- *   /?lng=-13.2417&lat=8.4878&z=15&unit=SL0402
+ *   /?lng=-13.2417&lat=8.4878&z=15&unit=SL0402&bg=satellite
  *
  * This is the distribution mechanism, not a nicety. A reporter shares a link to
  * the exact place they're writing about. Shares are also the impact evidence a
@@ -20,6 +20,13 @@ export const ADMIN_LEVELS: AdminLevelId[] = ["adm1", "adm2", "adm3"];
 const isAdminLevel = (v: string | null): v is AdminLevelId =>
   v !== null && (ADMIN_LEVELS as string[]).includes(v);
 
+/** What lies under everything: the drawn map, pictures taken by satellite, or
+ *  those with the roads and the names on them. */
+export type Background = "map" | "satellite" | "hybrid";
+export const BACKGROUNDS: Background[] = ["map", "satellite", "hybrid"];
+const isBackground = (v: string | null): v is Background =>
+  v !== null && (BACKGROUNDS as string[]).includes(v);
+
 export interface ViewState {
   lng: number;
   lat: number;
@@ -31,6 +38,7 @@ export interface ViewState {
   /** p-code of the selected unit, or null. Shareable: a link to a district is
    *  a link to the thing a reporter is writing about. */
   unit: string | null;
+  background: Background;
   lang: Lang;
 }
 
@@ -45,6 +53,8 @@ export const DEFAULT_VIEW: ViewState = {
   // which matters on the connection this is built for — so it is opt-in.
   admin: "adm2",
   unit: null,
+  // The one that is drawn here, works offline, and weighs the least.
+  background: "map",
   lang: "en",
 };
 
@@ -94,6 +104,7 @@ export function parsePosition(
 export function parseView(sp: URLSearchParams): ViewState {
   const lang = sp.get("lang");
   const admin = sp.get("adm");
+  const background = sp.get("bg");
   const { lng, lat, zoom } = parsePosition(sp) ?? DEFAULT_VIEW;
   return {
     lng,
@@ -105,6 +116,7 @@ export function parseView(sp: URLSearchParams): ViewState {
     // the parameter being absent, which means "use the default".
     admin: admin === null ? DEFAULT_VIEW.admin : isAdminLevel(admin) ? admin : null,
     unit: sp.get("unit") || null,
+    background: isBackground(background) ? background : DEFAULT_VIEW.background,
     lang: lang === "kri" ? "kri" : "en",
   };
 }
@@ -125,6 +137,7 @@ export function serialiseView(v: ViewState, { position = true } = {}): string {
   if (v.place) sp.set("place", v.place);
   if (v.admin !== DEFAULT_VIEW.admin) sp.set("adm", v.admin ?? "none");
   if (v.unit) sp.set("unit", v.unit);
+  if (v.background !== DEFAULT_VIEW.background) sp.set("bg", v.background);
   if (v.lang !== "en") sp.set("lang", v.lang);
   return sp.toString();
 }

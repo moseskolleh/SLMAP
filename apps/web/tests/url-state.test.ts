@@ -25,7 +25,7 @@ describe("parseView", () => {
 
   it("reads every parameter", () => {
     expect(
-      parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&place=kroo-bay&adm=adm3&unit=SL0101&lang=kri"),
+      parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&place=kroo-bay&adm=adm3&unit=SL0101&bg=hybrid&lang=kri"),
     ).toEqual({
       lng: -13.239,
       lat: 8.487,
@@ -34,8 +34,15 @@ describe("parseView", () => {
       place: "kroo-bay",
       admin: "adm3",
       unit: "SL0101",
+      background: "hybrid",
       lang: "kri",
     });
+  });
+
+  it("takes a background it does not know for the map", () => {
+    for (const bg of ["", "terrain", "SATELLITE", "map"]) {
+      expect(parse(`bg=${bg}`).background, bg).toBe("map");
+    }
   });
 
   it("ignores a position when either half of it makes no sense", () => {
@@ -88,8 +95,8 @@ describe("parseView", () => {
 describe("round trip", () => {
   const views: ViewState[] = [
     DEFAULT_VIEW,
-    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", place: "kroo-bay", admin: "adm3", unit: "SL0101", lang: "kri" },
-    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, place: null, admin: null, unit: null, lang: "en" },
+    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", place: "kroo-bay", admin: "adm3", unit: "SL0101", background: "satellite", lang: "kri" },
+    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, place: null, admin: null, unit: null, background: "hybrid", lang: "en" },
   ];
 
   it.each(views)("survives serialise -> parse ($place)", (v) => {
@@ -103,6 +110,7 @@ describe("round trip", () => {
     expect(back.place).toBe(v.place);
     expect(back.admin).toBe(v.admin);
     expect(back.unit).toBe(v.unit);
+    expect(back.background).toBe(v.background);
     expect(back.lang).toBe(v.lang);
   });
 

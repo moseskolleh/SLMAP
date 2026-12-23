@@ -51,6 +51,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       await check(page, "a district");
     });
 
+    test("the map, over the satellite pictures", async ({ page }) => {
+      await openMap(page, "?bg=hybrid");
+      await check(page, "over the pictures");
+    });
+
     test("the map, with a chiefdom chosen, in Krio", async ({ page }) => {
       await openMap(page, "?unit=SL020601&lang=kri", "adm3");
       await expect(card(page)).toBeVisible();

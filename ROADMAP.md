@@ -589,6 +589,16 @@ three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 which is what makes the offline story plausible for a user in Kenema on 3G."
 No service worker exists. Either build it or drop the claim.
 
+### 2.8 🔧 See the place, not only the map ✅
+
+> **Done.** "Satellite" and "Hybrid", beside "Map": the Sentinel-2 mosaic of 2025
+> by EOX, at 10 m, by itself or with the roads and the names of our own
+> background map on it (`lib/imagery.ts`, `basemapStyle()` in `lib/basemap.ts`).
+> `bg=` in a link opens on one. It is the only thing on the map from another
+> site, so it is asked for only when a reader chooses it, and its licence keeps
+> it out of embeds: see `docs/hosting.md`. **Known gap:** at 10 m a house cannot be
+> made out. Pictures that show one need a paid service or one with a key.
+
 ---
 
 ## Phase 3 — Flood frequency: the headline layer
