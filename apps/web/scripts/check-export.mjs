@@ -13,10 +13,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(APP, "out");
-const METHODS = path.join(APP, "..", "..", "docs", "methods");
+const REPOSITORY = path.join(APP, "..", "..");
+const METHODS = path.join(REPOSITORY, "docs", "methods");
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const problems = [];
@@ -34,16 +36,44 @@ const methods = fs
   .filter((f) => f.endsWith(".md") && f !== "README.md")
   .map((f) => `methods/${f.replace(/\.md$/, "")}/index.html`);
 
+const LEVELS = ["adm1", "adm2", "adm3"];
+const districts = JSON.parse(
+  fs.readFileSync(path.join(REPOSITORY, "data", "sle-adm2.geojson"), "utf8"),
+).features.map((f) => f.properties.pcode);
+
 const required = [
   "index.html",
   "404.html",
   "offline/index.html",
+  "embed/index.html",
+  "about/index.html",
+  "data/index.html",
+  "districts/index.html",
+  "methods/index.html",
+  ...methods,
+  ...districts.map((pcode) => `districts/${pcode}/index.html`),
+  // What the map is drawn from.
   "sw.js",
   "api/manifest",
-  "api/boundaries/adm1.json",
-  "api/boundaries/adm2.json",
-  "api/boundaries/adm3.json",
-  ...methods,
+  "api/places.json",
+  "districts.svg",
+  ...LEVELS.map((level) => `api/outlines/${level}.json`),
+  // What people take away.
+  ...LEVELS.map((level) => `api/boundaries/${level}.json`),
+  "downloads/districts.csv",
+  "downloads/places-osm.csv",
+  "downloads/places-freetown.csv",
+  // What other machines read.
+  "manifest.webmanifest",
+  "robots.txt",
+  "sitemap.xml",
+  "icons/icon.svg",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/maskable-512.png",
+  "icons/apple-touch-icon.png",
+  "og/home.png",
+  ...districts.map((pcode) => `og/${pcode}.png`),
 ];
 for (const rel of required) {
   if (!exists(rel)) problems.push(`missing ${rel}`);
@@ -60,7 +90,7 @@ if (exists("api/manifest")) {
     problems.push(`api/manifest is not JSON: ${e.message}`);
   }
 }
-for (const level of ["adm1", "adm2", "adm3"]) {
+for (const level of LEVELS) {
   const rel = `api/boundaries/${level}.json`;
   if (!exists(rel)) continue;
   try {
@@ -73,27 +103,78 @@ for (const level of ["adm1", "adm2", "adm3"]) {
   }
 }
 
-// --- every root-relative URL in the HTML is inside the site -------------------
+// --- every link in the HTML leads somewhere on the site ------------------------
 function* htmlFiles(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) yield* htmlFiles(full);
-    else if (entry.name.endsWith(".html")) yield full;
+    else if (entry.name.endsWith(".html")) yield path.relative(OUT, full);
   }
 }
-if (BASE) {
-  const ATTR = /\b(?:href|src|action|content)="(\/[^"]*)"/g;
-  for (const file of htmlFiles(OUT)) {
-    const html = fs.readFileSync(file, "utf8");
-    for (const [, url] of html.matchAll(ATTR)) {
-      // "//host/x" is protocol-relative: another site, not a path on this one.
-      if (url.startsWith("//")) continue;
-      if (url === BASE || url.startsWith(`${BASE}/`)) continue;
-      problems.push(
-        `${path.relative(OUT, file)}: "${url}" is outside ${BASE}/ — ` +
-          `a plain href or src needs withBase() from src/lib/base-path.ts`,
+const pages = new Map([...htmlFiles(OUT)].map((rel) => [rel, read(rel)]));
+
+/** What is wrong with a link on the page `from`, if anything is. */
+function wrong(url, from) {
+  // "//host/x" is protocol-relative: another site, not a path on this one.
+  if (url.startsWith("//")) return;
+  let target = from;
+  if (url.startsWith("/")) {
+    if (BASE && url !== BASE && !url.startsWith(`${BASE}/`)) {
+      return (
+        `is outside ${BASE}/ — a plain href or src needs withBase() ` +
+        `from src/lib/base-path.ts`
       );
     }
+    target = decodeURIComponent(url.slice(BASE.length).replace(/[?#].*$/, "")).slice(1);
+    if (target === "" || target.endsWith("/")) target += "index.html";
+    if (!exists(target)) return "leads to nothing";
+    if (fs.statSync(path.join(OUT, target)).isDirectory()) {
+      return "is a redirect to the same address with a slash — see pagePath() in src/lib/site.ts";
+    }
+  }
+  const id = /#(.+)$/.exec(url)?.[1];
+  if (id && !pages.get(target)?.includes(`id="${id}"`)) return `has no id="${id}" at the end of it`;
+}
+
+// `content` holds a path in some <meta> elements, and a colour in others.
+const ATTR = /\b(?:(?:href|src|action)="([/#][^"]*)"|content="(\/[^"]*)")/g;
+let links = 0;
+for (const [from, html] of pages) {
+  for (const url of new Set([...html.matchAll(ATTR)].map((m) => m[1] ?? m[2]))) {
+    links += 1;
+    const what = wrong(url, from);
+    if (what) problems.push(`${from}: "${url}" ${what}`);
+  }
+}
+
+// --- what the map costs to open, compressed ------------------------------------
+// ROADMAP 9.3. Whoever this is for pays by the megabyte and may be on 2G, where
+// 100 KB is some twenty seconds. The limits are a little over what each weighs
+// today: they are there to make somebody notice, not to be met by raising them.
+const KB = 1000;
+const weigh = (rel) => gzipSync(fs.readFileSync(path.join(OUT, rel))).length / KB;
+const weights = [];
+if (exists("index.html")) {
+  const front = pages.get("index.html");
+  const parts = new Set();
+  for (const [tag] of front.matchAll(/<(?:script|link)\b[^>]*>/g)) {
+    // `nomodule` is for browsers too old to run the rest.
+    const url = /(?:src|href)="([^"]+\.(?:js|css))"/.exec(tag)?.[1];
+    if (url && !/nomodule/i.test(tag)) parts.add(decodeURIComponent(url.slice(BASE.length + 1)));
+  }
+  const chunks = path.join("_next", "static", "chunks");
+  const library = fs
+    .readdirSync(path.join(OUT, chunks))
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => path.join(chunks, f))
+    .find((rel) => read(rel).includes("maplibregl-canvas"));
+  weights.push(
+    { what: "the front page", limit: 160, is: [...parts].reduce((n, p) => n + weigh(p), weigh("index.html")) },
+    { what: "the map library", limit: 300, is: library ? weigh(library) : Infinity },
+    { what: "the districts", limit: 100, is: weigh("api/outlines/adm2.json") },
+  );
+  for (const { what, is, limit } of weights) {
+    if (is > limit) problems.push(`${what}: ${Math.round(is)} KB compressed, and the limit is ${limit}`);
   }
 }
 
@@ -102,6 +183,7 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(
-  `Export OK: ${required.length} required files present` +
-    (BASE ? `, every root-relative URL under ${BASE}/` : ", served from the domain root"),
+  `Export OK: ${required.length} required files present, ${links} links on ${pages.size} pages ` +
+    `lead somewhere${BASE ? ` under ${BASE}/` : ""}.\n` +
+    `Compressed: ${weights.map((w) => `${w.what} ${Math.round(w.is)} KB`).join(", ")}.`,
 );

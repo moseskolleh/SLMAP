@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   web:
-    name: web — typecheck, lint, test, build
+    name: web — typecheck, lint, test, build, browser
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,9 +68,25 @@ jobs:
         run: npm run build:pages
 
       - name: Check the export
+        # Every file the site needs is there, and every link on it leads
+        # somewhere under the base path.
         env:
           NEXT_PUBLIC_BASE_PATH: /SLMAP
         run: npm run check:export
+
+      - name: Install a browser
+        # The build of Chromium that belongs to the version of Playwright in
+        # package-lock.json.
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Test in the browser
+        # The export that was just checked, on a computer's screen and on a
+        # phone's: shared links, search, the keyboard, offline use, the embed,
+        # and axe on every kind of page in light and dark. It reaches nothing
+        # outside this machine, so a slow tile server cannot fail it.
+        env:
+          NEXT_PUBLIC_BASE_PATH: /SLMAP
+        run: npm run e2e
 
   pipeline:
     name: pipeline — lint and test
