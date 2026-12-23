@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
+import { FakeCaches } from "./cache-storage";
+
 const ORIGIN = "https://slmap.example";
 
 const source = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
@@ -104,15 +106,15 @@ describe("what the worker keeps its hands off", () => {
   it("passes through every other origin", () => {
     // A cross-origin response is opaque: its status cannot be read, so caching
     // one can pin a failure in place with no way to detect it.
-    expect(route("https://demo-bucket.protomaps.com/v4.pmtiles")).toBe("pass");
     expect(route("https://data.example.org/flood-frequency.pmtiles")).toBe("pass");
-    expect(route("https://protomaps.github.io/basemaps-assets/fonts/x.pbf")).toBe("pass");
+    expect(route("https://data.example.org/icon.png")).toBe("pass");
   });
 
   it("passes through range requests", () => {
     // A range read is PMTiles. A 206 cannot be stored with Cache.put, and
-    // pretending otherwise would silently drop every tile on the floor.
-    expect(route(`${ORIGIN}/basemap.pmtiles`, { range: true })).toBe("pass");
+    // pretending otherwise would silently drop every tile on the floor. What
+    // is kept of the background map, the page keeps: lib/tiles.ts.
+    expect(route(`${ORIGIN}/sierra-leone-basemap.pmtiles`, { range: true })).toBe("pass");
     expect(route(`${ORIGIN}/api/outlines/adm2.json`, { range: true })).toBe("pass");
   });
 
@@ -253,27 +255,6 @@ describe("the precache", () => {
 
 // --- what a reader gets when the network is good, bad and gone ------------------
 
-/** Cache Storage, in memory. Keys are absolute URLs, as in a browser. */
-class Storage {
-  readonly all = new Map<string, Map<string, Response>>();
-
-  open = async (name: string) => {
-    if (!this.all.has(name)) this.all.set(name, new Map());
-    const entries = this.all.get(name)!;
-    const key = (r: string | { url: string }) =>
-      new URL(typeof r === "string" ? r : r.url, ORIGIN).href;
-    return {
-      match: async (r: string | Request) => entries.get(key(r))?.clone(),
-      put: async (r: string | Request, res: Response) => void entries.set(key(r), res),
-      delete: async (r: string | Request) => entries.delete(key(r)),
-      keys: async () => [...entries.keys()].map((url) => ({ url })),
-    };
-  };
-
-  /** The paths kept in one cache. */
-  paths = (name: string) => [...(this.all.get(name)?.keys() ?? [])].map((u) => u.slice(ORIGIN.length));
-}
-
 const html = (body: string, init: ResponseInit = {}) =>
   new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8" }, ...init });
 const gone = () => Promise.reject(new TypeError("Failed to fetch"));
@@ -283,7 +264,7 @@ const gone = () => Promise.reject(new TypeError("Failed to fetch"));
  * every path it went to the network for.
  */
 function site(files: Record<string, () => Response | Promise<Response>>, more = {}) {
-  const storage = new Storage();
+  const storage = new FakeCaches(ORIGIN);
   const net = { up: true, asked: [] as string[] };
   const worker = load(
     `${ORIGIN}/sw.js`,
@@ -355,7 +336,9 @@ describe("after one visit", () => {
     await worker.keep([
       `${ORIGIN}/_next/static/map.js`,
       `${ORIGIN}/api/og?place=bo`, // drawn per request
-      "https://demo-bucket.protomaps.com/v4.pmtiles", // not ours
+      // Read in parts by the page. All of it would be a hundred megabytes.
+      `${ORIGIN}/sierra-leone-basemap.pmtiles`,
+      "https://data.example.org/flood-frequency.pmtiles", // not ours
     ]);
     expect(storage.paths(worker.SHELL)).toEqual(["/_next/static/map.js"]);
     expect(storage.paths(worker.DATA)).toEqual([]);

@@ -15,11 +15,10 @@
  *   downloads               not handled: whoever takes a file away to work with
  *                           wants today's, and not the one from last time
  *
- * What is NOT kept: the background map. Its tiles are HTTP range requests to
- * another site. A 206 response cannot be stored with Cache.put, which rejects
- * it outright, and the Protomaps demo bucket is not ours to depend on (ROADMAP
- * 2.1). Without it the app draws the country, its districts and its towns from
- * the files above, and says that the rest is missing.
+ * What is NOT kept here: the background map. It is read in parts, and a part of
+ * a file (206) is something Cache.put rejects outright. The page keeps those
+ * itself, in a cache of its own: lib/tiles.ts. Where it has none, the map draws
+ * the country, its districts and its towns from the files above.
  */
 
 /**
@@ -79,9 +78,9 @@ function routeFor(rawUrl, req = {}) {
     return "pass";
   }
 
-  // Never touch another origin. Basemap and data tiles are cross-origin and
-  // opaque; caching an opaque response burns quota and can serve a failure
-  // forever, because its status is not readable.
+  // Never touch another origin. What comes from there is opaque: caching it
+  // burns quota and can serve a failure forever, because its status is not
+  // readable.
   const sameOrigin = req.sameOrigin ?? url.origin === (self.location?.origin ?? url.origin);
   if (!sameOrigin) return "pass";
 
