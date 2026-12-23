@@ -56,14 +56,73 @@ So, as decided on 2026-11-25:
   chiefdom geometry with p-codes and a correct parent district — and the map
   can draw it for orientation, with a warning. Nothing may report a figure
   against it. The reason is in `data/manifest.json`, on the level itself.
-- The blocked state follows the **count**, not a flag. The day COD-AB carries
-  the 190, re-running the fetcher lands chiefdoms unblocked with no change to
-  the fetcher. The tests that record today's blocked state then fail on
-  purpose and must be updated in the same commit — see below.
+- The blocked state follows the **count**, not a flag. A file with exactly 190
+  units at that level lands unblocked with no change to the fetcher, and the
+  tests that record today's blocked state then fail on purpose and must be
+  updated in the same commit — see below.
 
 A source with all 190 chiefdoms — Statistics Sierra Leone, the Electoral
 Commission, or the Ministry of Local Government — is the way to unblock the
 level sooner (ROADMAP 10.8). Do not build one by splitting COD-AB polygons.
+
+## The December 2026 release, and why it has not landed
+
+On 18 December 2026 HDX replaced the bundle, in place, with a different file
+(SHA-256 `bf6a295e…22af0`). It may be the chiefdom set this project has been
+waiting for. It has not landed, because it also changes the join key.
+
+**What it changes**
+
+- **Every p-code.** `SL0206` is now `SLE.002.004`. The old code survives only in
+  a side column (`adm1_srcid`, `adm2_srcid`), and at chiefdom level that column
+  is empty. Every shared link and every table keyed on the old codes would stop
+  matching, and nothing would say so.
+- **The third level.** 209 units: 17 are city councils and Western Area units,
+  and 192 are chiefdoms. Two of the 192 are small remainders with the names of
+  pre-2017 chiefdoms, beside the chiefdoms those were split into: *Gbendembu
+  Ngowa* (11.6 km², Bombali) and *Bureh Kasseh Ma* (20.3 km², Port Loko). Set
+  those aside and there are 190, which is the legal number. That is a count. The
+  names have not been checked against an official list.
+- **Some district borders.** Bombali loses 281 km² (4,000 to 3,718 km²), Karene
+  gains 263 km² (5,522 to 5,786 km²) and Kambia gains 36 km². The other thirteen
+  overlap their present outlines by 98.8% or more.
+- **Names.** Falaba is spelled correctly. "Western Area Rural" and "Western Area
+  Urban" have become "Western Rural" and "Western Urban".
+
+**What is unclear.** HDX still describes the dataset as version 01, valid from 17
+January 2023, and gives its source as "OCHA (SSL) revised by WFP".
+
+**What stops it landing by accident.** `fetch_admin.py` refuses a file that drops
+any p-code already in `data/`, and writes nothing. `--accept-new-pcodes`
+overrides that.
+
+**What adopting it would take**
+
+1. Ask OCHA, through the contact on HDX, whether the new codes are final and
+   whether the two remainders are meant to be there.
+2. Check the 190 names against Statistics Sierra Leone, the Electoral Commission
+   or the Ministry of Local Government (ROADMAP 10.8).
+3. Decide the key. Keeping the old codes at province and district level, from the
+   side columns, keeps every existing link working. Chiefdoms need the new ones:
+   they are different units.
+4. Say on this page that the district borders moved, and when.
+
+## A second trap: population tables that reuse the codes
+
+The official population tables on HDX (`cod-ps-sle`, 2020 projections) use the
+fourteen districts from before 2017 and give them p-codes that look like these.
+Some mean the same district and some do not:
+
+| P-code | In `cod-ps-sle` | Here |
+|---|---|---|
+| `SL0201` | Bombali, before Karene was split from it | Bombali, after |
+| `SL0203` | Koinadugu, before Falaba was split from it | Koinadugu, after |
+| `SL0202` | Kambia | not used; Kambia is `SL0501` |
+| `SL0204` | Port Loko | not used; Port Loko is `SL0503` |
+
+Join the two on p-code and it runs. Most rows match, Bombali and Koinadugu are
+quietly wrong, and four of today's districts (Falaba, Kambia, Karene and Port
+Loko) get no figure. No population is published here for that reason.
 
 ## Processing
 
@@ -145,18 +204,21 @@ any level is.
 - **The Western Area is not chiefdoms.** At the third level it is rural
   districts and urban wards. A "per-chiefdom" table that includes them is
   comparing different kinds of unit.
-- **Upstream can change under us.** HDX is versioned by date, not pinned by
-  URL. The fetcher compares the file's SHA-256 with the one recorded last time
-  and says loudly when it has changed; it does not refuse, because upstream
-  corrections are the point of re-fetching. Review `git diff data/` before
-  committing a changed landing.
+- **Upstream can change under us, and has.** HDX is versioned by date, not
+  pinned by URL. The fetcher compares the file's SHA-256 with the one recorded
+  last time and says loudly when it has changed. It does not refuse for that
+  alone, because upstream corrections are the point of re-fetching; it does
+  refuse a file that drops a p-code. Review `git diff data/` before committing a
+  changed landing.
 
 ## When COD-AB carries the 190
 
-Re-run `python3 pipeline/boundaries/fetch_admin.py --write-manifest`. The
-chiefdom level lands `ok` with no change to the fetcher. These tests pin
-today's blocked state and must be updated in the same commit — they fail on
-purpose so the change cannot be made by accident:
+Re-run `python3 pipeline/boundaries/fetch_admin.py --write-manifest`. A file with
+exactly 190 units at chiefdom level lands `ok` with no change to the fetcher. The
+December 2026 release does not qualify as it stands: its third level mixes the
+chiefdoms with 17 city and Western Area units, so the count never reads 190. These
+tests pin today's blocked state and must be updated in the same commit — they fail
+on purpose so the change cannot be made by accident:
 
 - `pipeline/tests/test_boundaries.py`: delete the strict-xfail on
   `test_chiefdoms_are_the_current_vintage`; update

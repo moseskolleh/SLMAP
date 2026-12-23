@@ -200,6 +200,19 @@ def test_the_current_cod_ab_lands_with_chiefdoms_blocked():
     assert "190" in blocked["ADM3"]
 
 
+def test_the_reason_given_to_readers_is_true_of_the_file_that_landed():
+    """The reason is on the map. The one written for COD-AB v02 says its third
+    level is the 149 pre-2017 chiefdoms; a release with 209 units there is not
+    that, and must not be described as if it were."""
+    _, known = fa.validate(collections_of(raw_set(chiefdoms=167)))
+    assert known["ADM3"] == fa.MAY_LAND_BLOCKED["ADM3"]
+
+    _, other = fa.validate(collections_of(raw_set(chiefdoms=209)))
+    assert "209 units" in other["ADM3"]
+    assert "149" not in other["ADM3"]
+    assert "190" in other["ADM3"]
+
+
 def test_a_cod_ab_with_all_190_chiefdoms_lands_unblocked():
     """The blocked state follows the count, not a flag. No code change is
     needed the day upstream catches up."""
@@ -448,3 +461,64 @@ def test_an_unreadable_file_fails_cleanly(monkeypatch, tmp_path, data_dir):
     z.write_bytes(b"not a zip")
     assert run(monkeypatch, "--from-file", str(z)) == 1
     assert not (data_dir / "sle-adm1.geojson").exists()
+
+
+def renumbered(raw: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """The same units under a new numbering, as HDX published on 18 December
+    2026: SL0206 became SLE.002.004, and so on at every level. That release
+    spells Falaba correctly."""
+    out: dict[str, list[dict]] = {}
+    for level, feats in raw.items():
+        n = int(level[-1])
+        out[level] = []
+        for f in feats:
+            props = dict(f["properties"])
+            for i in range(1, n + 1):
+                if f"adm{i}_pcode" in props:
+                    props[f"adm{i}_pcode"] = props[f"adm{i}_pcode"].replace("SL", "SLE.")
+            if props[f"adm{n}_name"] == "Fabala":
+                props[f"adm{n}_name"] = "Falaba"
+            out[level].append({**f, "properties": props})
+    return out
+
+
+def test_a_file_that_renumbers_the_units_is_refused(monkeypatch, tmp_path, data_dir, capsys):
+    """Every structural check passes on it: 5, 16, unique codes, sound parents.
+    The only thing wrong is that nothing keyed on the old codes would match."""
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set()))
+    assert run(monkeypatch, "--from-file", str(z), "--write-manifest") == 0
+    before = {p.name: p.read_bytes() for p in data_dir.iterdir()}
+
+    z.write_bytes(archive(renumbered(raw_set())))
+    assert fa.validate(collections_of(renumbered(raw_set())))[0] == []
+    assert run(monkeypatch, "--from-file", str(z), "--write-manifest") == 2
+    err = capsys.readouterr().err
+    assert "P-CODES WOULD CHANGE" in err
+    assert "ADM2: 16 units" in err
+    assert {p.name: p.read_bytes() for p in data_dir.iterdir()} == before
+
+
+def test_new_pcodes_land_only_when_asked_for(monkeypatch, tmp_path, data_dir, capsys):
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set()))
+    assert run(monkeypatch, "--from-file", str(z)) == 0
+
+    z.write_bytes(archive(renumbered(raw_set())))
+    assert run(monkeypatch, "--from-file", str(z), "--accept-new-pcodes") == 0
+    assert "p-codes dropped, as asked" in capsys.readouterr().out
+    adm2 = json.loads((data_dir / "sle-adm2.geojson").read_text())
+    assert "SLE.0206" in {f["properties"]["pcode"] for f in adm2["features"]}
+
+
+def test_a_first_landing_has_no_pcodes_to_lose(data_dir):
+    assert fa.lost_pcodes(collections_of(raw_set())) == {}
+
+
+def test_units_added_by_a_later_file_are_not_a_loss(monkeypatch, tmp_path, data_dir):
+    """The day a file adds the missing chiefdoms, keeping the codes there
+    already, it lands with no flag."""
+    z = tmp_path / "b.geojson.zip"
+    z.write_bytes(archive(raw_set(chiefdoms=167)))
+    assert run(monkeypatch, "--from-file", str(z)) == 0
+    assert fa.lost_pcodes(collections_of(raw_set(chiefdoms=190))) == {}
