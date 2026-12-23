@@ -57,7 +57,9 @@ const nextConfig = {
   // maplibre-gl ships its own worker; leave it alone.
   transpilePackages: ["maplibre-gl"],
   basePath: BASE_PATH,
-  env: { NEXT_PUBLIC_BASEMAP_URL },
+  // The second one says whether addresses end in a slash: pagePath() in
+  // src/lib/site.ts, which also makes links in the browser.
+  env: { NEXT_PUBLIC_BASEMAP_URL, SLMAP_STATIC_EXPORT: STATIC_EXPORT ? "1" : "" },
   // A route that only works with a server at request time is named
   // `route.dynamic.tsx`. The server build adds that extension, so it sees the
   // route; the static export does not, so it is left out rather than failing
@@ -75,10 +77,8 @@ const nextConfig = {
     ? {
         output: "export",
         // Each page becomes a directory with an index.html, and links end in
-        // a slash. Without it, the client router fetches the home page's data
-        // from "/SLMAP.txt" — outside the site, so a 404 and a full reload on
-        // every trip back to the map. GitHub Pages redirects the slashless
-        // form of any of these URLs, so an old link still lands.
+        // a slash. GitHub Pages redirects the slashless form of any of these
+        // URLs, so an old link still lands.
         trailingSlash: true,
       }
     : {

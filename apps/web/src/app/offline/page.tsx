@@ -17,11 +17,9 @@ export default function Offline() {
       <h1>You are offline</h1>
       <p>This page is not saved on this device, and it could not be fetched.</p>
       <p>
-        {/* Plain anchors, not next/link, on purpose: this page exists because
-            the network failed, and a client-side navigation needs JavaScript
-            that may never have loaded. An empty href is the address the reader
-            asked for, which is the one in the address bar: the worker answers
-            with this page without changing it. */}
+        {/* An empty href is the address the reader asked for, which is the one
+            in the address bar: the worker answers with this page without
+            changing it. */}
         <a href="">Try this page again</a>
       </p>
       <h2>What still works</h2>

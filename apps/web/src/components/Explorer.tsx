@@ -64,6 +64,10 @@ export default function Explorer({
   // or by opening a link that names it. Until then it stays out of the URL,
   // so a link to a district frames that district on whatever screen opens it.
   const [positioned, setPositioned] = useState(false);
+  // Whether the reader has gone somewhere since the page opened. The village
+  // that a link names is looked up while they can already use the map, and
+  // when it is found it must not take the map back from them.
+  const movedOn = useRef(false);
   // Null until the URL has been read, which happens in the browser.
   const [camera, setCamera] = useState<Camera | null>(null);
   const [dark, setDark] = useState(false);
@@ -125,7 +129,7 @@ export default function Explorer({
       void loadVillages().then((list) => {
         const found = list?.find((p) => p.id === wanted);
         if (found) {
-          if (!at) look(aim(found));
+          if (!at && !movedOn.current) look(aim(found));
           return;
         }
         setLinkProblem(list ? { type: "unknown", what: wanted } : { type: "failed" });
@@ -249,6 +253,7 @@ export default function Explorer({
 
   // --- what the reader can do ------------------------------------------------------------
   const change = useCallback((patch: Partial<ViewState>) => {
+    if ("place" in patch) movedOn.current = true;
     setView((v) => ({ ...v, ...patch }));
   }, []);
 
@@ -297,7 +302,9 @@ export default function Explorer({
         const left = m.byReader && p !== undefined && !m.shows([p.lng, p.lat]);
         return { ...v, lng: m.lng, lat: m.lat, zoom: m.zoom, place: left ? null : v.place };
       });
-      if (m.byReader) setPositioned(true);
+      if (!m.byReader) return;
+      movedOn.current = true;
+      setPositioned(true);
     },
     [placeById],
   );

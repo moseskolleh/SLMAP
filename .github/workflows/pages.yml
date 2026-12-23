@@ -3,7 +3,9 @@
 # acceptable while no data layer has shipped.
 #
 # One-time setup, in the repository's Settings → Pages: set "Source" to
-# "GitHub Actions". Until then configure-pages fails, and says so.
+# "GitHub Actions". While Pages is off, configure-pages fails and says so. With
+# "Deploy from a branch" nothing fails, but on every push GitHub puts a page made
+# from the README in the place of the site, until this workflow is done.
 #
 # The manifest is read at build time and frozen into the site. A pipeline run
 # that publishes new data must start this workflow (workflow_dispatch) for

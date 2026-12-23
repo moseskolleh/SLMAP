@@ -29,12 +29,39 @@ test("after one visit the map works without a connection", async ({ page, contex
   await found(page).first().click();
   await expect(card(page).getByRole("heading")).toHaveText("Mabonto");
 
-  // A page that was not read before is not there, and says so.
-  await page.goto("./methods/flood-frequency/");
+  // A page that was not read before is not there, and says so, at its address.
+  await page.getByRole("link", { name: /Flood frequency/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are offline");
+  await expect(page).toHaveURL(/\/methods\/flood-frequency\/$/);
   await context.setOffline(false);
   await page.getByRole("link", { name: "Try this page again" }).click();
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("You are offline");
+});
+
+test("a page that has been read is there without a connection", async ({ page, context }) => {
+  const heading = page.getByRole("heading", { level: 1 });
+  const kept = () => page.evaluate(() => caches.match(location.pathname).then(Boolean));
+
+  // The first one, opened from a search or a message, was here before the
+  // worker was.
+  await page.goto("./districts/SL0402/");
+  await expect(heading).toHaveText(/^Western Area Urban/);
+  await expect.poll(kept).toBe(true);
+  // One that a link in the site leads to.
+  await openMap(page);
+  await page.getByRole("link", { name: "About this site" }).click();
+  await expect(heading).toHaveText(/^About/);
+  await expect.poll(kept).toBe(true);
+  await context.setOffline(true);
+
+  await page.reload();
+  await expect(heading).toHaveText(/^About/);
+  await page.goto("./districts/SL0402/");
+  await expect(heading).toHaveText(/^Western Area Urban/);
+  // By the link again, which now finds no network.
+  await openMap(page);
+  await page.getByRole("link", { name: "About this site" }).click();
+  await expect(heading).toHaveText(/^About/);
 });
 
 test("what was looked at of the background map is there without a connection", async ({

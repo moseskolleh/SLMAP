@@ -35,6 +35,12 @@ interface Worker {
 
 type Fetch = (url: string | Request) => Promise<unknown>;
 
+/** The pages that are open. None has a worker, so they have to be asked for. */
+const tabs = (...urls: string[]) => ({
+  matchAll: async (o?: { includeUncontrolled?: boolean }) =>
+    o?.includeUncontrolled ? urls.map((url) => ({ url })) : [],
+});
+
 /**
  * Evaluate the worker as if the browser had fetched it from `scriptUrl`.
  * Omit it for a harness whose `self.location` has no href at all.
@@ -49,7 +55,7 @@ function load(scriptUrl?: string, fetchImpl?: Fetch, more: Record<string, unknow
     ? { origin: new URL(scriptUrl).origin, href: scriptUrl }
     : { origin: ORIGIN };
   const sandbox: Record<string, unknown> = {
-    self: { location, addEventListener: () => {} },
+    self: { location, addEventListener: () => {}, clients: tabs() },
     caches: { open: async () => ({}), match: async () => undefined, keys: async () => [] },
     fetch: fetchImpl ?? (async () => new Response("")),
     URL,
@@ -311,11 +317,48 @@ describe("after one visit", () => {
     ]);
   });
 
+  it("the page it began on is kept as well, and none is fetched twice", async () => {
+    const { net, storage, worker } = site(SITE, {
+      self: {
+        location: { origin: ORIGIN, href: `${ORIGIN}/sw.js` },
+        addEventListener: () => {},
+        clients: tabs(`${ORIGIN}/districts/?fbclid=1#facts`, `${ORIGIN}/?unit=SL0206`),
+      },
+    });
+    await worker.precacheAll();
+    expect(storage.paths(worker.PAGES).sort()).toEqual(["/", "/districts/", "/offline/"]);
+    expect(storage.paths(worker.SHELL)).toContain("/_next/static/b.css");
+    expect(net.asked.filter((path) => path === "/")).toHaveLength(1);
+  });
+
+  it("a page of the owner's that is not this site is left alone", async () => {
+    const asked: string[] = [];
+    const w = load(
+      "https://owner.github.io/SLMAP/sw.js",
+      async (url) => {
+        asked.push(String(url));
+        return html("");
+      },
+      {
+        self: {
+          location: { origin: "https://owner.github.io", href: "https://owner.github.io/SLMAP/sw.js" },
+          addEventListener: () => {},
+          clients: tabs("https://owner.github.io/other-project/", "https://owner.github.io/SLMAP/about/"),
+        },
+        caches: new FakeCaches("https://owner.github.io"),
+      },
+    );
+    await w.precacheAll();
+    expect(asked).toContain("/SLMAP/about/");
+    expect(asked.filter((url) => !url.startsWith("/SLMAP/"))).toEqual([]);
+  });
+
   it("the villages are left out when the reader has asked to save data", async () => {
     const { net, worker } = site(SITE, {
       self: {
         location: { origin: ORIGIN, href: `${ORIGIN}/sw.js` },
         addEventListener: () => {},
+        clients: tabs(),
         navigator: { connection: { saveData: true } },
       },
     });
@@ -342,6 +385,23 @@ describe("after one visit", () => {
     ]);
     expect(storage.paths(worker.SHELL)).toEqual(["/_next/static/map.js"]);
     expect(storage.paths(worker.DATA)).toEqual([]);
+  });
+
+  it("leaves out the script for browsers that are too old to have a worker", async () => {
+    // Next puts it on every page, and it is 39 KB that nobody here would run.
+    const { net, storage, worker } = site({
+      ...SITE,
+      "/": () =>
+        html(
+          '<link rel="stylesheet" href="/_next/static/b.css" data-precedence="next"/>' +
+            '<script src="/_next/static/old.js" noModule=""></script>' +
+            '<script src="/_next/static/a.js" async=""></script>the map',
+        ),
+    });
+    await worker.precacheAll();
+    expect(storage.paths(worker.SHELL).sort()).toEqual(["/_next/static/a.js", "/_next/static/b.css"]);
+    expect(net.asked).not.toContain("/_next/static/old.js");
+    expect(storage.paths(worker.PAGES)).toContain("/");
   });
 
   it("throws out the oldest scripts, but none this page is using", async () => {

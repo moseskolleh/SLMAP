@@ -196,10 +196,12 @@ async function cacheFirst(request, cacheName) {
  */
 const pageKey = (url) => `${new URL(url, self.location?.origin).pathname.replace(/\/+$/, "")}/`;
 
-/** The scripts and styles a page names. */
-const assetsIn = (html) => [
-  ...new Set([...html.matchAll(/(?:src|href)="([^"]*\/_next\/static\/[^"]+)"/g)].map((m) => m[1])),
-];
+/** The scripts and styles a page names. Not those marked noModule, which are
+ *  for browsers that are too old to have a worker. */
+const assetsIn = (html) => {
+  const names = html.matchAll(/<[^>]*?(?:src|href)="([^"]*\/_next\/static\/[^"]+)"[^>]*>/g);
+  return [...new Set([...names].filter(([tag]) => !/ nomodule/i.test(tag)).map((m) => m[1]))];
+};
 
 /**
  * Saves a page, once the scripts and styles it names are saved. A page without
@@ -217,6 +219,9 @@ async function savePage(key, res) {
   );
   await save(PAGES, key, res);
 }
+
+/** Fetches a page to save it. */
+const keepPage = async (url) => savePage(pageKey(url), await fetchOk(url));
 
 const isPage = (res) =>
   worthKeeping(res) && (res.headers.get("Content-Type") ?? "").startsWith("text/html");
@@ -247,20 +252,29 @@ function navigate(request, patience = PATIENCE_MS) {
   return { answer, done: kept.catch(() => {}) };
 }
 
+/** The pages that are open as the worker arrives. The browser asked for them
+ *  before there was a worker to see it. */
+async function openPages() {
+  const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  return tabs
+    .filter(({ url }) => routeFor(url, { mode: "navigate" }) === "navigate")
+    .map(({ url }) => new URL(url).pathname);
+}
+
 /**
- * On the first visit: the map's own page and the offline page, with what they
- * are made of, and the data the map draws from. All of it but the villages is
- * already in the browser's own cache, so the reader does not pay for it twice.
- * Someone who has asked for less data does not get the villages either.
+ * On the first visit: the page the reader is on, the map's own page and the
+ * offline page, with what they are made of, and the data the map draws from.
+ * What the reader has seen of it is in the browser's own cache, so they do not
+ * pay for that twice. Someone who has asked for less data does not get the
+ * villages, which they have not.
  */
 async function precacheAll() {
+  const pages = new Set([HOME_URL, OFFLINE_URL, ...(await openPages())]);
   const data = await caches.open(DATA);
-  const page = async (url) => savePage(pageKey(url), await fetchOk(url));
   const files = self.navigator?.connection?.saveData ? MAP_DATA : [...MAP_DATA, VILLAGES];
   // Kept in part is better than not at all; the rest comes with use.
   await Promise.allSettled([
-    page(HOME_URL),
-    page(OFFLINE_URL),
+    ...[...pages].map(keepPage),
     ...files.map((url) => precache(data, url)),
   ]);
 }
