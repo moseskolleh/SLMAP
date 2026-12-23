@@ -1,0 +1,210 @@
+# Can the flood layer go live?
+
+**Status:** waiting for a decision by the project's owner. Checked on 23 December 2026.
+
+## The answer
+
+**Not as a flood map.** Kroo Bay, Susan's Bay, Culvert and Lumley have all been
+reported flooded since 2015, and the satellite record does not show it. Within 500 m of
+our points for them, and away from the shore, it reads the ground as dry in at least 98 of
+every 100 clear views. For none of the floods that we found is there a usable picture of
+the ground from the days after. As a flood map it would tell people there, wrongly, that
+they hardly ever flood.
+
+**We recommend publishing it under another name**, as a map of where water has been seen
+standing, with Freetown left blank (choice C [below](#the-choices)). If a warning is not
+enough for the other towns, do not publish it.
+
+What it does show is open ground that is under water for part of the time: river plains
+after the rains, but also shores that the tide covers and rice swamps. Most of that is in
+the districts by the coast.
+
+The record is Digital Earth Africa's
+[Water Observations from Space](methods/flood-frequency.md): pictures of the Landsat
+satellites, with each spot sorted into water, dry ground or could not tell. The layer
+says in what share of the *clear views* since 2015 a spot was water. A clear view is one
+without cloud, haze or shadow over the spot.
+
+## The four places
+
+The record was read for land within 500 m of each place and more than 100 m from
+permanent water, 2015 to 2025. A *pixel* is the smallest piece of ground that the
+satellite tells apart. Here it is 34 m by 26 m. Every report linked in the table was
+opened and read. The table holds the floods that we found, not all that there were.
+
+| Place | Reported floods | What the record shows | Do they agree? |
+|---|---|---|---|
+| **Kroo Bay** | Every year, say aid briefings of [2017](https://www.acaps.org/sites/acaps/files/products/files/20170816_acaps_start_briefing_note_sierra_leone_mudslides_and_floods.pdf) and [2019](https://www.acaps.org/fileadmin/Data_Product/Main_media/20190807_acaps_start_briefing_note_sierra_leone_flash_floods.pdf). With a date: [16 September 2015](https://floodlist.com/africa/sierra-leone-floods-in-freetown-leave-4-dead-many-homeless), "completely inundated"; [26 August 2017](https://www.thesierraleonetelegraph.com/breaking-news-heavy-rains-in-freetown-tonight/), families on rooftops; [2 August 2019](https://www.thesierraleonetelegraph.com/freetown-hit-by-massive-rainfall-is-another-deadly-mudslide-imminent/); [14 August 2022](https://www.thesierraleonetelegraph.com/torrential-rains-in-freetown/) (¹); [28 August 2022](https://sierraloaded.sl/news/mudslide-disaster-people-reported-dead/); [31 July 2025](https://sierraloaded.sl/local/flooding-kroo-bay-community-properties-damage/) | 541 of 564 pixels never wet. None wet more than 3 times in about 190 clear views | **No** |
+| **Susan's Bay** | Again and again in the rains, say residents in a report of 2026. With a date we have only two: [23 May 2026](https://sierraloaded.sl/local/rain-floods-susans-bay-gutter-overflows-homes/), after the years in the layer, and [28 August 2022](https://sierraloaded.sl/news/caritas-freetown-food-items-flood-victims-communities-freetown/), from a report of relief given to flood victims | 526 of 632 never wet. None more than 2 times in about 190 | **No**, but we know few dates |
+| **Culvert** (²) | [16 September 2015](https://www.thesierraleonetelegraph.com/then-it-was-war-and-pestilence-and-now-floods-which-way-sierra-leone/), in a government list; [August 2017](https://www.thesierraleonetelegraph.com/president-koroma-visits-flood-affected-areas-amid-calls-for-government-to-do-more-for-victims/), people in a shelter (³); [14 August 2022](https://www.thesierraleonetelegraph.com/torrential-rains-in-freetown/) (¹); [27 and 28 August 2022](https://sierraloaded.sl/news/freetown-cheshire-home-supports-flood-victims/), buildings destroyed | 698 of 737 never wet at our point, 504 of 563 at the other one. None more than 2 times in about 190 and 200 | **No** |
+| **Lumley** (⁴) | [16 September 2015](https://www.thesierraleonetelegraph.com/then-it-was-war-and-pestilence-and-now-floods-which-way-sierra-leone/), in the same list; [14 August 2017](https://www.acaps.org/sites/acaps/files/products/files/20170816_acaps_start_briefing_note_sierra_leone_mudslides_and_floods.pdf), the day of the Regent landslide, so perhaps mud as well as water; [26 August 2017](https://www.thesierraleonetelegraph.com/another-torrential-downpour-causes-havoc-and-destruction-in-freetown/), at a bridge 900 m from our point; [3 August 2026](https://sierraloaded.sl/news/ndma-three-dead-two-missing-300-houses-flood/), after the years in the layer, over 300 houses in the Portor community at Juba, the neighbourhood to the south (⁵) | 512 of 651 never wet at our point. None more than 3 times in about 170 | **No** |
+
+(¹) The mayor's statement says Sunday, which was 14 August.
+[FloodList](https://floodlist.com/africa/sierra-leone-floods-august-2022) says 17
+August.
+
+(²) **Our map may have Culvert in the wrong place.** Its position was entered by
+hand. A [paper of 2025](https://doi.org/10.4102/jamba.v17i1.1904) puts it about 3 km
+to the north-west, and a [local report](https://sierraloaded.sl/news/culvert-community-residents-demand/)
+puts it near Cline Town, which fits the paper.
+
+(³) The day, 14 August, is known to us only from quotations in search results.
+
+(⁴) **Our point for Lumley may not be where it floods.** It lies somewhere in the census
+section, and a quarter of the land around it is steep and has no value. OpenStreetMap puts
+Lumley 500 m to the south-west, near the creek, and the bridge beyond that. A little of the
+ground there reads wetter: 20 of 873 pixels and 23 of 762 were wet in more than 2% of
+their views, and one in 42%. But four fifths of the wet
+views of that ground come from about ten pixels by the creek, which were wet in every month
+of the year, on more than 100 days. That looks like standing water, and not like a flood.
+
+(⁵) Our point for Juba is about 1.5 km south of the one for Lumley. More than half of the
+land around it is steep and has no value, and of the rest 338 of 355 pixels were never wet.
+Where in Juba the Portor community is, we do not know. The flood is also in the
+[Sierra Leone Telegraph](https://www.thesierraleonetelegraph.com/three-dead-hundreds-displaced-as-severe-flooding-hits-freetown/).
+
+[![Map of Kroo Bay: nearly all the ground was never water in a clear picture](flood-check/kroo-bay.png)](flood-check/kroo-bay.png)
+
+*Kroo Bay in the record. Maps of [Susan's Bay](flood-check/susans-bay.png),
+[Culvert](flood-check/culvert.png) and [Lumley](flood-check/lumley.png), both at our
+map's position.*
+
+**The few wet views look like mistakes, not floods.** There are 404 at our four points, and
+77 to 88% of them are from November to January, after the rains. From June to October there
+are 8 at Kroo Bay, 3 at Susan's Bay, 10 at Culvert and 30 at Lumley, most of them from one
+day at each place.
+
+We looked at the colour pictures of eight days: the one with the most at each place, the one
+with the most in the rainy months at three of them, and one more. They hold 186 of the 404.
+On six of the days the "wet" ground lies in or beside the shadow of a cloud, and on the
+other two the whole picture is hazy. We saw no flood on any. That is one look, by eye. The
+days are 12 June 2015 and 22 January 2023 at Kroo Bay, 30
+November 2019 at Susan's Bay, 29 October 2019, 10 and 27 November 2022 at Culvert, and 5
+November 2016 and 27 June 2022 at Lumley.
+
+**The shore is a trap.** The darkest blue at Kroo Bay is a strip at the waterline, 27
+pixels. It was water in about half of its clear views in 2015 and 2016, and in about
+a tenth in 2024 and 2025. That fits land being made in the bay, which the aid briefing
+of 2019 has a map of. Susan's Bay has a smaller strip that does the same. The *land*
+within 100 m of the sea, which the table leaves out and where part of Kroo Bay stands, reads
+much like the rest: 51 of its 56 pixels were never wet, and none in more than 4.1% of its
+views.
+
+## Why it misses them
+
+**1. Cloud.** This is the main reason. In all 37 years from 1984 to 2020 together, a
+typical pixel there had 1 to 3 clear views in July and 1 to 4 in August. In January
+it had 32 to 34. From July to September of the layer's eleven years there are 136
+pictures. The layer leaves out 81 of them, which could not be laid on the map exactly,
+mostly because of cloud. Of the other 55, only 6 to 9 show at least half of a place, and on
+one of those, 22 July 2021, that is a cloud which the record took for dry ground. The
+pictures that were left out would hardly help: most of what they seem to show is cloud too,
+going by how bright it is. With all 136 there are 7 to 9 that show the ground.
+
+[![Bar charts of clear views by month: hardly any in July and August](flood-check/clear-views-by-month.png)](flood-check/clear-views-by-month.png)
+
+**2. There is no usable picture of the flooded ground from the days after.** From June to October there
+was one picture every seven or eight days. The table has 16 reported floods, counted place
+by place. We looked for pictures of the day and the four days after, also among those that
+the layer leaves out.
+
+- For 5 floods there was no picture.
+- For 9 there was one without a single clear pixel at the place. That is cloud again.
+- At the bridge near Lumley 19 of 722 pixels were clear, too few to say anything. Our own
+  point for Lumley, 900 m away, was more than half clear that day, two days after, and dry.
+- At Culvert the record has 731 of 734 pixels as clear and dry on 18 August 2022, four days
+  after the flood. **That is wrong.** The colour picture shows cloud over the whole place.
+  The layer leaves this picture out.
+
+[![The colour pictures of two days beside what the record made of them: cloud read as dry ground, and a cloud's shadow read as water](flood-check/mistakes.png)](flood-check/mistakes.png)
+
+So for none of the 16 can the record say whether there was water. It may also have been gone
+before the satellite came. How long it stayed is not known. After the flood of 2 August 2019
+a journalist wrote the next day that the water in the city had
+["now receded"](https://floodlist.com/africa/sierra-leone-flash-floods-freetown-august-2019).
+The aid briefing of 7 August said that it had still to recede, which "might take few days".
+
+The single pictures come on a slightly different grid, of 30 m by 30 m, so the same ground
+has a few pixels more or less here than in the table.
+
+**3. Size.** A pixel is wider than most lanes and drains, and roofs fill much of it.
+This is reasoning, not something we could test.
+
+## What the layer is good for
+
+It shows where water comes and goes on open ground. About 940 km², 1.3% of the country, was
+water in 5 to 50% of its clear views. Of that, 87% is in Kambia, Port Loko, Bonthe,
+Moyamba and Pujehun.
+
+[![Map of the country: water that comes and goes is along the coast and the lower rivers](flood-check/country.png)](flood-check/country.png)
+
+The clearest case is Gbondapi, on the plain of the lower Waanje. The pixels there
+that come and go were wet in 45 to 64% of clear views from August to November, and
+in 1 or 2% from January to June.
+
+Its limits outside Freetown:
+
+- **It cannot tell a flood from the tide or from swamp rice.** Nearly half (46%) of the
+  940 km² is within 1 km of the sea or of water joined to it.
+- **It is just as blind in July and August.** At the four places outside Freetown
+  where we counted, a pixel that comes and goes had on average fewer than two clear
+  views in eleven Julys, and the same in eleven Augusts.
+- **It misses swamps too.** Around Mabole, which we chose for its inland swamps from
+  general knowledge, no pixel within 3 km was wet in more than 1.8% of its views.
+- **It has not been checked against dated floods there.** We looked only for
+  Freetown's.
+
+## The choices
+
+| | What a reader would be told | What could go wrong |
+|---|---|---|
+| **A. Do not publish** | "Not built yet", as now | Nobody is misled, but nobody sees the 940 km² either |
+| **B. Publish it all, under another name**, with the limits beside it | "Where water has been seen standing. Towns read as dry whether they flood or not" | Kroo Bay still reads "never seen wet". A screenshot leaves the warning behind |
+| **C. The same, with Freetown left blank** | The same, and in the city: "Not known. Floods are reported here that the satellite did not see" | Every other town still reads as dry, and nobody has checked one. A screenshot leaves that warning behind too |
+| **D. Wait for the radar layer** (Sentinel-1, [ROADMAP](../ROADMAP.md) 3.2 to 3.7) | "Not built yet", for as long as it takes | It needs an Earth Engine account, and its program has never been run there. Radar sees through cloud, but it [often misses water between buildings](methods/flood-frequency.md) and also passes only every few days, so it may not show these four places either |
+
+**We recommend C.** It takes away the zero that we know to be false, over the city
+(Western Area Urban). **It leaves the same zero over towns that nobody checked**: Bo,
+Kenema, and Regent and Goderich just outside the city. Those are likely to be false too,
+for the same reasons. If a warning beside the map is not enough for that, choose A.
+
+Leaving out all built-up ground, in every town, would be better than C. It needs another
+map to say where that ground is, and we have not chosen or checked one. D can follow, for
+the countryside in the rains.
+
+"Flood" should then be in neither the name nor the legend. Words that could stand
+beside it:
+
+> **Where water has been seen standing.** How often this ground was water in a clear
+> satellite picture, 2015 to 2025. In July and August there is hardly ever a clear
+> picture, so floods that last hours, and floods in towns, are mostly missing. "Never
+> seen wet" does not mean that it does not flood.
+
+Still to do for C: leave the city out in `pipeline/flood/frequency.py`, change the
+name and the words in `data/manifest.json`, have a Krio speaker write the Krio, and
+finish [the methods page](methods/flood-frequency.md).
+
+**"People in the flood zone" is built on this layer and stays blocked, whatever is
+chosen:** it counts people where water was seen in more than 20% of views, and at our
+four points a single pixel of land passes that, on the shore of Susan's Bay.
+
+## How to repeat the check
+
+```
+python3 pipeline/flood/check_places.py --figures docs/flood-check
+```
+
+That prints the counts on this page and draws the pictures again. It needs what the
+pipeline needs, matplotlib, about 3 GB of memory and 1.5 GB of downloads. The first run
+takes about half an hour, later ones about six minutes.
+
+- The counts are of the pixels of Digital Earth Africa's yearly summaries. A pixel of the map is the mean of up to
+  four of them, so less of the map reads exactly zero: 59% around our point for Lumley
+  where the pixels say 79%. For the country it is 87.5%, which `frequency.py` prints when
+  it makes the map, against 92.3%.
+- Counting the single pictures ourselves gives the same number of clear views as the
+  yearly summaries for 88 to 97% of the pixels, but in 2022 for 48%. We do not know why.
+
+**What would settle more:** a list of floods with dates and places from the National
+Disaster Management Agency, and somebody who knows Culvert and Lumley to put them on the
+map.

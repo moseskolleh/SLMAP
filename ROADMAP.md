@@ -726,7 +726,16 @@ data. Derive the end date from the run date.
 step exists. Add it to the pipeline and install `tippecanoe` and the PMTiles
 CLI in the workflow (`requirements.txt` notes they are not pip-installable).
 
-### 3.7 ⛔ Validate before publishing
+### 3.7 ⛔ Validate before publishing ◐
+
+> **Checked, and it does not pass.** [`docs/flood-check.md`](docs/flood-check.md): the
+> satellite record of 2015 to 2025 does not show the floods of any of the four places.
+> In the days after each one that we found, the ground was under cloud or no picture was
+> taken. The record does show open ground that is under water for part of the time: river
+> plains, but also tidal shore and rice swamps. **Waiting for the owner:** whether that
+> much goes on the map, and under what name. Until then the layer stays `pending`. **Not
+> done:** NDMA's own list of floods.
+
 The bar set by the methods doc: compare against known August inundation in
 **Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017
 and later events. Report agreement *and* disagreement.
@@ -850,7 +859,7 @@ write it down, and handle the remainder explicitly.
 > divisor to blow it up. Digital Earth Africa's own baseline of 1984 to 2020 was
 > tried first and left: they advise against it where it has fewer than 30 clear
 > views, which in November is nine tenths of the country. The methods page has the
-> comparison. **Known gap:** nine years are few, and the recent ones come out
+> comparison. **Known gap:** the years are few, and the recent ones come out
 > greener, whether from the plants or from the way it is measured.
 
 `NDVI_BASELINE_YEARS = (2019, 2024)` with `NDVI_MIN_BASELINE_OBS = 3`. Three
@@ -872,7 +881,7 @@ No workflow exists. Also handles 6.4's freshness.
 
 ### 6.4 🔧 Serve as COG, not PMTiles ✅
 
-> **Decided the other way.** It is raster PMTiles like the rest. Drawing 36 MB
+> **Decided the other way.** It is raster PMTiles like the rest. Drawing 34 MB
 > again once a month takes a minute, and a second way to draw would have to be
 > downloaded by every reader.
 
@@ -1005,7 +1014,7 @@ item.** Budget for paid review, credit the reviewer.
 
 `LayerPanel.tsx` falls back to `l.title.en` when a Krio string is missing, but
 `Legend.tsx` renders `layer.unit` — "% of observations", "metres above
-drainage", "NDVI z-score" — untranslated in both languages. Units need Krio
+drainage", "NDVI" — untranslated in both languages. Units need Krio
 too, and they are the hardest strings to get right.
 
 ### 9.3 🔧 Design for the actual network ◐

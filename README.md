@@ -201,6 +201,7 @@ Verified by running it, not by reading it:
 | Vegetation health | ✅ the greenness of the newest month that cloud left enough of, against the same month in earlier years since 2017, at 90 m, from Digital Earth Africa — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
 | Low ground | ✅ height above the nearest stream at 30 m, from FABDEM, **not for commercial use** — [`docs/methods/terrain-susceptibility.md`](docs/methods/terrain-susceptibility.md) |
 | `site_layers.py` | ✅ makes those two in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
+| `flood/frequency.py` | ⛔ makes the layer from Digital Earth Africa's water record, and nothing runs it: checked against four places in Freetown, the record does not show their floods — [`docs/flood-check.md`](docs/flood-check.md) |
 | `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |

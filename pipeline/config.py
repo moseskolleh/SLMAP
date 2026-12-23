@@ -61,7 +61,8 @@ S1_WATER_THRESHOLD_DB = -16.0
 # Sentinel-1 ARD framework, Mullissa et al. (2021), Remote Sensing 13(10):1954.
 S1_EDGE_MIN_ANGLE = 30.63993
 S1_EDGE_MAX_ANGLE = 45.23993
-# Frequency above which a pixel counts as "flood zone" for exposure.
+# Frequency above which a pixel counts as "flood zone" for exposure. A fraction,
+# as flood/wofs.py writes it. The band of flood/frequency.py is percent.
 EXPOSURE_THRESHOLD = 0.20
 # Publish sensitivity at these alternates so readers can weigh the headline.
 EXPOSURE_SENSITIVITY = (0.10, 0.30)

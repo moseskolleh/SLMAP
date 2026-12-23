@@ -40,7 +40,7 @@ class FakeStore:
         """In the bucket it is a digest of the file. Here it is when it was made."""
         return {product.key(tile, period, band): self.processed(product, tile, period)
                 for period in self.periods(product, tile)
-                for band in ("ndvi_mean", "clear_count")}
+                for band in ("ndvi_mean", "clear_count", "count_wet", "count_clear")}
 
     def fetch(self, key, to):
         self.fetched.append(key)

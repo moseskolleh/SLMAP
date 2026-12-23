@@ -10,6 +10,8 @@ pip install -r pipeline/requirements.txt
 | Script | Does | State |
 |---|---|---|
 | `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
+| `flood/frequency.py` | how often each spot was water in a clear picture, from Digital Earth Africa | works, and is **not used**: see [`docs/flood-check.md`](../docs/flood-check.md) |
+| `flood/check_places.py` | what that record shows at four places that are known to flood | **works**, needs matplotlib too |
 | `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
 | `vegetation/anomaly.py` | is it greener or browner than in the same month of recent years, from Digital Earth Africa | **works**, needs numpy and rasterio |
 | `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |

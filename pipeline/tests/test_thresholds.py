@@ -92,13 +92,12 @@ THRESHOLDS: list[Threshold] = [
         pending=True,
         note="How much of a zoomed-out tile pixel must be observed for it to be drawn.",
     ),
-    # The water record from Landsat, which is being checked (docs/flood-check.md).
-    # The layer goes out only once its methods page is written, with these in it.
+    # The water record from Landsat. It is not on the map (docs/flood-check.md).
     Threshold("WOFS_MIN_CLEAR_VIEWS", "flood-frequency",
-              lambda v: f"{v} clear views", pending=True),
+              lambda v: f"fewer than {v} clear views"),
     Threshold("WOFS_PERMANENT_WATER", "flood-frequency",
-              lambda v: f"{v:.0%} of its clear views", pending=True),
-    Threshold("WOFS_PIXEL_M", "flood-frequency", lambda v: f"{v} m", pending=True),
+              lambda v: f"{v:.0%} of its clear views"),
+    Threshold("WOFS_PIXEL_M", "flood-frequency", lambda v: f"a drawn pixel is {v} m"),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(

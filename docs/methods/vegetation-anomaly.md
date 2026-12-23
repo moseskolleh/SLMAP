@@ -132,13 +132,13 @@ reason to go and look, and not a finding.
 
 **Small differences say nothing.** What is usual comes from a few years, and those
 years differ. Drawing them again at random moves it by about 0.03 in November and in
-April, and by 0.05 where a pixel has only five. So a difference of less than about 0.05
+April and 0.02 in January, and by 0.05 where a pixel has only five. So a difference of less than about 0.05
 may be nothing, and that is three fifths of the country in November 2026. The colours
 are pale up to there for that reason.
 
 **One strong pixel says little either.** Years differ from each other a good deal, with
-nothing the matter. This is how much of the country was far from usual, in the two
-months of 2026 and in each year since 2017 when it is set against all the others:
+nothing the matter. This is how much of the country was far from usual, in three
+months of 2026 and in every year since 2017 when each is set against all the others:
 
 | | More than 0.05 from usual | More than 0.10 | More than 0.15 |
 |---|---|---|---|
@@ -146,9 +146,11 @@ months of 2026 and in each year since 2017 when it is set against all the others
 | November 2026 | 39% | 10% | 2% |
 | April, all the years | 52% | 23% | 10% |
 | April 2026 | 58% | 22% | 7% |
+| January, all the years | 41% | 11% | 3% |
+| January 2026 | 39% | 8% | 2% |
 
 So look for a patch, and not for a pixel. That goes most of all for April, which differs
-more from year to year, and is the map that stands through the rains.
+the most of the three from year to year, and is the map that stands through the rains.
 
 **Few clear views.** These are the pixels of November 2026, over the
 whole country, by the number of clear views each had in the month. Rivers are left
