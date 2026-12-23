@@ -12,25 +12,39 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "basemap": "python3 ../../pipeline/basemap/cut_basemap.py --out public/sierra-leone-basemap.pmtiles",
+    "krio-sheet": "vitest run tests/krio-sheet.test.ts --update"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.0.0",
     "ajv": "^8.20.0",
-    "maplibre-gl": "^5.0.0",
-    "next": "^15.1.0",
+    "maplibre-gl": "^5.24.2",
+    "next": "^15.5.31",
     "pmtiles": "^4.1.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "^1.66.1",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-server": "^3.0.4",
+    "@types/topojson-specification": "^1.0.5",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.25",
+    "eslint-config-next": "^15.5.31",
     "typescript": "^5.7.0",
     "vitest": "^5.0.1"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

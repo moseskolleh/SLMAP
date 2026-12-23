@@ -20,9 +20,9 @@ compute-light, so **Vercel serves the app and must never serve the data**.
   fetched once, when the site is built, and new data needs a rebuild. See
   [`hosting.md`](hosting.md#github-pages).
 
-A layer whose `status` is `pending` renders in the panel greyed out with its
-methods link live. That way the site is honest about what isn't built yet
-instead of hiding it.
+A layer whose `status` is `pending` is in the panel as words, marked "Not built
+yet", with its methods link live. That way the site is honest about what isn't
+built yet instead of hiding it.
 
 ## Where compute happens
 
@@ -31,6 +31,7 @@ instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
+| Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |
 | Tile serving | Cloudflare R2 + PMTiles | Range requests, no tile server, $0 egress |
@@ -51,27 +52,38 @@ A PMTiles read is an HTTP Range request, and the response is `206 Partial
 Content`. **The Cache API refuses to store a 206** — `Cache.put` rejects it
 outright. Tiles do not cache cleanly in a service worker; they need a byte-range
 key and a reconstructed 200, which is possible but is not what "cleanly" means.
-On top of that, the basemap is currently a cross-origin public demo bucket, so
-the response is opaque: its status cannot be read and caching it can pin a
-failure in place with nothing able to detect it.
 
-`apps/web/public/sw.js` therefore caches the half that is genuinely cacheable,
-and says so:
+So there are two halves. `apps/web/public/sw.js` keeps what is fetched whole:
 
 | What | Strategy |
 |---|---|
-| App shell — HTML, JS, CSS, fonts | stale-while-revalidate |
-| `/api/manifest` | stale-while-revalidate |
-| `/api/boundaries/*` | stale-while-revalidate; they change on a deploy |
-| Page navigations | network-first, falling back to `/offline` |
-| Anything cross-origin, any range request, anything not a GET | passed straight through |
+| The map screen, with its scripts, styles, district outlines and places | fetched and kept on the first visit, whatever page that is |
+| Scripts and styles | from the device: their names change when they do |
+| `/api/manifest`, outlines, places | from the device at once, and refreshed behind |
+| Pages | the network, then the copy from last time, then `/offline` |
+| Downloads | not touched: whoever takes a file away wants today's |
+| Any other site, any range request, anything but a GET | passed straight through |
 
-So the interface, the layer list and the district boundaries survive a tunnel.
-The basemap tiles do not, and `/offline` tells the reader that rather than
-leaving them to work it out from a blank map. Revisit range caching once ROADMAP
-2.1 and 2.2 put a Sierra Leone basemap on our own domain with CORS configured —
-at that point the response is readable and a range-keyed cache becomes worth
-writing.
+The page itself keeps the background map, in `apps/web/src/lib/tiles.ts`. It has
+the bytes in hand, on a first visit too, when there is no worker yet. Each part
+is stored as an answer of its own, under its byte range, with the ETag of the
+file it came from:
+
+- A part that is kept is not asked for again. Only the start of the file is, on
+  every visit and behind the kept one, to see whether the ETag is still the same.
+  When it is not, all that was kept goes: a part is of no use with the index of
+  another file.
+- Five hundred parts stay, about ten megabytes, and make room in the order in
+  which they were last used.
+- The two tiles that show the whole country are read on the first visit,
+  whatever was opened, unless the reader has asked to save data. Where a closer
+  tile was never seen, the map draws from those.
+
+So after one visit the map opens with no connection at all: districts, towns,
+search, every page already read, and the background as far as it was looked at.
+None of this is done for a map in somebody else's page, or for data layers, of
+which there are none yet: whether last month's flood map may be shown without a
+connection, and how it should say so, is to be decided with the first of them.
 
 Rasters that never change (terrain, historical flood frequency) get pre-rendered
 to raster PMTiles. Rasters that update (vegetation anomaly) stay as COGs and are
@@ -82,13 +94,24 @@ read directly by the client.
 Every view is addressable:
 
 ```
-/?place=kroo-bay&layer=flood-frequency&t=2025-08&z=14
+/?unit=SL0206
+/?place=kroo-bay&layer=flood-frequency&lang=kri
+/?adm=adm1&lng=-12.21&lat=8.37&z=9
 ```
 
 This is not a nicety. It is the distribution mechanism — a journalist shares a
-link to the exact place they are writing about, and `/api/og` renders a map card
-for the unfurl. Shares are also the impact evidence a funder will ask for, so
-instrument them from day one.
+link to the exact place they are writing about. A link carries a position only
+when the reader has moved the map; otherwise the place or the district is
+framed for whatever screen opens it. `apps/web/src/lib/url-state.ts` has the
+parameters. A time (`&t=2025-08`) is to come with the before/after slider.
+
+Every page has a card for the unfurl, with the country drawn on it, made when
+the site is built: `/og/home.png` and one for each district. Those are files, so
+GitHub Pages can serve them. On a server, `/api/og?place=kroo-bay` draws one for
+any place.
+
+Shares are also the impact evidence a funder will ask for, so instrument them
+from day one.
 
 ## What to build in what order
 

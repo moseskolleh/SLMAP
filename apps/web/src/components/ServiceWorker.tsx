@@ -4,6 +4,35 @@ import { useEffect } from "react";
 import { withBase } from "@/lib/base-path";
 
 /**
+ * Tells the worker what this page has loaded, so that it can keep it: on a
+ * first visit everything arrives before the worker is there to see it, and
+ * when a new version of the worker takes over it starts with nothing. So the
+ * whole list goes to each worker that takes charge of the page, and again
+ * when it has grown. What of it is worth keeping is the worker's business.
+ * Returns the function that stops it.
+ */
+function reportLoaded(): () => void {
+  const site = window.location.origin + withBase("/");
+  const loaded = new Set<string>();
+  const send = () => {
+    if (loaded.size) navigator.serviceWorker.controller?.postMessage({ keep: [...loaded] });
+  };
+  const observer = new PerformanceObserver((list) => {
+    for (const { name } of list.getEntries()) {
+      if (name.startsWith(site)) loaded.add(name);
+    }
+    send();
+  });
+  // `buffered` is what was loaded before anyone was watching.
+  observer.observe({ type: "resource", buffered: true });
+  navigator.serviceWorker.addEventListener("controllerchange", send);
+  return () => {
+    observer.disconnect();
+    navigator.serviceWorker.removeEventListener("controllerchange", send);
+  };
+}
+
+/**
  * Registers the service worker. ROADMAP 2.7.
  *
  * Deliberately after load: on the connection this is built for, competing with
@@ -21,6 +50,9 @@ export default function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
     if (!("serviceWorker" in navigator)) return;
+    // In a frame, the browser keeps a separate copy of everything for each
+    // site that shows one. Nobody opens an article to have that.
+    if (window.self !== window.top) return;
 
     const register = () => {
       navigator.serviceWorker.register(withBase("/sw.js")).catch((e: unknown) => {
@@ -30,11 +62,13 @@ export default function ServiceWorker() {
       });
     };
 
+    const stop = reportLoaded();
     if (document.readyState === "complete") register();
-    else {
-      window.addEventListener("load", register);
-      return () => window.removeEventListener("load", register);
-    }
+    else window.addEventListener("load", register);
+    return () => {
+      stop();
+      window.removeEventListener("load", register);
+    };
   }, []);
 
   return null;

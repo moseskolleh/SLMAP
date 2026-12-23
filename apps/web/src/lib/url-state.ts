@@ -1,13 +1,18 @@
 /**
  * Every view is addressable:
- *   /?place=kroo-bay&layer=flood-frequency&z=14&lang=kri
+ *   /?place=kroo-bay&layer=flood-frequency&lang=kri
+ *   /?lng=-13.2417&lat=8.4878&z=15&unit=SL0402
  *
  * This is the distribution mechanism, not a nicety. A reporter shares a link to
- * the exact place they're writing about and /api/og renders the map card for
- * the unfurl. Shares are also the impact evidence a funder will ask for, so
- * instrument them from the first commit.
+ * the exact place they're writing about. Shares are also the impact evidence a
+ * funder will ask for, so instrument them from the first commit.
+ *
+ * A link may be typed by hand, cut short by a messaging app or written years
+ * ago. Anything in it that makes no sense is dropped, and the rest is used.
  */
 import type { Lang } from "./i18n";
+import { inBounds, type Bounds } from "./geo";
+import { bundledManifest } from "./manifest";
 
 /** The three levels of Sierra Leone's administrative structure, or none. */
 export type AdminLevelId = "adm1" | "adm2" | "adm3";
@@ -43,37 +48,79 @@ export const DEFAULT_VIEW: ViewState = {
   lang: "en",
 };
 
+/** The country, as the map frames it when a link says nothing else. */
+export const COUNTRY: Bounds = bundledManifest.basemap.bounds;
+
+/** How far past the border the map can be dragged, in degrees. */
+const MARGIN = 1.5;
+export const PAN_BOUNDS: Bounds = [
+  COUNTRY[0] - MARGIN,
+  COUNTRY[1] - MARGIN,
+  COUNTRY[2] + MARGIN,
+  COUNTRY[3] + MARGIN,
+];
+
+/** The map's zoom range. MapView repeats the lower one, where
+ *  pipeline/tests/test_config_contract.py checks it against the tiles. */
+export const ZOOM_RANGE = { min: 6, max: 17 } as const;
+
+/** A finite number from the query string, or null. `Number("")` is 0, which
+ *  once put readers of `?lng=` in the Gulf of Guinea. */
+function numberIn(sp: URLSearchParams, key: string): number | null {
+  const raw = sp.get(key);
+  if (raw === null || raw.trim() === "") return null;
+  const v = Number(raw);
+  return Number.isFinite(v) ? v : null;
+}
+
+const clampZoom = (z: number) => Math.min(ZOOM_RANGE.max, Math.max(ZOOM_RANGE.min, z));
+
+/**
+ * The position a link names, or null when it does not name one on this map.
+ *
+ * Both coordinates, or neither: half a position is not a place. One outside
+ * the map is ignored rather than pulled to the nearest edge, which would open
+ * on a stretch of sea. `?lat=100` used to be passed on as it was, and took the
+ * whole page down.
+ */
+export function parsePosition(
+  sp: URLSearchParams,
+): Pick<ViewState, "lng" | "lat" | "zoom"> | null {
+  const [lng, lat, z] = [numberIn(sp, "lng"), numberIn(sp, "lat"), numberIn(sp, "z")];
+  if (lng === null || lat === null || !inBounds([lng, lat], PAN_BOUNDS)) return null;
+  return { lng, lat, zoom: clampZoom(z ?? DEFAULT_VIEW.zoom) };
+}
+
 export function parseView(sp: URLSearchParams): ViewState {
-  const num = (k: string, d: number) => {
-    const raw = sp.get(k);
-    // `Number("")` is 0, and 0 is finite — so `?lng=` used to put the reader at
-    // 0°N 0°E, in the Gulf of Guinea, several hundred kilometres outside the
-    // map's own bounds. An empty or blank value is a missing value.
-    if (raw === null || raw.trim() === "") return d;
-    const v = Number(raw);
-    return Number.isFinite(v) ? v : d;
-  };
   const lang = sp.get("lang");
   const admin = sp.get("adm");
+  const { lng, lat, zoom } = parsePosition(sp) ?? DEFAULT_VIEW;
   return {
-    lng: num("lng", DEFAULT_VIEW.lng),
-    lat: num("lat", DEFAULT_VIEW.lat),
-    zoom: num("z", DEFAULT_VIEW.zoom),
-    layer: sp.get("layer"),
-    place: sp.get("place"),
+    lng,
+    lat,
+    zoom,
+    layer: sp.get("layer") || null,
+    place: sp.get("place") || null,
     // "none" is how a share says "I turned the boundaries off" — distinct from
     // the parameter being absent, which means "use the default".
     admin: admin === null ? DEFAULT_VIEW.admin : isAdminLevel(admin) ? admin : null,
-    unit: sp.get("unit"),
+    unit: sp.get("unit") || null,
     lang: lang === "kri" ? "kri" : "en",
   };
 }
 
-export function serialiseView(v: ViewState): string {
+/**
+ * The query string for a view. Leave the position out when the reader has not
+ * chosen one: `?unit=SL0206` then opens on Falaba framed for whatever screen
+ * it is opened on, not at a zoom that suited the sender's.
+ */
+export function serialiseView(v: ViewState, { position = true } = {}): string {
   const sp = new URLSearchParams();
-  sp.set("lng", v.lng.toFixed(4));
-  sp.set("lat", v.lat.toFixed(4));
-  sp.set("z", v.zoom.toFixed(1));
+  if (position) {
+    sp.set("lng", v.lng.toFixed(4));
+    sp.set("lat", v.lat.toFixed(4));
+    sp.set("z", v.zoom.toFixed(1));
+  }
   if (v.layer) sp.set("layer", v.layer);
   if (v.place) sp.set("place", v.place);
   if (v.admin !== DEFAULT_VIEW.admin) sp.set("adm", v.admin ?? "none");
@@ -82,7 +129,8 @@ export function serialiseView(v: ViewState): string {
   return sp.toString();
 }
 
-export function shareUrl(v: ViewState, origin?: string): string {
-  const base = origin ?? process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  return `${base}/?${serialiseView(v)}`;
+/** The address of a view on the map. For the pages that link into it. */
+export function mapLink(v: Partial<ViewState>): string {
+  const query = serialiseView({ ...DEFAULT_VIEW, ...v }, { position: v.lng !== undefined });
+  return query ? `/?${query}` : "/";
 }

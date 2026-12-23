@@ -25,8 +25,8 @@ export type Localised = Record<Lang, string>;
 
 /** A file behind a layer that a reader can download (ROADMAP 7.4). Written
  *  by publish.py only beside the tiles in `url` it was published with, and
- *  carrying its licence and citation in its own metadata. Nothing renders
- *  these yet. */
+ *  carrying its licence and citation in its own metadata. The data page lists
+ *  them once the layer is ready. */
 export interface LayerDownload {
   /** Resolved against `cdn` with `cdnUrl`, like the layer's url. */
   url: string;
@@ -51,8 +51,8 @@ export interface Layer {
   domain?: [number, number];
   palette?: string;
   updated: string | null;
-  /** `pending` layers render greyed out with a live methods link. The site is
-   *  honest about what isn't built instead of hiding it. */
+  /** `pending` layers are marked as not built yet, with a live methods link.
+   *  The site is honest about what isn't built instead of hiding it. */
   status: "ready" | "pending" | "retired";
   citation: string | null;
   downloads?: LayerDownload[];
@@ -163,25 +163,22 @@ export function cdnUrl(m: Manifest, path: string | null): string | null {
   return `${base.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 }
 
-/** The Protomaps public demo bucket: a whole-planet file with no availability
- *  guarantee. Fine for a first boot, unacceptable in production — ROADMAP 2.1. */
-export const DEMO_BASEMAP = "https://demo-bucket.protomaps.com/v4.pmtiles";
-
 /**
- * Basemap source. Falls back to the demo bucket so a fresh clone shows a live
- * map of Sierra Leone with no cloud account configured.
+ * Where the background map is, or null when there is none.
+ *
+ * `npm run basemap` cuts one out of the world's and puts it in public/, and a
+ * build that finds it there names it here: see next.config.mjs. A build that
+ * does not takes the published one, once the manifest names a real bucket.
+ * Failing both, the app draws the country, its districts and its towns by
+ * itself. It used to turn to a demo file of Protomaps, and the day that was
+ * taken down the whole map went grey. ROADMAP 2.1.
  */
-export function basemapUrl(m: Manifest): string {
+export function basemapUrl(m: Manifest): string | null {
   const configured = process.env.NEXT_PUBLIC_BASEMAP_URL;
   if (configured) return configured;
   const published = cdnUrl(m, m.basemap.url);
-  if (published && !published.startsWith("https://data.example.org")) return published;
-  return DEMO_BASEMAP;
+  return published?.startsWith("https://data.example.org") ? null : published;
 }
-
-/** True when the app is drawing the Protomaps demo planet rather than our own
- *  Sierra Leone extract. Callers log this loudly — ROADMAP 2.3. */
-export const usingDemoBasemap = (m: Manifest) => basemapUrl(m) === DEMO_BASEMAP;
 
 /**
  * True when the boundary set as a whole cannot be trusted: the manifest says

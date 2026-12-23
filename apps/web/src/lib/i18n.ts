@@ -2,11 +2,16 @@
  * English and Krio.
  *
  * ⚠️  EVERY KRIO STRING BELOW IS MACHINE-DRAFTED AND UNREVIEWED, including the
- *     ones added since. It is placeholder text.
+ *     ones added since. It is placeholder text, and `krioDraft` says so on
+ *     screen to anyone who switches to Krio.
  * Get a native speaker to correct every string below before this goes in front
  * of anyone. Shipping broken Krio to a Sierra Leonean audience would undercut
  * the entire premise of the project — a public tool that doesn't speak the
  * language most people actually use is just another expat dashboard.
+ * docs/krio-review.md is the sheet to give a reviewer; `npm run krio-sheet`
+ * writes it from this file.
+ *
+ * `{name}` in a string is filled in by the third argument to `tr`.
  */
 export type Lang = "en" | "kri";
 
@@ -21,15 +26,57 @@ export const t = {
     en: "Open environmental evidence for Sierra Leone",
     kri: "Opin infɔmeshɔn bɔt di land ɛn wata na Salone",
   },
-  searchPlaceholder: {
-    en: "Search a place — Kroo Bay, Bo, Lumley…",
-    kri: "Luk fɔ wan ples — Kroo Bay, Bo, Lumley…",
+  language: { en: "Language", kri: "Langwej" },
+  krioDraft: {
+    en: "The Krio on this site was drafted by a machine and has not been checked by a Krio speaker. If something reads wrong, please tell us.",
+    kri: "Na mashin rayt di Krio na dis sayt, ɛn nɔbɔdi we de tɔk Krio nɔ chɛk am yet. If sɔntin nɔ rayt, duya tɛl wi.",
   },
+  krioCorrect: { en: "Correct the Krio", kri: "Kɔrɛkt di Krio" },
+
+  // --- search ------------------------------------------------------------
+  searchLabel: { en: "Search for a place", kri: "Luk fɔ wan ples" },
+  searchPlaceholder: {
+    en: "Town, village or district",
+    kri: "Tɔŋ, vilej ɔ distrikt",
+  },
+  searchResults: { en: "Places found", kri: "Di ples dɛn we wi si" },
+  searchNone: {
+    en: "Nothing called “{q}” is in the list. Try another spelling, or the nearest town.",
+    kri: "Natin nɔ de we nem “{q}”. Tray ɔda we fɔ rayt am, ɔ di tɔŋ we de nia.",
+  },
+  searchSimilar: {
+    en: "Nothing is called “{q}”. These names are close to it.",
+    kri: "Natin nɔ de we nem “{q}”. Dɛn nem ya de nia am.",
+  },
+  searchMore: {
+    en: "{n} more. Type more of the name, or the district after it.",
+    kri: "{n} mɔ de. Rayt mɔ pan di nem, ɔ put di distrikt biɛn am.",
+  },
+  searchLoading: { en: "Loading the villages…", kri: "Di vilej dɛn de kam…" },
+  searchFailed: {
+    en: "The villages could not be loaded, so only towns and districts are listed.",
+    kri: "Di vilej dɛn nɔ ebul fɔ kam. Na tɔŋ ɛn distrikt nɔmɔ de ya.",
+  },
+  kmFrom: { en: "{km} km from {town}", kri: "{km} km frɔm {town}" },
+  city: { en: "City", kri: "Siti" },
+  town: { en: "Town", kri: "Tɔŋ" },
+  neighbourhood: { en: "Neighbourhood", kri: "Eria" },
+  village: { en: "Village", kri: "Vilej" },
+  hamlet: { en: "Hamlet", kri: "Smɔl vilej" },
+  inDistrict: { en: "{name} District", kri: "{name} Distrikt" },
+  approximate: {
+    en: "This position is approximate. No source we have gives one for this place.",
+    kri: "Dis ples nɔ mak kɔrɛkt. Wi nɔ gɛt buk we de tɛl wi usai i de fɔ tru.",
+  },
+
+  // --- layers ------------------------------------------------------------
   layers: { en: "Layers", kri: "Di map dɛn" },
+  layersPending: {
+    en: "None of these is published yet. Each page says how the layer will be made and where it can be wrong.",
+    kri: "Wi nɔ pul ɛni wan pan dɛn yet. Ɛvri pej de tɛl aw wi go mek am, ɛn usai i kin mek mistek.",
+  },
   methods: { en: "How this was made", kri: "Aw wi mek dis" },
-  download: { en: "Download the data", kri: "Pul di data" },
-  share: { en: "Copy link", kri: "Kɔpi di link" },
-  copied: { en: "Link copied", kri: "Di link dɔn kɔpi" },
+  methodsPending: { en: "How it will be made", kri: "Aw wi go mek am" },
   comingSoon: { en: "Not built yet", kri: "Nɔ dɔn bil yet" },
   noDataTitle: { en: "No observation", kri: "Wi nɔ si natin" },
   noDataBody: {
@@ -40,8 +87,6 @@ export const t = {
     en: "This shows what satellites have observed. It is not a forecast and not a flood model.",
     kri: "Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel.",
   },
-  attribution: { en: "Sources & licence", kri: "Usai di data kɔmɔt" },
-  explore: { en: "Explore the data", kri: "Luk di data" },
 
   // --- administrative boundaries (ROADMAP 2.4) ---------------------------
   boundaries: { en: "Boundaries", kri: "Di badas dɛn" },
@@ -49,10 +94,9 @@ export const t = {
   adm1: { en: "Province", kri: "Provins" },
   adm2: { en: "District", kri: "Distrikt" },
   adm3: { en: "Chiefdom", kri: "Chifdɔm" },
-  selectPrompt: {
-    en: "Tap an area on the map to see what is published for it.",
-    kri: "Tɔch wan ples na di map fɔ si wetin de fɔ am.",
-  },
+  goToDistrict: { en: "Go to a district", kri: "Go na wan distrikt" },
+  chooseDistrict: { en: "Choose a district", kri: "Pik wan distrikt" },
+  aboutDistrict: { en: "About this district", kri: "Bɔt dis distrikt" },
   noStats: {
     en: "No figure is published for this area yet. Every layer is still being built.",
     kri: "Wi nɔ pul no nɔmba yet fɔ dis ples. Wi de bil ɔl di map dɛn stil.",
@@ -62,10 +106,101 @@ export const t = {
     kri: "Dɛn badas ya nɔ rayt igen. Dɛn de ya jɔs fɔ ɛp yu si usai yu de. Nɔ rɛpɔt no nɔmba pan dɛn.",
   },
   close: { en: "Close", kri: "Klos" },
+
+  // --- the map -----------------------------------------------------------
+  mapLabel: {
+    en: "Map of Sierra Leone. Use the arrow keys to move it and plus and minus to zoom.",
+    kri: "Map fɔ Salone. Yuz di aro ki dɛn fɔ muv am, ɛn plɔs ɛn maynɔs fɔ mek am big ɔ smɔl.",
+  },
+  zoomIn: { en: "Zoom in", kri: "Mek am big" },
+  zoomOut: { en: "Zoom out", kri: "Mek am smɔl" },
+  findMe: { en: "Show where I am", kri: "Sho usai a de" },
+  wholeCountry: { en: "Show the whole country", kri: "Sho di ol kɔntri" },
+  noMap: {
+    en: "This browser cannot draw the map. The district pages and the downloads work without it.",
+    kri: "Dis brawza nɔ ebul fɔ drɔ di map. Di distrikt pej dɛn ɛn di data stil de wok.",
+  },
+  mapFailed: {
+    en: "The map could not be loaded.",
+    kri: "Di map nɔ ebul fɔ kam.",
+  },
+  basemapFailed: {
+    en: "The background map is not loading. Districts, towns and search still work.",
+    kri: "Di map we de biɛn nɔ de kam. Di distrikt dɛn, di tɔŋ dɛn ɛn di sach stil de wok.",
+  },
+  layerFailed: {
+    en: "This layer could not be loaded.",
+    kri: "Dis map nɔ ebul fɔ kam.",
+  },
+  outlinesFailed: {
+    en: "The boundaries could not be loaded.",
+    kri: "Di badas dɛn nɔ ebul fɔ kam.",
+  },
+  tryAgain: { en: "Try again", kri: "Tray bak" },
+  offline: {
+    en: "You are offline. This is what was saved on this device.",
+    kri: "Yu nɔ de na intanɛt. Na dis bin sev na dis fon.",
+  },
+  unknownInLink: {
+    en: "The link you opened names “{what}”, which is not on this map.",
+    kri: "Di link we yu opin kɔl “{what}”, bɔt i nɔ de na dis map.",
+  },
+
+  placeFailed: {
+    en: "The place this link names could not be loaded.",
+    kri: "Di ples we de na dis link nɔ ebul fɔ kam.",
+  },
+
+  // --- sharing -----------------------------------------------------------
+  share: { en: "Copy link", kri: "Kɔpi di link" },
+  shareNative: { en: "Share", kri: "Shia" },
+  copied: { en: "Link copied", kri: "Di link dɔn kɔpi" },
+  copyFailed: {
+    en: "This browser would not copy the link. Copy it from here:",
+    kri: "Dis brawza nɔ gri kɔpi di link. Kɔpi am frɔm ya:",
+  },
+
+  // --- the map in somebody else's page -----------------------------------
+  embed: { en: "Put this map on your own page", kri: "Put dis map na yu yon pej" },
+  embedHelp: {
+    en: "Paste this into your article. It opens on the view you have now.",
+    kri: "Put dis insay yu atikul. I go opin na di sem ples we yu de luk naw.",
+  },
+  copyCode: { en: "Copy the code", kri: "Kɔpi di kod" },
+  codeCopied: { en: "Code copied", kri: "Di kod dɔn kɔpi" },
+  openFullMap: { en: "Open the full map", kri: "Opin di big map" },
+  twoFingers: {
+    en: "Use two fingers to move the map",
+    kri: "Yuz tu finga fɔ muv di map",
+  },
+  ctrlScroll: {
+    en: "Hold Ctrl and scroll to zoom the map",
+    kri: "Ol Ctrl ɛn skrol fɔ mek di map big",
+  },
+  cmdScroll: {
+    en: "Hold ⌘ and scroll to zoom the map",
+    kri: "Ol ⌘ ɛn skrol fɔ mek di map big",
+  },
+
+  // --- the rest of the site ----------------------------------------------
+  more: { en: "More", kri: "Mɔ" },
+  districts: { en: "The sixteen districts", kri: "Di sikstin distrikt dɛn" },
+  download: { en: "Download the data", kri: "Pul di data" },
+  attribution: { en: "Sources & licence", kri: "Usai di data kɔmɔt" },
+  allMethods: { en: "How everything is made", kri: "Aw wi mek ɔltin" },
+  about: { en: "About this site", kri: "Bɔt dis sayt" },
+
+  // --- something wrong with the manifest -----------------------------------
+  headsUp: { en: "Heads up", kri: "Tek tɛm" },
+  bundled: {
+    en: "Showing the version built into this page, not the latest one published.",
+    kri: "Dis na di wan we bin de insay dis pej. I nɔ to di las wan we wi pul.",
+  },
 } as const;
 
 export type Key = keyof typeof t;
 
-export function tr(key: Key, lang: Lang): string {
-  return t[key][lang] ?? t[key].en;
+export function tr(key: Key, lang: Lang, fill?: Record<string, string | number>): string {
+  const s: string = t[key][lang] ?? t[key].en;
+  return fill ? s.replace(/\{(\w+)\}/g, (whole, name) => String(fill[name] ?? whole)) : s;
 }

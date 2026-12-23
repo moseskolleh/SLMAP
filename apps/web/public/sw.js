@@ -1,30 +1,26 @@
 /**
  * Service worker. ROADMAP 2.7.
  *
- * docs/architecture.md claimed PMTiles "caches cleanly in a service worker,
- * which is what makes the offline story plausible for a user in Kenema on 3G."
- * No service worker existed. This is the part of that claim that is true, and
- * the doc has been amended to match what is actually here.
+ * What it is for: someone opens the map in Freetown and looks at it again on
+ * the road to Kabala. The page, its scripts, the outlines and the names of
+ * places are kept from the first visit, so the map opens, finds a village and
+ * says which district it is in with no connection at all.
  *
- * What is cached, and why that is the useful half:
+ *   pages (HTML)            the network, or the saved copy when the network
+ *                           fails or takes longer than PATIENCE_MS
+ *   /_next/static/*         the saved copy: the name changes with the content
+ *   other scripts, images   the saved copy, refreshed behind it
+ *   /api/manifest, outlines,
+ *   places                  the saved copy, refreshed behind it
+ *   downloads               not handled: whoever takes a file away to work with
+ *                           wants today's, and not the one from last time
  *
- *   app shell (HTML, JS, CSS)  stale-while-revalidate
- *   /api/manifest              stale-while-revalidate
- *   /api/boundaries/*          stale-while-revalidate, they change on a deploy
- *
- * What is NOT cached: PMTiles tile reads. They are HTTP Range requests, and a
- * 206 Partial Content response cannot be stored with Cache.put — the Cache API
- * rejects it outright. It is possible to work around that by reconstructing a
- * 200 from the body and keying the entry on the byte range, but there is no
- * point yet: the basemap is still the Protomaps public demo bucket (ROADMAP
- * 2.1), which is cross-origin, so the response is opaque and there is nothing
- * to read or store. Revisit when 2.1 and 2.2 put a Sierra Leone basemap on our
- * own domain with CORS configured for range requests.
- *
- * So: the interface, the manifest and the district boundaries survive a
- * tunnel. The basemap tiles do not. Saying that plainly is worth more than a
- * claim that does not hold.
+ * What is NOT kept here: the background map. It is read in parts, and a part of
+ * a file (206) is something Cache.put rejects outright. The page keeps those
+ * itself, in a cache of its own: lib/tiles.ts. Where it has none, the map draws
+ * the country, its districts and its towns from the files above.
  */
+
 /**
  * Every cache this worker owns starts with this. On a GitHub Pages project
  * site the origin is <owner>.github.io, shared with every other project site
@@ -33,7 +29,9 @@
  */
 const PREFIX = "slmap-";
 // v2: the base path, and boundary URLs that end in .json.
-const VERSION = `${PREFIX}v2`;
+// v3: pages are kept, and the outlines and places the map now draws from.
+const VERSION = `${PREFIX}v3`;
+const PAGES = `${VERSION}-pages`;
 const SHELL = `${VERSION}-shell`;
 const DATA = `${VERSION}-data`;
 
@@ -45,9 +43,20 @@ const DATA = `${VERSION}-data`;
  */
 const BASE = new URL("./", self.location?.href ?? "http://localhost/").pathname.replace(/\/$/, "");
 const OFFLINE_URL = `${BASE}/offline`;
+const HOME_URL = `${BASE}/`;
 
-/** Cached on install so the first offline visit has something to render. */
-const PRECACHE = [OFFLINE_URL];
+/** What the map draws from when there is nothing else. */
+const MAP_DATA = [`${BASE}/api/manifest`, `${BASE}/api/outlines/adm2.json`];
+/** 76 KB, for searching the villages. The page fetches it only when someone
+ *  types; offline is too late for that, so the worker does it in advance. */
+const VILLAGES = `${BASE}/api/places.json`;
+
+/** How long a page may keep a reader waiting when there is a saved copy. */
+const PATIENCE_MS = 4000;
+
+/** Scripts from old versions of the site pile up: each has its own name. One
+ *  version has about forty. */
+const MOST_SCRIPTS = 160;
 
 /**
  * Which strategy a request gets. Pure, and exported for tests — the routing
@@ -69,9 +78,9 @@ function routeFor(rawUrl, req = {}) {
     return "pass";
   }
 
-  // Never touch another origin. Basemap and data tiles are cross-origin and
-  // opaque; caching an opaque response burns quota and can serve a failure
-  // forever, because its status is not readable.
+  // Never touch another origin. What comes from there is opaque: caching it
+  // burns quota and can serve a failure forever, because its status is not
+  // readable.
   const sameOrigin = req.sameOrigin ?? url.origin === (self.location?.origin ?? url.origin);
   if (!sameOrigin) return "pass";
 
@@ -86,9 +95,9 @@ function routeFor(rawUrl, req = {}) {
 
   if (req.mode === "navigate") return "navigate";
 
-  if (path.startsWith("/api/boundaries/")) return "data";
-  if (path === "/api/manifest") return "data";
-  // Anything else server-rendered per request stays live.
+  if (path.startsWith("/api/outlines/")) return "data";
+  if (path === "/api/manifest" || path === "/api/places.json") return "data";
+  // The boundary files, which are downloads, and what is drawn per request.
   if (path.startsWith("/api/")) return "pass";
 
   if (path.startsWith("/_next/") || /\.(css|js|woff2?|png|svg|ico)$/.test(path)) {
@@ -110,54 +119,179 @@ function staleCaches(keys) {
 }
 
 /**
- * Fetch `url` and store it in `cache` under that same URL, for the precache.
+ * The response, without the mark that it came through a redirect.
  *
- * Not `cache.addAll`, because of redirects. The GitHub Pages export puts the
- * offline page at /offline/, and /offline redirects there. A response that
- * came through a redirect cannot answer a navigation — the browser refuses it
- * with a network error — so the offline page would fail at the one moment it
- * exists for. A redirected response is stored as a fresh copy of its body,
- * which carries no redirect.
+ * The GitHub Pages export puts the offline page at /offline/, and /offline
+ * redirects there. A response that came through a redirect cannot answer a
+ * navigation — the browser refuses it with a network error — so the offline
+ * page would fail at the one moment it exists for. A fresh copy of the body
+ * carries no redirect. (`cache.addAll` would store the original.)
+ */
+async function clean(res) {
+  if (!res.redirected) return res;
+  return new Response(await res.blob(), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
+}
+
+/** Fetches `url`. An error page is not the thing that was asked for. */
+async function fetchOk(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`precache: ${url} returned HTTP ${res.status}`);
+  return clean(res);
+}
+
+/**
+ * Fetch `url` and store it in `cache` under that same URL.
  *
  * @param {Cache} cache
  * @param {string} url
  */
 async function precache(cache, url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`precache: ${url} returned HTTP ${res.status}`);
-  const clean = res.redirected
-    ? new Response(await res.blob(), {
-        status: res.status,
-        statusText: res.statusText,
-        headers: res.headers,
-      })
-    : res;
-  await cache.put(url, clean);
+  await cache.put(url, await fetchOk(url));
 }
 
-async function staleWhileRevalidate(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  const network = fetch(request)
-    .then((res) => {
-      // Only a complete, successful, non-opaque response is worth keeping.
-      if (res.ok && res.status === 200 && res.type !== "opaque") {
-        cache.put(request, res.clone()).catch(() => {});
-      }
-      return res;
-    })
-    .catch(() => cached);
-  return cached ?? network;
+/** Only a complete answer, from this site, that worked, is worth keeping. */
+const worthKeeping = (res) => res.ok && res.status === 200 && res.type !== "opaque";
+
+async function save(cacheName, key, res) {
+  try {
+    await (await caches.open(cacheName)).put(key, res);
+  } catch {
+    // The disk is full, or storage is off. The reader still gets the answer.
+  }
+}
+
+/**
+ * The saved copy at once, and a new one fetched behind it for next time.
+ * `done` settles when that has been stored, to keep the worker alive.
+ */
+function staleWhileRevalidate(request, cacheName) {
+  const network = fetch(request).then(async (res) => {
+    if (worthKeeping(res)) await save(cacheName, request, res.clone());
+    return res;
+  });
+  const answer = caches
+    .open(cacheName)
+    .then((cache) => cache.match(request))
+    .then((saved) => saved ?? network);
+  return { answer, done: network.catch(() => {}) };
+}
+
+/** The saved copy, and the network only when there is none. */
+async function cacheFirst(request, cacheName) {
+  const saved = await (await caches.open(cacheName)).match(request);
+  if (saved) return saved;
+  const res = await fetch(request);
+  if (worthKeeping(res)) await save(cacheName, request, res.clone());
+  return res;
+}
+
+/**
+ * The name a page is kept under: its path and nothing else. ?unit=SL0206 is
+ * the same document as the front page, read by the script inside it; and the
+ * same page may be asked for with or without the slash at the end.
+ */
+const pageKey = (url) => `${new URL(url, self.location?.origin).pathname.replace(/\/+$/, "")}/`;
+
+/** The scripts and styles a page names. */
+const assetsIn = (html) => [
+  ...new Set([...html.matchAll(/(?:src|href)="([^"]*\/_next\/static\/[^"]+)"/g)].map((m) => m[1])),
+];
+
+/**
+ * Saves a page, once the scripts and styles it names are saved. A page without
+ * them is a page that does not work, and until they are here the last good
+ * copy stays. The page is asking for the same files at the same moment, and
+ * the browser fetches each of them once.
+ */
+async function savePage(key, res) {
+  const html = await res.clone().text();
+  const shell = await caches.open(SHELL);
+  await Promise.all(
+    assetsIn(html).map(async (url) => {
+      if (!(await shell.match(url))) await precache(shell, url);
+    }),
+  );
+  await save(PAGES, key, res);
+}
+
+const isPage = (res) =>
+  worthKeeping(res) && (res.headers.get("Content-Type") ?? "").startsWith("text/html");
+
+/**
+ * A page, network first: a reader on a working connection should not be shown
+ * yesterday's. When the network fails, breaks, or is so slow that the page may
+ * as well not be coming, the saved copy. The offline page is the floor.
+ */
+function navigate(request, patience = PATIENCE_MS) {
+  const key = pageKey(request.url);
+  const saved = async (name) => (await caches.open(PAGES)).match(name);
+
+  const network = fetch(request);
+  const kept = network.then((res) => (isPage(res) ? savePage(key, res.clone()) : undefined));
+  const enough = new Promise((resolve) => setTimeout(resolve, patience));
+
+  const answer = (async () => {
+    try {
+      const res = await Promise.race([network, enough]);
+      if (res && res.status < 500) return res;
+      return (await saved(key)) ?? (await network);
+    } catch {
+      return (await saved(key)) ?? (await saved(pageKey(OFFLINE_URL))) ?? Response.error();
+    }
+  })();
+  // A page that arrives after we stopped waiting is still kept for next time.
+  return { answer, done: kept.catch(() => {}) };
+}
+
+/**
+ * On the first visit: the map's own page and the offline page, with what they
+ * are made of, and the data the map draws from. All of it but the villages is
+ * already in the browser's own cache, so the reader does not pay for it twice.
+ * Someone who has asked for less data does not get the villages either.
+ */
+async function precacheAll() {
+  const data = await caches.open(DATA);
+  const page = async (url) => savePage(pageKey(url), await fetchOk(url));
+  const files = self.navigator?.connection?.saveData ? MAP_DATA : [...MAP_DATA, VILLAGES];
+  // Kept in part is better than not at all; the rest comes with use.
+  await Promise.allSettled([
+    page(HOME_URL),
+    page(OFFLINE_URL),
+    ...files.map((url) => precache(data, url)),
+  ]);
+}
+
+/**
+ * Keeps what the page has loaded, and `urls` is all of it. On a first visit
+ * everything arrived before there was a worker to see it, and the script that
+ * draws the map is named by no page. components/ServiceWorker.tsx sends the
+ * list.
+ */
+async function keep(urls) {
+  await Promise.all(
+    urls.map(async (url) => {
+      const route = routeFor(url);
+      if (route !== "shell" && route !== "data") return;
+      const cache = await caches.open(route === "shell" ? SHELL : DATA);
+      if (!(await cache.match(url))) await precache(cache, url).catch(() => {});
+    }),
+  );
+  // Oldest first, but never one that this page is using.
+  const shell = await caches.open(SHELL);
+  const scripts = (await shell.keys()).filter((r) => r.url.includes("/_next/static/"));
+  const inUse = new Set(urls);
+  const spare = scripts.filter((r) => !inUse.has(r.url));
+  await Promise.all(
+    spare.slice(0, Math.max(0, scripts.length - MOST_SCRIPTS)).map((r) => shell.delete(r)),
+  );
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(SHELL)
-      .then((cache) => Promise.all(PRECACHE.map((url) => precache(cache, url))))
-      .catch(() => {})
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(precacheAll().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -167,6 +301,10 @@ self.addEventListener("activate", (event) => {
       .then((keys) => Promise.all(staleCaches(keys).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (Array.isArray(event.data?.keep)) event.waitUntil(keep(event.data.keep));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -179,19 +317,22 @@ self.addEventListener("fetch", (event) => {
 
   if (route === "pass") return;
 
-  if (route === "navigate") {
-    // Network-first for pages: a reader on a working connection should never
-    // be shown yesterday's map. The offline page is the floor, not the default.
-    event.respondWith(
-      fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) ?? Response.error()),
-    );
+  if (route === "shell" && request.url.includes("/_next/static/")) {
+    event.respondWith(cacheFirst(request, SHELL));
     return;
   }
-
-  event.respondWith(staleWhileRevalidate(request, route === "shell" ? SHELL : DATA));
+  const { answer, done } =
+    route === "navigate"
+      ? navigate(request)
+      : staleWhileRevalidate(request, route === "shell" ? SHELL : DATA);
+  event.respondWith(answer);
+  event.waitUntil(done);
 });
 
 // Exported for tests; harmless in a worker.
 if (typeof module !== "undefined") {
-  module.exports = { routeFor, staleCaches, precache, VERSION, BASE, OFFLINE_URL };
+  module.exports = {
+    routeFor, staleCaches, precache, precacheAll, navigate, keep,
+    VERSION, BASE, OFFLINE_URL, PAGES, SHELL, DATA, MOST_SCRIPTS,
+  };
 }

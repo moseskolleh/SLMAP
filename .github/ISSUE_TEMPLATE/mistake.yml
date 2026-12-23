@@ -1,0 +1,20 @@
+name: Something is wrong
+description: A border, a name, a figure or a sentence on Salone Watch
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, and what should it be?
+      description: In English or in Krio, as you like.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where did you see it?
+      description: The address of the page. On the map, "Copy link" gives the address of what you are looking at.
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know?
+      description: You live there, you have a document, there is an official list. With that it can be corrected at the source as well.

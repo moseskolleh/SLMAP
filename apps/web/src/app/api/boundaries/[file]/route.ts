@@ -1,16 +1,8 @@
 /**
- * Serves the committed boundary GeoJSON. ROADMAP 2.4.
- *
- * This is the *fallback* path. Once the pipeline publishes vector PMTiles
- * (ROADMAP 1.4), `manifest.admin.url` points at them and the map reads those
- * instead: one file on object storage, HTTP range requests, no whole-country
- * download. Until then a reader still needs to see district lines, and the
- * files in data/ are the only boundaries that exist.
- *
- * Why a route rather than an import: importing the GeoJSON would bundle a
- * megabyte of chiefdom geometry into the JavaScript every visitor downloads,
- * whether or not they ever switch the level on. Behind a route it is a
- * separate, cacheable request the browser can skip.
+ * Serves the committed boundary GeoJSON, for people to download and join their
+ * own tables to. ROADMAP 7.4. The page that offers it is /data. The map does
+ * not draw from here: it uses /api/outlines, the same boundaries at a third of
+ * the size.
  *
  * Why the URL ends in `.json`: the static export (next.config.mjs) writes each
  * response to a file named after its URL, and GitHub Pages picks the
@@ -19,20 +11,22 @@
  * compressed: 865 KB for the district file, where gzip sends 275 KB. On the
  * connection this is built for, that is the difference that matters.
  */
-import fs from "node:fs/promises";
-import path from "node:path";
 import { NextResponse } from "next/server";
 
+import { boundaryFile } from "@/lib/downloads";
+import type { AdminLevelId } from "@/lib/url-state";
+
 /** URL file name → admin level. The only names this route answers to. */
-const FILES = new Map([
+const FILES = new Map<string, AdminLevelId>([
   ["adm1.json", "adm1"],
   ["adm2.json", "adm2"],
   ["adm3.json", "adm3"],
 ]);
-const DATA = path.join(process.cwd(), "..", "..", "data");
 
-/** Boundaries change when someone lands a new vintage, which is a deploy. */
-export const revalidate = 86400;
+/** Boundaries change when someone lands a new vintage, which is a deploy. So
+ *  the answer is fixed at build time. It used to be made again every day, on a
+ *  server that may not have data/ beside it. */
+export const dynamic = "force-static";
 
 export function generateStaticParams() {
   return [...FILES.keys()].map((file) => ({ file }));
@@ -50,14 +44,7 @@ export async function GET(
     return NextResponse.json({ error: `no boundary file "${file}"` }, { status: 404 });
   }
 
-  let body: string;
-  try {
-    body = await fs.readFile(path.join(DATA, `sle-${level}.geojson`), "utf8");
-  } catch {
-    return NextResponse.json({ error: `no boundary file for ${level}` }, { status: 404 });
-  }
-
-  return new NextResponse(body, {
+  return new NextResponse(boundaryFile(level), {
     headers: {
       "Content-Type": "application/geo+json",
       "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",

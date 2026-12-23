@@ -16,6 +16,16 @@ provenance of every layer. In particular:
   - WorldPop                           — CC BY 4.0
   - ESA WorldCover                     — CC BY 4.0
   - OpenStreetMap                      — ODbL 1.0  (share-alike; keep separate)
+  - NGA GEOnet Names Server            — no licensing requirements; credit asked
 
 OSM-derived layers are ODbL and must be attributed and redistributed under
 ODbL. Do not merge them into the CC BY layers.
+
+Files in data/ that are NOT under CC BY 4.0, because their sources are not:
+  - sle-adm1.geojson, sle-adm2.geojson, sle-adm3.geojson, places-freetown.json
+                                       — CC BY-IGO (OCHA COD-AB)
+  - places-osm.json                    — ODbL 1.0 (© OpenStreetMap contributors)
+
+Nor is the background map, sierra-leone-basemap.pmtiles, which the site serves
+and this repository does not hold: ODbL 1.0 (© OpenStreetMap contributors),
+drawn by Protomaps.

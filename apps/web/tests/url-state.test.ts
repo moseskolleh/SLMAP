@@ -4,9 +4,19 @@
  * place or the language silently sends a reader somewhere else. ROADMAP 0.9.
  */
 import { describe, expect, it } from "vitest";
-import { DEFAULT_VIEW, parseView, serialiseView, shareUrl, type ViewState } from "@/lib/url-state";
+import { bundledManifest } from "@/lib/manifest";
+import {
+  DEFAULT_VIEW,
+  mapLink,
+  parsePosition,
+  parseView,
+  serialiseView,
+  ZOOM_RANGE,
+  type ViewState,
+} from "@/lib/url-state";
 
 const parse = (qs: string) => parseView(new URLSearchParams(qs));
+const position = (qs: string) => parsePosition(new URLSearchParams(qs));
 
 describe("parseView", () => {
   it("returns the default view for an empty query string", () => {
@@ -28,16 +38,37 @@ describe("parseView", () => {
     });
   });
 
-  it("falls back to the default for a non-numeric coordinate", () => {
-    const v = parse("lng=north&lat=8.487");
-    expect(v.lng).toBe(DEFAULT_VIEW.lng);
-    expect(v.lat).toBe(8.487);
+  it("ignores a position when either half of it makes no sense", () => {
+    // It used to take each half by itself, and put "lng=north&lat=8.487" at a
+    // point nobody had chosen.
+    for (const qs of ["lng=north&lat=8.487", "lng=-13.2", "lat=8.487", "lng=&lat=8.487"]) {
+      expect(parse(qs), qs).toEqual(DEFAULT_VIEW);
+      expect(position(qs), qs).toBeNull();
+    }
   });
 
-  it("falls back for empty, infinite and NaN values", () => {
-    expect(parse("lng=").lng).toBe(DEFAULT_VIEW.lng);
-    expect(parse("z=Infinity").zoom).toBe(DEFAULT_VIEW.zoom);
-    expect(parse("z=NaN").zoom).toBe(DEFAULT_VIEW.zoom);
+  it("ignores a position that is not on the map", () => {
+    // `?lat=100` used to reach MapLibre, which threw, and the page went blank.
+    // The one with the halves swapped is the mistake people make.
+    for (const qs of ["lng=-12&lat=100", "lng=8.48&lat=-13.23", "lng=0&lat=0", "lng=1e9&lat=8"]) {
+      expect(position(qs), qs).toBeNull();
+      expect(parse(qs), qs).toEqual(DEFAULT_VIEW);
+    }
+  });
+
+  it("falls back for empty, infinite and NaN zooms, and keeps the position", () => {
+    for (const z of ["", "Infinity", "NaN", "close"]) {
+      expect(position(`lng=-13.2&lat=8.5&z=${z}`)).toEqual({
+        lng: -13.2,
+        lat: 8.5,
+        zoom: DEFAULT_VIEW.zoom,
+      });
+    }
+  });
+
+  it("keeps the zoom within what the map can show", () => {
+    expect(position("lng=-13.2&lat=8.5&z=99")!.zoom).toBe(ZOOM_RANGE.max);
+    expect(position("lng=-13.2&lat=8.5&z=-4")!.zoom).toBe(ZOOM_RANGE.min);
   });
 
   it("treats any language that is not kri as English", () => {
@@ -49,7 +80,8 @@ describe("parseView", () => {
 
   it("does not choke on junk", () => {
     expect(() => parse("%%%&=&layer&&&z=z=z")).not.toThrow();
-    expect(parse("layer").layer).toBe("");
+    // An empty value is no value.
+    expect(parse("layer&place=&unit=")).toEqual(DEFAULT_VIEW);
   });
 });
 
@@ -114,13 +146,43 @@ describe("the admin level parameter", () => {
   });
 });
 
-describe("shareUrl", () => {
-  it("uses the origin it is given", () => {
-    expect(shareUrl(DEFAULT_VIEW, "https://example.org")).toMatch(/^https:\/\/example\.org\/\?/);
+describe("a link that leaves the position out", () => {
+  it("is what a place or a district is shared as, until the map is moved", () => {
+    const v = { ...DEFAULT_VIEW, unit: "SL0206" };
+    expect(serialiseView(v, { position: false })).toBe("unit=SL0206");
+    expect(parse("unit=SL0206")).toEqual(v);
+    expect(position("unit=SL0206")).toBeNull();
   });
 
-  it("produces a parseable query string", () => {
-    const url = new URL(shareUrl({ ...DEFAULT_VIEW, place: "bo" }, "https://example.org"));
-    expect(parseView(url.searchParams).place).toBe("bo");
+  it("is empty for the view the site opens on", () => {
+    expect(serialiseView(DEFAULT_VIEW, { position: false })).toBe("");
+  });
+});
+
+describe("mapLink", () => {
+  it("links to the map, with only what it was given", () => {
+    expect(mapLink({})).toBe("/");
+    expect(mapLink({ unit: "SL0206" })).toBe("/?unit=SL0206");
+    expect(mapLink({ place: "kroo-bay" })).toBe("/?place=kroo-bay");
+  });
+
+  it("keeps a position when there is one", () => {
+    const link = mapLink({ lng: -13.24, lat: 8.49, zoom: 15 });
+    expect(position(link.slice(2))).toEqual({ lng: -13.24, lat: 8.49, zoom: 15 });
+  });
+});
+
+describe("the map's zoom range", () => {
+  it("starts where the map view draws from", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../src/components/MapView.tsx", import.meta.url), "utf8");
+    expect(source).toContain(`minZoom: ${ZOOM_RANGE.min},`);
+  });
+
+  it("does not clamp the default view", () => {
+    expect(DEFAULT_VIEW.zoom).toBeGreaterThan(ZOOM_RANGE.min);
+    const [w, s, e, n] = bundledManifest.basemap.bounds;
+    expect(DEFAULT_VIEW.lng > w && DEFAULT_VIEW.lng < e).toBe(true);
+    expect(DEFAULT_VIEW.lat > s && DEFAULT_VIEW.lat < n).toBe(true);
   });
 });

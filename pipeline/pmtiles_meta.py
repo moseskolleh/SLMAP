@@ -8,7 +8,9 @@ has to do that in a dry run, with no credentials, and in the light CI job,
 which has neither the pmtiles package nor GDAL. So this reads only the two
 fixed-layout parts of the format, with struct and gzip: the 127-byte header,
 and the JSON metadata it points to. Directories and tiles are not read here;
-the tiler's own read-back (pipeline/rastertiles.py) checks every tile.
+the tiler's own read-back (pipeline/rastertiles.py) checks every tile, and
+basemap/cut_basemap.py, which reads and writes directories, has its own code
+for them.
 
 The layout is the PMTiles v3 specification's,
 https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md, and the field
@@ -81,6 +83,26 @@ class Header:
 assert HEADER.size == 127 and len(fields(Header)) == len(HEADER.unpack(bytes(127))) - 1
 
 
+def parse_header(raw: bytes, name: str) -> Header:
+    """The header in an archive's first 127 bytes, refused unless it is PMTiles
+    version 3. `name` is what the messages call the archive."""
+    if len(raw) < HEADER.size:
+        raise PMTilesError(
+            f"{name} is {len(raw)} bytes, shorter than the {HEADER.size}-byte PMTiles header"
+        )
+    magic, version, *rest = HEADER.unpack(raw[: HEADER.size])
+    if magic != MAGIC:
+        raise PMTilesError(f"{name} is not a PMTiles archive: it starts {magic!r}")
+    if version != 3:
+        raise PMTilesError(
+            f"{name} is PMTiles version {version}; only version 3 is read here, and "
+            f"only version 3 is what the app's pmtiles library reads"
+        )
+    values = dict(zip((f.name for f in fields(Header)), [version, *rest], strict=True))
+    values["clustered"] = values["clustered"] == 1
+    return Header(**values)
+
+
 def read_header(path: Path) -> Header:
     """The archive's header, refused unless it is PMTiles version 3 and every
     section it points to lies inside the file. A truncated archive is caught
@@ -88,22 +110,7 @@ def read_header(path: Path) -> Header:
     path = Path(path)
     size = path.stat().st_size
     with path.open("rb") as f:
-        raw = f.read(HEADER.size)
-    if len(raw) < HEADER.size:
-        raise PMTilesError(
-            f"{path.name} is {size} bytes, shorter than the {HEADER.size}-byte PMTiles header"
-        )
-    magic, version, *rest = HEADER.unpack(raw)
-    if magic != MAGIC:
-        raise PMTilesError(f"{path.name} is not a PMTiles archive: it starts {magic!r}")
-    if version != 3:
-        raise PMTilesError(
-            f"{path.name} is PMTiles version {version}; only version 3 is read here, and "
-            f"only version 3 is what the app's pmtiles library reads"
-        )
-    values = dict(zip((f.name for f in fields(Header)), [version, *rest], strict=True))
-    values["clustered"] = values["clustered"] == 1
-    h = Header(**values)
+        h = parse_header(f.read(HEADER.size), path.name)
     for name, offset, length in (
         ("root directory", h.root_offset, h.root_length),
         ("metadata", h.metadata_offset, h.metadata_length),

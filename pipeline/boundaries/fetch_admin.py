@@ -36,9 +36,19 @@ So provinces and districts land, and per-district statistics may be
 published on them. The chiefdom level is written — it is still the only
 chiefdom geometry with p-codes and a correct parent district — but it lands
 BLOCKED, with the reason in the manifest, and nothing may publish a
-per-chiefdom number on it. The day COD-AB carries the 190, this script lands
-that level unblocked without a code change: the blocked state follows the
-count, not a flag.
+per-chiefdom number on it. The blocked state follows the count, not a flag: a
+file with exactly 190 units at that level lands unblocked.
+
+The p-codes are not allowed to change by accident
+-------------------------------------------------
+On 18 December 2026 HDX replaced the bundle in place with one that numbers
+every unit differently (`SLE.002.004`, where this project and every table keyed
+on COD-AB so far say `SL0206`). It passes every structural check: 5 provinces,
+16 districts, unique codes, sound parents. Landing it would have broken every
+shared link and every join, silently. So a file that drops a p-code already in
+data/ is refused, whatever else is right about it, unless --accept-new-pcodes
+says the change is meant. docs/methods/admin-boundaries.md has what is known
+about that release and what adopting it would take.
 
 Licence: CC BY-IGO, as published on HDX. Cite OCHA and the Government of Sierra
 Leone; data/boundaries-provenance.json records both.
@@ -69,7 +79,8 @@ REQUIRED = ("ADM1", "ADM2")
 # A level that may land with the wrong count — written, but BLOCKED, with this
 # reason in the manifest, so the app can draw it for orientation and nothing
 # can publish a per-unit number on it. The reason is the decision recorded on
-# 2026-11-25; the count is what triggers it.
+# 2026-11-25; the count is what triggers it. It describes one file, the one
+# with KNOWN_BLOCKED_COUNT units; blocked_reason() has the wording for others.
 MAY_LAND_BLOCKED = {
     "ADM3": (
         "Chiefdoms are not yet the current structure. Sierra Leone has 190 "
@@ -79,6 +90,12 @@ MAY_LAND_BLOCKED = {
         "until a source with all 190 exists. See docs/methods/admin-boundaries.md."
     ),
 }
+
+# The unit count MAY_LAND_BLOCKED's reason was written about: COD-AB v02's 149
+# pre-2017 chiefdoms and 18 city, rural-district and ward units. A file with
+# any other count is not that file, and must not be described as if it were —
+# the reason is shown to readers on the map.
+KNOWN_BLOCKED_COUNT = {"ADM3": 167}
 
 # Fewer units than this is a broken file, not an older vintage, and is refused
 # rather than landed blocked. 149 is the pre-2017 chiefdom count: an empty
@@ -350,6 +367,19 @@ def stale_corrections(collections: dict[str, dict]) -> list[str]:
 # --- validation -------------------------------------------------------------
 
 
+def blocked_reason(level: str, count: int) -> str:
+    """Why `level` lands blocked, true of a file with `count` units in it."""
+    if count == KNOWN_BLOCKED_COUNT[level]:
+        return MAY_LAND_BLOCKED[level]
+    return (
+        f"Sierra Leone has {EXPECTED[level]} {LEVELS[level]} since the 2017 "
+        f"reorganisation; this boundary file (OCHA COD-AB) has {count} units at "
+        f"this level, and they have not been checked against the official list. "
+        f"Statistics per unit must not be published on them until they have. "
+        f"See docs/methods/admin-boundaries.md."
+    )
+
+
 def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
     """Everything that must hold before these files can be a join key.
 
@@ -363,7 +393,7 @@ def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
         feats = collections[level]["features"]
         if len(feats) != expected:
             if level in MAY_LAND_BLOCKED and len(feats) >= MIN_BLOCKED_COUNT[level]:
-                blocked[level] = MAY_LAND_BLOCKED[level]
+                blocked[level] = blocked_reason(level, len(feats))
             else:
                 problems.append(f"{level}: got {len(feats)} features, expected {expected}")
 
@@ -412,6 +442,31 @@ def validate(collections: dict[str, dict]) -> tuple[list[str], dict[str, str]]:
             )
 
     return problems, blocked
+
+
+def lost_pcodes(collections: dict[str, dict]) -> dict[str, list[str]]:
+    """Units already in data/ whose p-code the new file does not have.
+
+    The p-code is the key: `?unit=SL0206` in links people have shared, feature
+    state on the map, and every table anyone has joined to these boundaries. A
+    release that renumbers the units is a decision for a person, because
+    nothing that depends on the old codes fails when it lands. It just stops
+    matching.
+
+    A level with nothing on disk, or an unreadable file, has nothing to lose.
+    """
+    lost: dict[str, list[str]] = {}
+    for level, gj in collections.items():
+        try:
+            landed = json.loads((DATA / f"sle-{level.lower()}.geojson").read_text())
+            before = {f["properties"]["pcode"]: f["properties"]["name"] for f in landed["features"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        after = {f["properties"]["pcode"] for f in gj["features"]}
+        gone = sorted(p for p in before if p not in after)
+        if gone:
+            lost[level] = [f"{p} {before[p]}" for p in gone]
+    return lost
 
 
 # --- output -----------------------------------------------------------------
@@ -488,6 +543,12 @@ def main() -> int:
         action="store_true",
         help="also update data/manifest.json admin counts and status (ROADMAP 1.5)",
     )
+    ap.add_argument(
+        "--accept-new-pcodes",
+        action="store_true",
+        help="land a file that drops p-codes already in data/; this breaks every link and "
+        "join that uses them, so read docs/methods/admin-boundaries.md first",
+    )
     a = ap.parse_args()
 
     print("Fetching Sierra Leone boundaries — OCHA COD-AB")
@@ -521,6 +582,26 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+
+    lost = lost_pcodes(collections)
+    if lost and not a.accept_new_pcodes:
+        print("P-CODES WOULD CHANGE — nothing written:", file=sys.stderr)
+        for level, units in lost.items():
+            print(
+                f"  - {level}: {len(units)} units in data/ are not in this file under the "
+                f"same p-code: {units[:5]}",
+                file=sys.stderr,
+            )
+        print(
+            "\nThe p-code is the join key. Shared links (?unit=SL0206) and every table\n"
+            "keyed on these codes would stop matching, and nothing would say so.\n"
+            "Read \"The December 2026 release\" in docs/methods/admin-boundaries.md, then\n"
+            "run again with --accept-new-pcodes if the change is meant.",
+            file=sys.stderr,
+        )
+        return 2
+    for level, units in lost.items():
+        print(f"  ! {level}: {len(units)} p-codes dropped, as asked: {units[:5]}")
 
     for level, reason in blocked.items():
         print(f"  ! {level} lands BLOCKED: {reason}")

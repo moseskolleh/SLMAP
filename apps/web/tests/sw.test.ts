@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 
+import { FakeCaches } from "./cache-storage";
+
 const ORIGIN = "https://slmap.example";
 
 const source = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
@@ -19,16 +21,25 @@ interface Worker {
   routeFor: (u: string, r?: Record<string, unknown>) => string;
   staleCaches: (keys: string[]) => string[];
   precache: (cache: { put: (url: string, res: Response) => Promise<void> }, url: string) => Promise<void>;
+  precacheAll: () => Promise<void>;
+  navigate: (r: Request, patience?: number) => { answer: Promise<Response>; done: Promise<void> };
+  keep: (urls: string[]) => Promise<void>;
   VERSION: string;
   BASE: string;
   OFFLINE_URL: string;
+  PAGES: string;
+  SHELL: string;
+  DATA: string;
+  MOST_SCRIPTS: number;
 }
+
+type Fetch = (url: string | Request) => Promise<unknown>;
 
 /**
  * Evaluate the worker as if the browser had fetched it from `scriptUrl`.
  * Omit it for a harness whose `self.location` has no href at all.
  */
-function load(scriptUrl?: string, fetchImpl?: (url: string) => Promise<unknown>): Worker {
+function load(scriptUrl?: string, fetchImpl?: Fetch, more: Record<string, unknown> = {}): Worker {
   // A fresh vm context has only the ECMAScript built-ins. URL, Response and the
   // rest are host globals that a real service worker has and this one does not,
   // so they are supplied here. Leaving URL out is not a harmless omission: the
@@ -45,7 +56,9 @@ function load(scriptUrl?: string, fetchImpl?: (url: string) => Promise<unknown>)
     Response,
     Request,
     Headers,
+    setTimeout,
     module: { exports: {} as Record<string, unknown> },
+    ...more,
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
@@ -70,13 +83,10 @@ describe("the harness itself", () => {
 });
 
 describe("what the worker handles", () => {
-  it("caches boundary GeoJSON — the thing most worth having offline", () => {
-    expect(route(`${ORIGIN}/api/boundaries/adm2.json`)).toBe("data");
-    expect(route(`${ORIGIN}/api/boundaries/adm3.json`)).toBe("data");
-  });
-
-  it("caches the manifest", () => {
+  it("caches the manifest, the outlines and the places the map draws from", () => {
     expect(route(`${ORIGIN}/api/manifest`)).toBe("data");
+    expect(route(`${ORIGIN}/api/outlines/adm2.json`)).toBe("data");
+    expect(route(`${ORIGIN}/api/places.json`)).toBe("data");
   });
 
   it("caches the build output and static assets", () => {
@@ -96,22 +106,27 @@ describe("what the worker keeps its hands off", () => {
   it("passes through every other origin", () => {
     // A cross-origin response is opaque: its status cannot be read, so caching
     // one can pin a failure in place with no way to detect it.
-    expect(route("https://demo-bucket.protomaps.com/v4.pmtiles")).toBe("pass");
     expect(route("https://data.example.org/flood-frequency.pmtiles")).toBe("pass");
-    expect(route("https://protomaps.github.io/basemaps-assets/fonts/x.pbf")).toBe("pass");
+    expect(route("https://data.example.org/icon.png")).toBe("pass");
   });
 
   it("passes through range requests", () => {
     // A range read is PMTiles. A 206 cannot be stored with Cache.put, and
-    // pretending otherwise would silently drop every tile on the floor.
-    expect(route(`${ORIGIN}/basemap.pmtiles`, { range: true })).toBe("pass");
-    expect(route(`${ORIGIN}/api/boundaries/adm2.json`, { range: true })).toBe("pass");
+    // pretending otherwise would silently drop every tile on the floor. What
+    // is kept of the background map, the page keeps: lib/tiles.ts.
+    expect(route(`${ORIGIN}/sierra-leone-basemap.pmtiles`, { range: true })).toBe("pass");
+    expect(route(`${ORIGIN}/api/outlines/adm2.json`, { range: true })).toBe("pass");
   });
 
   it("passes through anything that is not a GET", () => {
     for (const method of ["POST", "PUT", "DELETE", "HEAD"]) {
       expect(route(`${ORIGIN}/api/manifest`, { method })).toBe("pass");
     }
+  });
+
+  it("passes through the downloads, so that nobody is handed last year's file", () => {
+    expect(route(`${ORIGIN}/api/boundaries/adm2.json`)).toBe("pass");
+    expect(route(`${ORIGIN}/downloads/places-osm.csv`)).toBe("pass");
   });
 
   it("passes through other API routes, which are per-request", () => {
@@ -150,7 +165,7 @@ describe("a site served under a base path, as on GitHub Pages", () => {
 
   it("applies the same rules inside the base", () => {
     expect(at("/SLMAP/api/manifest")).toBe("data");
-    expect(at("/SLMAP/api/boundaries/adm2.json")).toBe("data");
+    expect(at("/SLMAP/api/outlines/adm2.json")).toBe("data");
     expect(at("/SLMAP/_next/static/chunks/main.js")).toBe("shell");
     expect(at("/SLMAP/?place=kroo-bay", { mode: "navigate" })).toBe("navigate");
     expect(at("/SLMAP", { mode: "navigate" })).toBe("navigate");
@@ -235,5 +250,192 @@ describe("the precache", () => {
     const cache = recorder();
     await expect(w.precache(cache, w.OFFLINE_URL)).rejects.toThrow(/404/);
     expect(cache.stored.size).toBe(0);
+  });
+});
+
+// --- what a reader gets when the network is good, bad and gone ------------------
+
+const html = (body: string, init: ResponseInit = {}) =>
+  new Response(body, { headers: { "Content-Type": "text/html; charset=utf-8" }, ...init });
+const gone = () => Promise.reject(new TypeError("Failed to fetch"));
+
+/**
+ * A worker on a site made of `files`, whose network can be cut. `asked` is
+ * every path it went to the network for.
+ */
+function site(files: Record<string, () => Response | Promise<Response>>, more = {}) {
+  const storage = new FakeCaches(ORIGIN);
+  const net = { up: true, asked: [] as string[] };
+  const worker = load(
+    `${ORIGIN}/sw.js`,
+    async (r) => {
+      const path = new URL(typeof r === "string" ? r : r.url, ORIGIN).pathname;
+      net.asked.push(path);
+      if (!net.up) return gone();
+      return files[path] ? files[path]() : html("not found", { status: 404 });
+    },
+    { caches: storage, ...more },
+  );
+  /** Opens a page, and waits until what follows it is done. */
+  const open = async (path: string, patience?: number) => {
+    const { answer, done } = worker.navigate(new Request(ORIGIN + path), patience);
+    const res = await answer;
+    await done;
+    return { status: res.status, body: await res.text() };
+  };
+  return { storage, net, worker, open };
+}
+
+const SITE = {
+  "/": () => html('<script src="/_next/static/a.js"></script>the map'),
+  "/offline": () => html("you are offline"),
+  "/districts/": () => html('<link href="/_next/static/b.css"/>the districts'),
+  "/_next/static/a.js": () => new Response("a"),
+  "/_next/static/b.css": () => new Response("b"),
+  "/_next/static/map.js": () => new Response("map"),
+  "/api/manifest": () => Response.json({}),
+  "/api/outlines/adm2.json": () => Response.json({}),
+  "/api/places.json": () => Response.json({}),
+};
+
+describe("after one visit", () => {
+  it("the map's page is kept with its scripts, its data and the villages", async () => {
+    const { storage, worker } = site(SITE);
+    await worker.precacheAll();
+    expect(storage.paths(worker.PAGES).sort()).toEqual(["/", "/offline/"]);
+    expect(storage.paths(worker.SHELL)).toEqual(["/_next/static/a.js"]);
+    expect(storage.paths(worker.DATA).sort()).toEqual([
+      "/api/manifest",
+      "/api/outlines/adm2.json",
+      "/api/places.json",
+    ]);
+  });
+
+  it("the villages are left out when the reader has asked to save data", async () => {
+    const { net, worker } = site(SITE, {
+      self: {
+        location: { origin: ORIGIN, href: `${ORIGIN}/sw.js` },
+        addEventListener: () => {},
+        navigator: { connection: { saveData: true } },
+      },
+    });
+    await worker.precacheAll();
+    expect(net.asked).toContain("/api/outlines/adm2.json");
+    expect(net.asked).not.toContain("/api/places.json");
+  });
+
+  it("one file that fails does not cost the rest", async () => {
+    const { storage, worker } = site({ ...SITE, "/api/manifest": gone });
+    await worker.precacheAll();
+    expect(storage.paths(worker.PAGES)).toContain("/");
+    expect(storage.paths(worker.DATA)).toContain("/api/places.json");
+  });
+
+  it("keeps the script that draws the map, which no page names", async () => {
+    const { storage, worker } = site(SITE);
+    await worker.keep([
+      `${ORIGIN}/_next/static/map.js`,
+      `${ORIGIN}/api/og?place=bo`, // drawn per request
+      // Read in parts by the page. All of it would be a hundred megabytes.
+      `${ORIGIN}/sierra-leone-basemap.pmtiles`,
+      "https://data.example.org/flood-frequency.pmtiles", // not ours
+    ]);
+    expect(storage.paths(worker.SHELL)).toEqual(["/_next/static/map.js"]);
+    expect(storage.paths(worker.DATA)).toEqual([]);
+  });
+
+  it("throws out the oldest scripts, but none this page is using", async () => {
+    const { storage, worker } = site(SITE);
+    const shell = await storage.open(worker.SHELL);
+    // The first one saved is still in use: it has not changed in years.
+    for (let i = 0; i < worker.MOST_SCRIPTS + 5; i++) {
+      await shell.put(`/_next/static/${i}.js`, new Response(""));
+    }
+    await worker.keep([`${ORIGIN}/_next/static/0.js`]);
+    const left = storage.paths(worker.SHELL);
+    expect(left).toHaveLength(worker.MOST_SCRIPTS);
+    expect(left.slice(0, 2)).toEqual(["/_next/static/0.js", "/_next/static/6.js"]);
+  });
+});
+
+describe("opening a page", () => {
+  it("comes from the network while there is one", async () => {
+    let edition = 1;
+    const { open } = site({ ...SITE, "/districts/": () => html(`edition ${edition}`) });
+    expect((await open("/districts/")).body).toBe("edition 1");
+    edition = 2;
+    expect((await open("/districts/")).body).toBe("edition 2");
+  });
+
+  it("comes from the saved copy without one, whatever follows the question mark", async () => {
+    const { net, open } = site(SITE);
+    await open("/?place=kroo-bay");
+    await open("/districts/");
+    net.up = false;
+    expect((await open("/?unit=SL0206")).body).toContain("the map");
+    expect((await open("/districts")).body).toContain("the districts");
+  });
+
+  it("is the offline page when it was never saved", async () => {
+    const { net, open, worker } = site(SITE);
+    await worker.precacheAll();
+    net.up = false;
+    expect((await open("/districts/")).body).toBe("you are offline");
+  });
+
+  it("does not wait for ever when there is a saved copy", async () => {
+    const files: typeof SITE = { ...SITE };
+    const { open } = site(files);
+    await open("/");
+    let arrive = (_: Response) => {};
+    const slow = new Promise<Response>((resolve) => (arrive = resolve));
+    (files as Record<string, () => Response | Promise<Response>>)["/"] = () => slow;
+    setTimeout(() => arrive(html("late")), 60);
+    expect((await open("/", 5)).body).toContain("the map");
+    // It did arrive in the end, and is what the next visit gets.
+    expect((await open("/")).body).toBe("late");
+  });
+
+  it("waits for as long as it takes when there is none", async () => {
+    const { open } = site({
+      ...SITE,
+      "/": () => new Promise((resolve) => setTimeout(() => resolve(html("late")), 40)),
+    });
+    expect((await open("/", 5)).body).toBe("late");
+  });
+
+  it("comes from the saved copy when the server is broken", async () => {
+    let broken = false;
+    const { open } = site({
+      ...SITE,
+      "/": () => (broken ? html("oops", { status: 503 }) : html("the map")),
+    });
+    await open("/");
+    broken = true;
+    expect(await open("/")).toEqual({ status: 200, body: "the map" });
+  });
+
+  it("says when there is no such page, and does not keep that", async () => {
+    const { open, storage, worker } = site(SITE);
+    expect((await open("/nowhere/")).status).toBe(404);
+    expect(storage.paths(worker.PAGES)).toEqual([]);
+  });
+
+  it("does not keep a download as a page", async () => {
+    const { open, storage, worker } = site(SITE);
+    await open("/api/places.json");
+    expect(storage.paths(worker.PAGES)).toEqual([]);
+  });
+
+  it("is not saved without its scripts: the last copy that works stays", async () => {
+    const files: Record<string, () => Response | Promise<Response>> = { ...SITE };
+    const { net, open } = site(files);
+    await open("/");
+    // A new version of the site, and the connection drops half way through.
+    files["/"] = () => html('<script src="/_next/static/new.js"></script>the new map');
+    files["/_next/static/new.js"] = gone;
+    expect((await open("/")).body).toContain("the new map");
+    net.up = false;
+    expect((await open("/")).body).toContain("a.js");
   });
 });

@@ -17,7 +17,8 @@ Paths are relative to the repository root.
 ## Where the project actually stands
 
 Verified by execution on 2026-09-16, not by reading the code; test counts and
-the boundary rows updated 2026-11-25.
+the boundary rows updated 2026-11-25. The counts are out of date the week they
+are written: CI prints today's.
 
 | Check | Result |
 |---|---|
@@ -275,7 +276,7 @@ Referenced across the code, documented nowhere:
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | `app/layout.tsx`, `lib/url-state.ts` | OG `metadataBase`, share URLs |
 | `NEXT_PUBLIC_CDN_BASE` | `lib/manifest.ts` | overrides manifest `cdn` |
-| `NEXT_PUBLIC_BASEMAP_URL` | `lib/manifest.ts` | own basemap vs Protomaps demo |
+| `NEXT_PUBLIC_BASEMAP_URL` | `next.config.mjs`, `lib/manifest.ts` | the background map, when it is not in `public/` |
 | `R2_BUCKET`, `R2_ENDPOINT`, `CDN_BASE` | `pipeline/config.py` | object storage |
 | `GEE_PROJECT` | `pipeline/config.py` | Earth Engine |
 | `GCS_STAGING_BUCKET` | `pipeline/config.py` | Earth Engine export staging (GCS), added with 3.2 |
@@ -370,7 +371,13 @@ does not see them. Move or duplicate to the root.
 > gate, an undeclared mismatch blocks every level in Python as it does in the
 > app, a short or malformed chiefdom file is refused rather than landed blocked,
 > rings collapsed to zero area are caught, and a changed source file is
-> reported.
+> reported. **On 18 December 2026 HDX replaced the file** with a release that
+> has the same 5 and 16 but a new p-code for every unit, and 209 units at the
+> third level. It passed every check above and would have broken every link and
+> join, so the fetcher now refuses a file that drops p-codes already in `data/`
+> unless told `--accept-new-pcodes`. **Not adopted, and a decision to take:**
+> `docs/methods/admin-boundaries.md` says what it changes, what is unclear
+> about it and what adopting it takes.
 
 **Files:** `pipeline/boundaries/fetch_admin.py`, `data/sle-adm{1,2,3}.geojson`
 
@@ -422,15 +429,13 @@ authoritative and is not.
 Already present as a runtime check in `fetch_admin.py` (exit code 2). Promote
 it to CI so no one can publish around it.
 
-### 1.3 ⚠️ `places.ts` districts are also pre-2017 ◐
+### 1.3 ⚠️ `places.ts` districts are also pre-2017 ✅
 
-> **Partly done.** **Join test done, gazetteer not.** `apps/web/tests/places-
-> join.test.ts` asserts every `Place.district` exists in the ADM2 file, reading
-> either property spelling so it survives the geoBoundaries-to-COD-AB switch.
-> All 27 resolve today. The coverage gap is recorded as a failing-on-purpose
-> test: no seed place falls in Falaba or Karene. Fixing that belongs with 2.5,
-> not with two more hand-typed coordinates. **Since COD-AB landed** all 27
-> still resolve against its district names, character for character.
+> **Done, with 2.5.** The seed list is gone. The district of every place is
+> worked out in the pipeline from the committed boundaries and kept as a
+> p-code, so there is no name to mismatch. The build refuses to write a
+> gazetteer in which a district has no town, and `apps/web/tests/places.test.ts`
+> checks that Falaba and Karene reach the page.
 
 **File:** `apps/web/src/lib/places.ts`
 
@@ -464,7 +469,25 @@ Update `manifest.admin`: `count` to match `expected`, `status` to `ok`, remove
 Per `docs/architecture.md`: *"Basemap + admin boundaries + search. Proves the
 shell."* Most of this is built; it needs real data underneath it.
 
-### 2.1 🔧 Build a Sierra Leone basemap
+### 2.1 🔧 Build a Sierra Leone basemap ✅
+
+> **Done.** The demo bucket below was taken away, and for as long as the site
+> depended on it readers had a grey rectangle for a map.
+> `pipeline/basemap/cut_basemap.py` now cuts Sierra Leone out of the map of the
+> world that Protomaps makes from OpenStreetMap every day: 113,779 tiles to zoom
+> 15, 97 MB, in some ten seconds, with nothing but Python. Those are the tiles
+> planetiler would have drawn, so there was no need to draw them again. The
+> Pages workflow does this before every build and serves the file with the site,
+> and when no build can be had it carries over the copy that the site has. The
+> style in `lib/basemap.ts` is written for what goes on top of it: pale land,
+> grey water, the names people find their way by, and no borders but the
+> government's. **Known gap:** OpenStreetMap is uneven. Freetown has its
+> houses one by one, but of the 8,640 villages and hamlets in
+> `data/places-osm.json`, 3,864 had no house drawn within 500 metres on
+> 22 December 2026. So nothing may be counted from this map, people least of
+> all (Phase 5), and `/about` tells readers that a place that looks empty may
+> well be lived in.
+
 `basemapUrl()` falls back to `https://demo-bucket.protomaps.com/v4.pmtiles` —
 a **whole-planet demo bucket with no availability guarantee**, fine for first
 boot, unacceptable in production. Extract Sierra Leone from an OSM planet
@@ -477,13 +500,13 @@ configure CORS to permit **HTTP range requests** — PMTiles is unusable without
 them. Replace the `https://data.example.org` placeholder in
 `data/manifest.json` and `config.py`. Set a spend cap the same day.
 
-### 2.3 🔧 Point the app at the real basemap ◐
+### 2.3 🔧 Point the app at the real basemap ✅
 
-> **Partly done.** `NEXT_PUBLIC_BASEMAP_URL` is documented in
-> `apps/web/.env.example`, `basemapUrl()` prefers a published basemap over the
-> demo bucket automatically once the CDN is real, and `MapView` logs a loud
-> warning when the demo planet is in use. The remaining half is 2.1 and 2.2:
-> there is no basemap to point at yet.
+> **Done.** The app takes `NEXT_PUBLIC_BASEMAP_URL` when that is set, then the
+> file that `npm run basemap` puts in `public/`, then the published one, once
+> the CDN in the manifest is real (2.2). There is no fallback to anybody else's
+> server any more. With no background the map draws the districts and the towns
+> by itself, and the console says how to get one.
 
 Set `NEXT_PUBLIC_BASEMAP_URL`, keep the demo fallback for local development
 only, and log a visible warning when the fallback is in use.
@@ -493,17 +516,29 @@ only, and log a visible warning when the fallback is in use.
 > **Done.** Level switcher (none / province / district / chiefdom), hover via
 > feature state, and a click-through readout carrying the unit's name, level
 > and p-code. Both level and selected unit are URL state. Reads published
-> PMTiles with `promoteId: "pcode"` when they exist, and falls back to
-> `/api/boundaries/<level>.json` over the committed GeoJSON until 1.4 — behind a
-> route, so a megabyte of chiefdom geometry is not bundled into everyone's
-> JavaScript.
+> PMTiles with `promoteId: "pcode"` when they exist, and until 1.4 falls back to
+> `/api/outlines/<level>.json`: the committed boundaries as TopoJSON, 85 KB
+> compressed for the districts against 271 KB of GeoJSON. **Since then:** names
+> on the map, a list of districts to choose from by keyboard, and the unit
+> framed when a link opens it. `/api/boundaries` is still there, as the
+> download.
 
 `MapView.tsx` renders the basemap and one data layer. It never adds the admin
 source at all. Add boundary rendering, hover highlighting via feature state, a
 click-through to per-unit statistics, and a level switcher for
 province/district/chiefdom.
 
-### 2.5 🔧 Replace the seed gazetteer
+### 2.5 🔧 Replace the seed gazetteer ✅
+
+> **Done.** `pipeline/places/build_gazetteer.py` writes 8,732 towns, villages
+> and hamlets from OpenStreetMap and 43 Freetown places from COD-AB level 4 and
+> the NGA names server, in two files because the licences differ. Every id an
+> old link may carry still works, and the build refuses to drop one. Several
+> hand-typed positions were wrong, Lungi by 3.9 km. **Known gap:** Culvert is
+> in no source found; it keeps its hand-entered position and is marked
+> approximate on the map. `docs/methods/places.md` has the accuracy measured
+> against the NGA server.
+
 `places.ts` documents itself as temporary: 27 hand-typed approximate
 coordinates, *"NOT a data source"*. Build a real gazetteer from OSM plus
 COD-AB in the pipeline and delete the file. Keep the Freetown neighbourhoods —
@@ -517,8 +552,12 @@ searches for.
 > rings, and `prefers-reduced-motion` honoured in MapView's `flyTo` as well as
 > in CSS. The palette contrast audit is now `tests/palettes.test.ts` rather
 > than an opinion — it found that a diverging ramp's arms are indistinguishable
-> by lightness, so the legend now prints an explicit sign. **Not done:** no
-> testing with a real screen reader or a real handset.
+> by lightness, so the legend now prints an explicit sign. Everything on the map
+> can be reached without a pointer, what search and the map did is announced,
+> and there are dark colours for a device set to dark. CI runs axe on every
+> kind of page and state of the map, light and dark, on a computer's screen and
+> on a phone's, and finds nothing. **Not done:** no testing with a real screen
+> reader or a real handset. Axe finds perhaps a third of what a person would.
 
 The target user has a phone and patchy 3G, and the current layout is a fixed
 sidebar beside a map. Needs: a mobile layout, keyboard navigation through the
@@ -526,20 +565,24 @@ layer panel, screen-reader descriptions for map state, a contrast audit of the
 three palettes in `Legend.tsx`, and honest respect for `prefers-reduced-motion`
 (`MapView` hard-codes a 900ms `flyTo`).
 
-### 2.7 🔧 Offline and low-bandwidth ◐
+### 2.7 🔧 Offline and low-bandwidth ✅
 
-> **Partly done — built the true half, corrected the claim.** The doc was wrong
+> **Done — built it, and corrected the claim.** The doc was wrong
 > in a way worth spelling out: a PMTiles read is a Range request, the response
 > is 206, and the Cache API refuses to store a 206 outright. Tiles do not cache
-> cleanly in a service worker. `public/sw.js` now caches what genuinely is
-> cacheable — the app shell, `/api/manifest` and `/api/boundaries/*` — with
-> network-first navigation falling back to `/offline`, and passes through every
-> cross-origin request, every range request and every non-GET. So the
-> interface, the layer list and the district boundaries survive a tunnel; the
-> basemap tiles do not, and the offline page says so. Range caching becomes
-> worth writing once 2.1 and 2.2 put a basemap on our own domain with CORS —
-> today it is a cross-origin opaque response with nothing readable to store. 12
-> tests run the routing rules in a sandbox.
+> cleanly in a service worker. `public/sw.js` keeps what can be kept: the map's
+> own page, its scripts, the district outlines and the names of every village on
+> the first visit, and each page as it is read. After that the map opens with no
+> connection, finds a village and says which district it is in. Pages are asked
+> for from the network first and the saved copy answers when it fails or takes
+> over four seconds; downloads, other sites, range requests and anything but a
+> GET are left alone. **Since then:** the background map, since 2.1 put it on our
+> own domain. The page keeps the parts it reads, in `lib/tiles.ts`, each under
+> its byte range: what was looked at close by is there again without a
+> connection, and the rest of the country from afar. `tests/sw.test.ts` and
+> `tests/tiles.test.ts` check the rules, and `e2e/offline.spec.ts` unplugs the
+> network and uses the map. **Known gap:** nobody can choose a district to take
+> along whole. They have to look at it first.
 
 `docs/architecture.md` claims PMTiles "caches cleanly in a service worker,
 which is what makes the offline story plausible for a user in Kenema on 3G."
@@ -789,18 +832,43 @@ here."* Not built. Needs a time dimension in the manifest — the architecture
 doc's example URL already anticipates `&t=2025-08`, but `url-state.ts` has no
 `t` parameter.
 
-### 7.2 🔧 Render a real map in the OG card
+### 7.2 🔧 Render a real map in the OG card ✅
+
+> **Done.** The card has the country on it, drawn from the committed boundaries
+> with the district picked out, so there is no image per place to make in the
+> pipeline. Every page names one. `/og/home.png` and one for each district are
+> made at build time, so GitHub Pages serves them; `/api/og` draws one for any
+> place where there is a server. On GitHub Pages every link into the map
+> (`/?unit=…`) has the country's card, because a static page is the same file
+> whatever follows the `?`. A district's own page has a card of its own.
+
 `/api/og` produces a handsome typographic card with **no map in it**. A
 static-map thumbnail, generated per place in the pipeline and composited here,
 would be far more clickable. Also wire `openGraph.images` in `layout.tsx` —
 currently the route exists but nothing references it, so shared links do not
 use it.
 
-### 7.3 🔧 Embeddable iframe
+### 7.3 🔧 Embeddable iframe ✅
+
+> **Done.** `/embed` takes the same address as the map. "Put this map in your
+> page" under the map's panel gives the code for what is on the screen. In a
+> frame, two fingers or Ctrl move the map, so it does not trap somebody
+> scrolling past it; the credit is always open, and links lead out to the full
+> site.
+
 A newsroom will want the map inside its own article. One route, fixed
 dimensions, no chrome, attribution baked in.
 
-### 7.4 🔧 Download buttons
+### 7.4 🔧 Download buttons ◐
+
+> **Done for what exists.** `/data` has the boundaries as GeoJSON and the
+> districts and places as CSV, each with its source and licence inside the
+> file. The chiefdoms' outlines carry the reason they are blocked, and no
+> figure is given for anything smaller than a district. A layer's own files are
+> listed there from the manifest once it is `ready`, and `publish.py` writes
+> those entries. **Not done:** there is no layer yet, so that half has only run
+> against a made-up one, in `tests/data-page.test.ts`.
+
 `i18n.ts` has a `download` string with zero uses in the codebase (so do
 `attribution` and `explore` — three strings translated for a UI that was never
 built). Per-layer GeoTIFF, GeoJSON and CSV, with the licence and citation
@@ -838,7 +906,14 @@ unambiguous: *"Every layer needs a page here before it ships. No exceptions, no
 Every layer's `citation` is `null`. `MapView.tsx` already passes it to MapLibre
 as source attribution, so filling it in propagates to the map automatically.
 
-### 8.6 📄 A sources and licence page
+### 8.6 📄 A sources and licence page ✅
+
+> **Done**, as part of `/data`: every source in use and every one planned, its
+> licence and the credit it asks for, and how to cite the site. Two terms to
+> settle before their layers ship: FABDEM may not be used commercially, so the
+> low-ground layer cannot be CC BY, and WorldPop's files made from
+> OpenStreetMap are ODbL rather than CC BY.
+
 `i18n.ts` has an `attribution` string — "Sources & licence" / "Usai di data
 kɔmɔt" — that nothing renders. Upstream terms differ per layer (CC BY 4.0,
 Copernicus open, ODbL, FABDEM's non-commercial clause); the user needs one page
@@ -849,6 +924,12 @@ that states them.
 ## Phase 9 — Language and audience
 
 ### 9.1 ⛔ Get the Krio reviewed by a native speaker
+
+> **Not done, and ready to hand over.** `docs/krio-review.md` has every Krio
+> phrase on one sheet, numbered, beside its English; a test keeps it in step
+> with the site. A reader who chooses Krio is told that it is a draft, and
+> there is an issue form for correcting it.
+
 Flagged in three places in the codebase, and rightly. Every `kri` string in
 `lib/i18n.ts` and `data/manifest.json` is machine-drafted and unreviewed.
 Shipping broken Krio to a Sierra Leonean audience would undercut the entire
@@ -856,13 +937,28 @@ premise — a public tool that does not speak the language most people actually
 use is just another expat dashboard. **This is a launch blocker, not a polish
 item.** Budget for paid review, credit the reviewer.
 
-### 9.2 🔧 Close the i18n gaps
+### 9.2 🔧 Close the i18n gaps ◐
+
+> **Partly done.** Everything on the map screen has both languages, the page
+> declares which one it is in, and the choice is remembered. **Not done:** the
+> units below, and the pages of text (districts, data, about, methods), which
+> are in English only.
+
 `LayerPanel.tsx` falls back to `l.title.en` when a Krio string is missing, but
 `Legend.tsx` renders `layer.unit` — "% of observations", "metres above
 drainage", "NDVI z-score" — untranslated in both languages. Units need Krio
 too, and they are the hardest strings to get right.
 
-### 9.3 🔧 Design for the actual network
+### 9.3 🔧 Design for the actual network ◐
+
+> **Measured, and held.** Compressed, the front page with its scripts is
+> 142 KB, the map library 276 KB and the districts 86 KB. The page can be read
+> and searched before the map library arrives, and shows a drawing of the
+> districts until then. `npm run check:export` fails when any of the three grows
+> past its limit. The background map comes after all that, and once: on a phone
+> 71 KB for the whole country and 139 KB for Kroo Bay, on a computer's screen
+> 175 and 252 KB. **Not done:** timing it on a real 3G connection.
+
 Measure and budget the first-load payload on a throttled 3G connection.
 MapLibre plus the Protomaps basemap style is not small.
 
@@ -896,8 +992,8 @@ usage; both are grant evidence.
 Hobby is licensed non-commercial. Once grant money flows this is a grey area —
 move to Pro or apply to the OSS programme. Do not discover this mid-grant.
 The static export on GitHub Pages (`.github/workflows/pages.yml`) is a way out
-that costs nothing, at the price of a rebuild per data update and no per-place
-OG cards — see `docs/hosting.md`.
+that costs nothing, at the price of a rebuild per data update and the same card
+for every link into the map — see `docs/hosting.md`.
 
 ### 10.6 🤝 Apply to credit programmes
 **Cloudflare Project Galileo** (free enterprise protection for public-interest,
@@ -920,7 +1016,9 @@ before: the conversation goes better with a working map than with a roadmap.
 Separately, and not gated on a published layer: ask Statistics Sierra Leone,
 the Electoral Commission and the Ministry of Local Government for chiefdom
 boundaries covering all 190 chiefdoms, with p-codes. It is the only way to
-unblock the chiefdom level (1.1) before OCHA's COD-AB carries the 190.
+unblock the chiefdom level (1.1) before OCHA's COD-AB carries the 190. The
+December 2026 release may be about to: ask OCHA, through the contact on HDX,
+whether its new p-codes are final and what its 209 units are.
 
 ---
 
