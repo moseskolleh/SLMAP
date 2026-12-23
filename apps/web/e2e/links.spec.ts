@@ -1,7 +1,10 @@
 /**
  * A shared link opens on what was shared. lib/url-state.ts has the reasons.
  */
-import { card, drag, expect, openMap, query, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+import { unpackPlaces } from "../src/lib/places";
+import { card, drag, expect, found, openMap, query, searchBox, test } from "./fixtures";
 
 test("the front page opens on the whole country, and its address stays clean", async ({ page }) => {
   await openMap(page);
@@ -79,6 +82,67 @@ test("a link to a village fetches the villages to find it", async ({ page }) => 
   await openMap(page, `?place=${id}`);
   await expect(card(page).getByRole("heading")).toHaveText(name);
   expect(query(page)).toEqual({ place: id });
+});
+
+test.describe("a village that arrives late does not take back a reader who", () => {
+  // The list of villages is 76 KB, and on a slow connection the last to come.
+  // Until then the map can be used, and a reader does not have to wait for it.
+  const open = async (page: Page) => {
+    // Without the flight, so that where the map is does not depend on when.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const villages = unpackPlaces(await (await page.request.get("./api/places.json")).json());
+    const south = villages.find((p) => p.lat < 7.2)!;
+    let send = () => {};
+    const sent = new Promise<void>((resolve) => (send = resolve));
+    await page.route("**/api/places.json", async (route) => {
+      await sent;
+      await route.fallback();
+    });
+    await openMap(page, `?place=${south.id}`);
+    return { south, send };
+  };
+  /** Where the map is. The address only says so once a reader has moved it. */
+  const where = async (page: Page) => {
+    await drag(page, 12, 0);
+    await expect.poll(() => query(page)).toHaveProperty("lng");
+    const { lat, z } = query(page);
+    return { lat: Number(lat), zoom: Number(z) };
+  };
+
+  test("has chosen a district", async ({ page }) => {
+    const { south, send } = await open(page);
+    await page.getByLabel("Go to a district").selectOption("SL0206");
+    send();
+    // It is here once the search knows it.
+    await searchBox(page).fill(south.name);
+    await expect(found(page).first()).toContainText(south.name);
+    await searchBox(page).press("Escape");
+    await expect(card(page).getByRole("heading")).toHaveText("Falaba");
+    expect((await where(page)).lat).toBeGreaterThan(9);
+  });
+
+  test("has gone back to the whole country", async ({ page }) => {
+    const { south, send } = await open(page);
+    await page.getByRole("button", { name: "Show the whole country" }).click();
+    send();
+    await searchBox(page).fill(south.name);
+    await expect(found(page).first()).toContainText(south.name);
+    await searchBox(page).press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    expect((await where(page)).zoom).toBeLessThan(9);
+  });
+
+  test("has moved the map", async ({ page }) => {
+    const { south, send } = await open(page);
+    await drag(page, 60, 20);
+    await expect.poll(() => query(page)).toHaveProperty("lng");
+    const before = query(page);
+    send();
+    // The link was about it, so it is named. The map stays where it was put.
+    await expect(card(page).getByRole("heading")).toHaveText(south.name);
+    await page.waitForTimeout(300);
+    expect(query(page)).toEqual(before);
+  });
 });
 
 test.describe("a link that makes no sense", () => {
