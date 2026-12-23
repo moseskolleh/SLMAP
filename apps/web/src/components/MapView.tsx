@@ -42,6 +42,8 @@ export interface MapMove {
 
 /** What is not working. Each stays true until it works again. */
 export interface MapTrouble {
+  /** This file, and the library that draws the map, did not arrive. */
+  script: boolean;
   /** The browser cannot draw a map at all. */
   map: boolean;
   basemap: boolean;

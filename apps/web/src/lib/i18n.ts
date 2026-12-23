@@ -119,6 +119,10 @@ export const t = {
     en: "This browser cannot draw the map. The district pages and the downloads work without it.",
     kri: "Dis brawza nɔ ebul fɔ drɔ di map. Di distrikt pej dɛn ɛn di data stil de wok.",
   },
+  mapFailed: {
+    en: "The map could not be loaded.",
+    kri: "Di map nɔ ebul fɔ kam.",
+  },
   basemapFailed: {
     en: "The background map is not loading. Districts, towns and search still work.",
     kri: "Di map we de biɛn nɔ de kam. Di distrikt dɛn, di tɔŋ dɛn ɛn di sach stil de wok.",

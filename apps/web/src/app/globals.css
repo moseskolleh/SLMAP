@@ -11,6 +11,8 @@
   --accent-fg: #ffffff;
   --warn: #92400e;
   --warn-bg: #fef6e7;
+  /* What the map is drawn on: INK in lib/basemap.ts. */
+  --ground: #d9dfe5;
   --radius: 8px;
   --shadow: 0 4px 16px rgb(0 0 0 / 12%);
   --sidebar: 340px;
@@ -31,6 +33,7 @@
     --accent-fg: #04121c;
     --warn: #fbbf24;
     --warn-bg: #241c07;
+    --ground: #2a3038;
     --shadow: 0 4px 16px rgb(0 0 0 / 55%);
   }
 }
@@ -256,14 +259,19 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .site-links a { padding: 4px 0; font-size: 13.5px; }
 
 /* ---------- map ---------- */
-.map-wrap { position: relative; flex: 1; min-width: 0; }
+.map-wrap { position: relative; flex: 1; min-width: 0; background: var(--ground); }
+/* The districts, drawn small, where the map will be. The margins are the ones
+   MapView leaves around the country, so the map arrives on top of it. */
+.sketch {
+  position: absolute; inset: 24px 24px 36px;
+  background: center / contain no-repeat;
+}
 /* MapLibre's stylesheet gives its container `position: relative`. It arrives
    with the map's own chunk, after this file, so at equal specificity it won:
    the map collapsed to 0px tall and a production build drew nothing at all.
    The second selector outranks it. Every rule for MapLibre's own controls
    below starts with .map for the same reason. */
 .map, .map.maplibregl-map { position: absolute; inset: 0; font-family: inherit; }
-.map-loading { background: var(--panel); }
 
 /* What sits on the map, down its left side: the card, then notices. The strip
    itself lets taps through to the map; what is in it does not. */

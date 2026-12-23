@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 
 import AdminSwitcher from "./AdminSwitcher";
@@ -32,11 +31,7 @@ import {
 } from "@/lib/url-state";
 import { useVillages } from "@/lib/use-villages";
 
-// MapLibre touches window on import — keep it off the server.
-const MapView = dynamic(() => import("./MapView"), {
-  ssr: false,
-  loading: () => <div className="map map-loading" />,
-});
+type MapComponent = typeof import("./MapView").default;
 
 /** On github.io every project site of an owner shares one storage. */
 const LANG_KEY = "slmap-lang";
@@ -66,6 +61,7 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
   // published. ROADMAP 0.5.
   const [resolved, setResolved] = useState<ResolvedManifest>(BUNDLED);
   const [trouble, setTrouble] = useState<MapTrouble>({
+    script: false,
     map: false,
     basemap: false,
     outlines: false,
@@ -169,9 +165,10 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
   }, [look]);
 
   // --- on or off the network ---------------------------------------------------------
+  const report = useCallback((t: Partial<MapTrouble>) => setTrouble((was) => ({ ...was, ...t })), []);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const failed = useRef(false);
-  failed.current = trouble.basemap || trouble.outlines || trouble.layer;
+  failed.current = trouble.script || trouble.basemap || trouble.outlines || trouble.layer;
   useEffect(() => {
     const changed = () => {
       setOffline(!navigator.onLine);
@@ -186,6 +183,31 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
       window.removeEventListener("offline", changed);
     };
   }, [retry]);
+
+  // --- the map ------------------------------------------------------------------------
+  // It and the library under it are most of the weight of the page, and they
+  // need a browser to load in, so they are fetched there, after the rest. That
+  // also makes them the likeliest thing to be lost on a bad connection.
+  // next/dynamic takes the page down with them when they are; this does not.
+  const [MapView, setMapView] = useState<MapComponent | null>(null);
+  useEffect(() => {
+    if (MapView) return;
+    let live = true;
+    import("./MapView").then(
+      (m) => {
+        if (!live) return;
+        setMapView(() => m.default);
+        report({ script: false });
+      },
+      (e: unknown) => {
+        console.warn("[slmap] the map did not load", e);
+        if (live) report({ script: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [MapView, attempt, report]);
 
   // The manifest is fetched, not bundled, so a pipeline run reaches readers
   // without a redeploy. If the fetch fails we keep the bundled copy — a stale
@@ -280,8 +302,6 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
     [change],
   );
 
-  const report = useCallback((t: Partial<MapTrouble>) => setTrouble((was) => ({ ...was, ...t })), []);
-
   const { lang } = view;
 
   return (
@@ -363,7 +383,11 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
           </aside>
 
           <main className="map-wrap">
-            {camera ? (
+            <div
+              className="sketch"
+              style={{ backgroundImage: `url(${withBase("/districts.svg")})` }}
+            />
+            {camera && MapView && (
               <MapView
                 // Another set of colours is another map.
                 key={dark ? "dark" : "light"}
@@ -382,8 +406,6 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
                 onHome={goHome}
                 onTrouble={report}
               />
-            ) : (
-              <div className="map map-loading" />
             )}
             <div className="map-top">
               <Readout
@@ -402,6 +424,16 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
                 onRetry={retry}
                 onDismissLink={() => setLinkProblem(null)}
               />
+              <noscript>
+                {/* Written once, at build time, so always in English. */}
+                <div className="notices">
+                  <p>
+                    The map and the search need JavaScript, which is switched off here or did not
+                    load. <Link href="/districts">The sixteen districts</Link> and{" "}
+                    <Link href="/data">the data</Link> can be read without it.
+                  </p>
+                </div>
+              </noscript>
             </div>
             <Legend layerId={view.layer} lang={lang} />
           </main>

@@ -46,6 +46,7 @@ export default function Notices({
   // Being offline explains everything after it, and one "Try again" tries all
   // of them, so only the first is said.
   if (offline) notes.push(["offline", tr("offline", lang)]);
+  else if (trouble.script) notes.push(["script", <>{tr("mapFailed", lang)} {retry}</>]);
   else if (trouble.layer) notes.push(["layer", <>{tr("layerFailed", lang)} {retry}</>]);
   else if (trouble.outlines) notes.push(["outlines", <>{tr("outlinesFailed", lang)} {retry}</>]);
   else if (trouble.basemap) notes.push(["basemap", <>{tr("basemapFailed", lang)} {retry}</>]);

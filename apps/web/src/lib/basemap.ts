@@ -23,7 +23,9 @@ export const INK = {
     area: "#075985",
     text: "#374151",
     halo: "#ffffff",
-    land: "#f1f0ea",
+    land: "#f6f5f1",
+    /** Everywhere there is nothing to show. --ground in globals.css. */
+    ground: "#d9dfe5",
   },
   dark: {
     line: "#cbd5e1",
@@ -32,6 +34,7 @@ export const INK = {
     text: "#e2e8f0",
     halo: "#0d1117",
     land: "#1f2733",
+    ground: "#2a3038",
   },
 } as const;
 export type Ink = (typeof INK)[keyof typeof INK];
@@ -44,9 +47,11 @@ export function basemapStyle(m: Manifest, dark: boolean): maplibregl.StyleSpecif
     sources: {
       [BASEMAP]: { type: "vector", url: basemapSource(m), attribution: m.basemap.attribution },
     },
-    layers: protomapsLayers(BASEMAP, namedFlavor(dark ? "dark" : "light"), {
-      lang: "en",
-    }) as maplibregl.LayerSpecification[],
+    layers: protomapsLayers(
+      BASEMAP,
+      { ...namedFlavor(dark ? "dark" : "light"), background: (dark ? INK.dark : INK.light).ground },
+      { lang: "en" },
+    ) as maplibregl.LayerSpecification[],
   };
 }
 

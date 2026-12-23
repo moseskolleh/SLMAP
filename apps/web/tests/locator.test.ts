@@ -3,6 +3,7 @@
  * picture a shared link unfurls into.
  */
 import { describe, expect, it } from "vitest";
+import { GET as drawing } from "@/app/districts.svg/route";
 import { GET, generateStaticParams } from "@/app/og/[file]/route";
 import type { Position } from "@/lib/geo";
 import { locator, thin } from "@/lib/locator";
@@ -47,6 +48,21 @@ describe("the drawing of the districts", () => {
     expect(fy / map.height).toBeGreaterThan(0.4);
     expect(kx / map.width).toBeGreaterThan(0.5);
     expect(ky / map.height).toBeLessThan(0.2);
+  });
+});
+
+describe("GET /districts.svg", () => {
+  it("names every district, and says where the lines are from", async () => {
+    const res = drawing();
+    expect(res.headers.get("Content-Type")).toMatch(/^image\/svg\+xml/);
+    const svg = await res.text();
+    for (const d of locator().districts) {
+      expect(svg).toContain(`<path id="${d.pcode}"`);
+      expect(svg).toContain(`<title>${d.name}</title>`);
+    }
+    expect(svg).toContain("OCHA COD-AB");
+    // Shown before the map to a reader who is waiting for the map.
+    expect(svg.length).toBeLessThan(30_000);
   });
 });
 
