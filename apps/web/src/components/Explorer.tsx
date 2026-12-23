@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 
 import AdminSwitcher from "./AdminSwitcher";
+import EmbedCode from "./EmbedCode";
 import LayerPanel from "./LayerPanel";
 import Legend from "./Legend";
+import Link from "./Link";
 import type { Camera, MapMove, MapTrouble } from "./MapView";
 import Notices, { type LinkProblem } from "./Notices";
 import Readout from "./Readout";
@@ -18,7 +19,7 @@ import { BUNDLED, ManifestProvider } from "@/lib/manifest-context";
 import { ZOOM, type Place } from "@/lib/places";
 import { createSearch, type Hit } from "@/lib/search";
 import type { CorePlaces } from "@/lib/server-data";
-import { ISSUES } from "@/lib/site";
+import { KRIO_ISSUES } from "@/lib/site";
 import type { Unit } from "@/lib/units";
 import {
   COUNTRY,
@@ -47,7 +48,17 @@ function savedLang(): Lang | null {
 
 const aim = (p: Place): Camera["to"] => ({ center: [p.lng, p.lat], zoom: ZOOM[p.kind] });
 
-export default function Explorer({ units, places }: { units: Unit[]; places: CorePlaces }) {
+export default function Explorer({
+  units,
+  places,
+  embed = false,
+}: {
+  units: Unit[];
+  places: CorePlaces;
+  /** In a frame on somebody else's page: the map, what is on it, and the way
+   *  here. Nothing that belongs to the site around it. */
+  embed?: boolean;
+}) {
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
   // Whether the position in `view` is one the reader chose, by moving the map
   // or by opening a link that names it. Until then it stays out of the URL,
@@ -94,8 +105,9 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
     const sp = new URLSearchParams(window.location.search);
     const v = parseView(sp);
     const at = parsePosition(sp);
-    // A link that says nothing about language opens in the reader's own.
-    if (!sp.has("lang")) v.lang = savedLang() ?? v.lang;
+    // A link that says nothing about language opens in the reader's own. In a
+    // frame, whoever wrote the page around it has chosen.
+    if (!sp.has("lang") && !embed) v.lang = savedLang() ?? v.lang;
 
     const area = v.unit ? unitByCode.get(v.unit) : undefined;
     if (area) {
@@ -128,16 +140,16 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
     else look({ bounds: COUNTRY });
     setPositioned(at !== null);
     setView(v);
-  }, [core, look, loadVillages, unitByCode]);
+  }, [core, embed, look, loadVillages, unitByCode]);
 
   // --- keep the URL in step ------------------------------------------------------
   // replaceState, so that a pan does not add a step to the back button.
   const urlRead = camera !== null;
+  const query = serialiseView(view, { position: positioned });
   useEffect(() => {
-    if (!urlRead) return;
-    const query = serialiseView(view, { position: positioned });
+    if (!urlRead || embed) return;
     window.history.replaceState(null, "", withBase("/") + (query && `?${query}`));
-  }, [view, positioned, urlRead]);
+  }, [query, urlRead, embed]);
 
   useEffect(() => {
     document.documentElement.lang = view.lang;
@@ -303,24 +315,124 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
   );
 
   const { lang } = view;
+  // A link followed inside a frame would put a whole page into it.
+  const newTab = embed ? "_blank" : undefined;
+
+  const banner = resolved.problems.length > 0 && (
+    // A manifest problem used to throw at module load, which killed the build
+    // instead of degrading a request. Now the reader is told, in the interface,
+    // what is wrong with what they are looking at. ROADMAP 0.10.
+    <div className="manifest-banner" role="status">
+      <strong>{tr("headsUp", lang)}</strong>
+      <ul>
+        {resolved.problems.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+      {resolved.source === "bundled" && <p className="banner-source">{tr("bundled", lang)}</p>}
+    </div>
+  );
+
+  const draft = lang === "kri" && (
+    // Said on the page, not only in the source. ROADMAP 9.1.
+    <p className="draft-note" role="note">
+      {tr("krioDraft", lang)}{" "}
+      <a href={KRIO_ISSUES} target={newTab}>
+        {tr("krioCorrect", lang)} →
+      </a>
+    </p>
+  );
+
+  const map = (
+    <main className="map-wrap">
+      <div
+        className="sketch"
+        style={{ backgroundImage: `url(${withBase("/districts.svg")})` }}
+      />
+      {camera && MapView && (
+        <MapView
+          // Another set of colours is another map.
+          key={dark ? "dark" : "light"}
+          camera={camera}
+          admin={view.admin}
+          unit={view.unit}
+          layer={view.layer}
+          place={place}
+          units={units}
+          towns={towns}
+          lang={lang}
+          dark={dark}
+          attempt={attempt}
+          framed={embed}
+          onMove={moved}
+          onSelectUnit={tapUnit}
+          onHome={goHome}
+          onTrouble={report}
+        />
+      )}
+      <div className="map-top">
+        <Readout
+          unit={unit}
+          place={place}
+          district={place ? unitByCode.get(place.district) : undefined}
+          lang={lang}
+          newTab={newTab}
+          onDistrict={goToUnit}
+          onClose={() => change({ unit: null, place: null })}
+        />
+        <Notices
+          lang={lang}
+          offline={offline}
+          trouble={trouble}
+          link={linkProblem}
+          newTab={newTab}
+          onRetry={retry}
+          onDismissLink={() => setLinkProblem(null)}
+        />
+        <noscript>
+          {/* Written once, at build time, so always in English. */}
+          <div className="notices">
+            <p>
+              The map and the search need JavaScript, which is switched off here or did not
+              load.{" "}
+              <Link href="/districts" target={newTab}>
+                The sixteen districts
+              </Link>{" "}
+              and{" "}
+              <Link href="/data" target={newTab}>
+                the data
+              </Link>{" "}
+              can be read without it.
+            </p>
+          </div>
+        </noscript>
+      </div>
+      <Legend layerId={view.layer} lang={lang} />
+    </main>
+  );
+
+  if (embed) {
+    return (
+      <ManifestProvider value={resolved}>
+        <div className="shell">
+          {banner}
+          {map}
+          {draft}
+          <footer className="embed-bar">
+            <strong>{tr("wordmark", lang)}</strong>
+            <Link href={query ? `/?${query}` : "/"} target={newTab}>
+              {tr("openFullMap", lang)} →
+            </Link>
+          </footer>
+        </div>
+      </ManifestProvider>
+    );
+  }
 
   return (
     <ManifestProvider value={resolved}>
       <div className="shell">
-        {resolved.problems.length > 0 && (
-          // A manifest problem used to throw at module load, which killed the
-          // build instead of degrading a request. Now the reader is told, in the
-          // interface, what is wrong with what they are looking at. ROADMAP 0.10.
-          <div className="manifest-banner" role="status">
-            <strong>{tr("headsUp", lang)}</strong>
-            <ul>
-              {resolved.problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            {resolved.source === "bundled" && <p className="banner-source">{tr("bundled", lang)}</p>}
-          </div>
-        )}
+        {banner}
         <header className="topbar">
           <div className="brand">
             <h1 className="wordmark">{tr("wordmark", lang)}</h1>
@@ -358,13 +470,7 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
 
         <div className="body">
           <aside className="sidebar" aria-label={tr("layers", lang)}>
-            {lang === "kri" && (
-              // Said on the page, not only in the source. ROADMAP 9.1.
-              <p className="draft-note" role="note">
-                {tr("krioDraft", lang)}{" "}
-                <a href={ISSUES}>{tr("krioCorrect", lang)} →</a>
-              </p>
-            )}
+            {draft}
             <AdminSwitcher
               lang={lang}
               level={view.admin}
@@ -379,64 +485,14 @@ export default function Explorer({ units, places }: { units: Unit[]; places: Cor
               <Link href="/data">{tr("download", lang)}</Link>
               <Link href="/data#sources">{tr("attribution", lang)}</Link>
               <Link href="/methods">{tr("allMethods", lang)}</Link>
+              <Link href="/about">{tr("about", lang)}</Link>
             </nav>
+            <div className="panel">
+              <EmbedCode lang={lang} query={query} />
+            </div>
           </aside>
 
-          <main className="map-wrap">
-            <div
-              className="sketch"
-              style={{ backgroundImage: `url(${withBase("/districts.svg")})` }}
-            />
-            {camera && MapView && (
-              <MapView
-                // Another set of colours is another map.
-                key={dark ? "dark" : "light"}
-                camera={camera}
-                admin={view.admin}
-                unit={view.unit}
-                layer={view.layer}
-                place={place}
-                units={units}
-                towns={towns}
-                lang={lang}
-                dark={dark}
-                attempt={attempt}
-                onMove={moved}
-                onSelectUnit={tapUnit}
-                onHome={goHome}
-                onTrouble={report}
-              />
-            )}
-            <div className="map-top">
-              <Readout
-                unit={unit}
-                place={place}
-                district={place ? unitByCode.get(place.district) : undefined}
-                lang={lang}
-                onDistrict={goToUnit}
-                onClose={() => change({ unit: null, place: null })}
-              />
-              <Notices
-                lang={lang}
-                offline={offline}
-                trouble={trouble}
-                link={linkProblem}
-                onRetry={retry}
-                onDismissLink={() => setLinkProblem(null)}
-              />
-              <noscript>
-                {/* Written once, at build time, so always in English. */}
-                <div className="notices">
-                  <p>
-                    The map and the search need JavaScript, which is switched off here or did not
-                    load. <Link href="/districts">The sixteen districts</Link> and{" "}
-                    <Link href="/data">the data</Link> can be read without it.
-                  </p>
-                </div>
-              </noscript>
-            </div>
-            <Legend layerId={view.layer} lang={lang} />
-          </main>
+          {map}
         </div>
       </div>
     </ManifestProvider>

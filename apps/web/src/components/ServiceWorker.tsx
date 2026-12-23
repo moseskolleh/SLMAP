@@ -50,6 +50,9 @@ export default function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
     if (!("serviceWorker" in navigator)) return;
+    // In a frame, the browser keeps a separate copy of everything for each
+    // site that shows one. Nobody opens an article to have that.
+    if (window.self !== window.top) return;
 
     const register = () => {
       navigator.serviceWorker.register(withBase("/sw.js")).catch((e: unknown) => {

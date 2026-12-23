@@ -66,6 +66,8 @@ interface Props {
   dark: boolean;
   /** Goes up when the reader asks to try loading again. */
   attempt: number;
+  /** On somebody else's page. */
+  framed: boolean;
   onMove: (m: MapMove) => void;
   onSelectUnit: (pcode: string | null) => void;
   onHome: () => void;
@@ -137,7 +139,7 @@ export default function MapView(props: Props) {
   const map = useRef<maplibregl.Map | null>(null);
   const tiles = useRef<Tiles | null>(null);
   const [ready, setReady] = useState(false);
-  /** No background to draw on, so ours is drawn instead. */
+  /** The background is not coming, so the towns on it are drawn here. */
   const [bare, setBare] = useState(false);
   /** Which level's outlines are on the map right now, once they are. */
   const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
@@ -155,7 +157,7 @@ export default function MapView(props: Props) {
   useEffect(() => {
     const el = container.current;
     if (!el) return;
-    const { manifest: m0, camera: first, dark: isDark } = now.current;
+    const { manifest: m0, camera: first, dark: isDark, framed, lang: spoken } = now.current;
 
     if (usingDemoBasemap(m0)) {
       // ROADMAP 2.3: the fallback is a whole-planet demo bucket with no
@@ -188,6 +190,13 @@ export default function MapView(props: Props) {
         minZoom: 6,
         maxZoom: ZOOM_RANGE.max,
         attributionControl: false,
+        // In the middle of an article, a finger or a wheel is on its way past.
+        cooperativeGestures: framed,
+        locale: {
+          "CooperativeGesturesHandler.WindowsHelpText": tr("ctrlScroll", spoken),
+          "CooperativeGesturesHandler.MacHelpText": tr("cmdScroll", spoken),
+          "CooperativeGesturesHandler.MobileHelpText": tr("twoFingers", spoken),
+        },
       });
     } catch (e) {
       // No WebGL: an old phone, or one that has turned it off. Thrown on, this
@@ -200,13 +209,18 @@ export default function MapView(props: Props) {
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new HomeControl(() => now.current.onHome()), "top-right");
     // Where they are stays on the device. It does not go into the link either,
-    // until they move the map themselves.
-    m.addControl(
-      new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 13 } }),
-      "top-right",
-    );
+    // until they move the map themselves. A browser asks about it in the name of
+    // the page around a frame, which has nothing to do with it.
+    if (!framed) {
+      m.addControl(
+        new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 13 } }),
+        "top-right",
+      );
+    }
     m.addControl(new maplibregl.ScaleControl({ maxWidth: 100, unit: "metric" }), "bottom-left");
-    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    // On someone else's page the credit stays in sight where there is room for
+    // it. Folded away it is a tap from here, and there it is a tap too many.
+    m.addControl(new maplibregl.AttributionControl(framed ? {} : { compact: true }), "bottom-right");
 
     const report = (byReader: boolean) => {
       const c = m.getCenter();
@@ -407,15 +421,14 @@ export default function MapView(props: Props) {
         ? { "source-layer": manifest.admin.levels.find((l) => l.id === admin)?.sourceLayer ?? admin }
         : {}),
     };
+    // The land, under all of the background map: seen until that arrives, and
+    // when it never does.
+    m.addLayer(
+      { id: ADMIN_LAND, type: "fill", ...from, paint: { "fill-color": ink.land } },
+      m.getStyle().layers.find((l) => l.type !== "background")?.id,
+    );
     // The names of towns go over the outlines, whichever was added first.
     const below = m.getLayer(TOWNS) ? TOWNS : undefined;
-    // With no background map there is no land either.
-    if (bare) {
-      m.addLayer(
-        { id: ADMIN_LAND, type: "fill", ...from, paint: { "fill-color": ink.land } },
-        below,
-      );
-    }
     const is = (state: string): maplibregl.ExpressionSpecification => [
       "boolean",
       ["feature-state", state],
@@ -508,7 +521,7 @@ export default function MapView(props: Props) {
       }
       for (const id of [NAMES, ADMIN]) m.removeSource(id);
     };
-  }, [admin, ready, manifest, ink, bare, attempt]);
+  }, [admin, ready, manifest, ink, attempt]);
 
   // --- hover and click on a boundary --------------------------------------------
   useEffect(() => {
