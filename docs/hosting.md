@@ -33,6 +33,12 @@ One-time setup: **Settings → Pages → Source: GitHub Actions**. The site is t
 at `https://<owner>.github.io/SLMAP/`. GitHub Pages needs a public repository,
 or a paid plan for a private one — and even then the site itself is public.
 
+With the other choice, "Deploy from a branch", the site is published too, but
+GitHub makes a page of its own from the README on every push and puts it at the
+same address. It is ready first, so for most of a minute it stands where the map
+belongs, and if the Pages workflow fails it stays there. A run called "pages build
+and deployment" in the Actions tab is the sign of it.
+
 What a static site gives up, against the server deployment:
 
 | | Server (Vercel) | Static (GitHub Pages) |
