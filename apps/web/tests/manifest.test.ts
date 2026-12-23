@@ -378,6 +378,15 @@ describe("a manifest that was fetched, against the one the page came with", () =
   });
 });
 
+describe("the middle of a ramp with two arms", () => {
+  it("has words of its own, and the middle of any other has none", () => {
+    // It is pale, and pale is what a reader takes for "nothing here".
+    for (const { id, palette, legend } of bundledManifest.layers) {
+      expect(Boolean(legend?.middle), id).toBe(palette === "diverging");
+    }
+  });
+});
+
 describe("what a gap in a layer is", () => {
   const unknown = (id: string) => getLayer(bundledManifest, id)!.legend?.unknown;
 

@@ -18,6 +18,7 @@ imported by the functions that need them.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -100,19 +101,29 @@ class Store:
         """The periods a tile has, oldest first: `2026-11--P1M`. None for a
         tile that is all sea."""
         prefix = f"{product.name}/{product.version}/{tile.path}/"
-        found: list[str] = []
+        return sorted(e.text[len(prefix):].rstrip("/")
+                      for page in self._list(prefix, delimiter="/")
+                      for e in page.iter(f"{_S3}Prefix")
+                      if e.text and e.text != prefix and e.text.startswith(prefix))
+
+    def prints(self, product: Product, tile: Tile) -> dict[str, str]:
+        """Every file that a tile has, and the bucket's own digest of it. That
+        is one request for some hundred files, and none of them is read."""
+        prefix = f"{product.name}/{product.version}/{tile.path}/"
+        return {f.findtext(f"{_S3}Key"): f.findtext(f"{_S3}ETag")
+                for page in self._list(prefix) for f in page.iter(f"{_S3}Contents")}
+
+    def _list(self, prefix: str, **more):
         token = None
         while True:
-            query = {"list-type": "2", "delimiter": "/", "prefix": prefix}
+            query = {"list-type": "2", "prefix": prefix, **more}
             if token:
                 query["continuation-token"] = token
-            root = ET.fromstring(web.get(f"{self.base}/?{urllib.parse.urlencode(query)}"))
-            found += [e.text[len(prefix):].rstrip("/")
-                      for e in root.iter(f"{_S3}Prefix")
-                      if e.text and e.text != prefix and e.text.startswith(prefix)]
-            token = root.findtext(f"{_S3}NextContinuationToken")
+            page = ET.fromstring(web.get(f"{self.base}/?{urllib.parse.urlencode(query)}"))
+            yield page
+            token = page.findtext(f"{_S3}NextContinuationToken")
             if not token:
-                return sorted(found)
+                return
 
     def fetch(self, key: str, to: Path) -> Path:
         """Download one file into the directory `to`, once."""
@@ -129,13 +140,18 @@ class Store:
 def covered(store: Store, product: Product, tiles: Iterable[Tile],
             pattern: str) -> dict[Tile, set[str]]:
     """The periods of each tile whose names match `pattern`, for the tiles
-    that have any. A tile that is all sea has none, and is left out."""
+    that have any. A tile that is all sea has none, and is left out. One with
+    land in it has to have some: without it there would be a hole in the map."""
     tiles = list(tiles)
     wanted = re.compile(pattern)
     with ThreadPoolExecutor(READERS) as pool:
         lists = pool.map(lambda t: store.periods(product, t), tiles)
     out = {t: {p for p in ps if wanted.fullmatch(p)}
            for t, ps in zip(tiles, lists, strict=True)}
+    lost = [t.name for t, ps in out.items() if not ps and land(Frame.of([t])).any()]
+    if lost:
+        raise DEAfricaError(f"{product.name} has nothing for {', '.join(lost)}, which "
+                            "is not all sea")
     return {t: ps for t, ps in out.items() if ps}
 
 
@@ -143,6 +159,20 @@ def in_all(by_tile: dict[Tile, set[str]]) -> list[str]:
     """The periods that every one of these tiles has, oldest first. One that
     is only partly there is still being written, or was never finished."""
     return sorted(set.intersection(*by_tile.values())) if by_tile else []
+
+
+def fingerprint(store: Store, product: Product, tiles: Iterable[Tile], periods: Iterable[str],
+                bands: Iterable[str]) -> str:
+    """One digest of all these files. It changes when any of them is made again,
+    also in a single tile and under the same name."""
+    tiles, periods, bands = list(tiles), list(periods), list(bands)
+    with ThreadPoolExecutor(READERS) as pool:
+        prints = list(pool.map(lambda t: store.prints(product, t), tiles))
+    whole = hashlib.sha256()
+    for tile, held in zip(tiles, prints, strict=True):
+        for key in (product.key(tile, period, band) for period in periods for band in bands):
+            whole.update(f"{key} {held.get(key)}\n".encode())
+    return whole.hexdigest()[:16]
 
 
 @dataclass(frozen=True)

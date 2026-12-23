@@ -11,7 +11,7 @@ import { periodName, tr, type Lang } from "@/lib/i18n";
  * colour. The sign therefore has to be in the text. See tests/palettes.test.ts.
  */
 const signed = (n: number, diverging: boolean) =>
-  diverging && n > 0 ? `+${n}` : String(n);
+  diverging && n > 0 ? `+${n}` : String(n).replace("-", "\u2212"); // a minus, and not a hyphen
 
 export default function Legend({
   layerId,
@@ -49,12 +49,15 @@ export default function Legend({
         />
         <div className="ramp-labels">
           <span>{signed(lo, diverging)}</span>
-          <span className="unit">{layer.unit}</span>
+          <span>{layer.unit}</span>
           <span>{signed(hi, diverging)}</span>
         </div>
         {words && (
           <div className="ramp-words">
             <span>{words.low[lang] ?? words.low.en}</span>
+            {words.middle && (
+              <span className="middle">{words.middle[lang] ?? words.middle.en}</span>
+            )}
             <span>{words.high[lang] ?? words.high.en}</span>
           </div>
         )}

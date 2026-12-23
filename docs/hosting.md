@@ -103,15 +103,15 @@ Pages workflow and go out with the site, under `/layers/`.
   the newest month that can be shown.
 - **A changed setting**, in `config.py` or in the layer's legend, makes the layer
   again at the next push. So does a new outline of the country, in
-  `data/sle-adm1.geojson`. Low ground takes ten minutes or more.
+  `data/sle-adm1.geojson`. Low ground takes eight minutes or more.
 - **When the source cannot be reached**, the copy on the site stays up, if it was
   made with the settings of today. If not, it goes: the methods page that goes out
   with it would give another number than the one it was made with. With no copy the
   layer is marked "Not built yet", and the run says so in a warning. The site goes
   out either way.
-- **When the whole step breaks off**, because the hour it has ran out for one, the
-  workflow runs `site_layers.py --keep`. That makes nothing and takes along what
-  the site has.
+- **When the whole step breaks off**, because its ninety minutes ran out for one, the
+  workflow runs `site_layers.py --keep`. That makes nothing. It takes along the
+  layers that were finished by then, and for the others what the site has.
 - **An older copy does not pass for a newer one.** The legend names the month. The
   manifest has the time of the run that made the site, `generated`, and a page
   that finds an older one in the reader's browser does not take it. A page that
@@ -130,7 +130,7 @@ Pages workflow and go out with the site, under `/layers/`.
 
 | | Size | From |
 |---|---|---|
-| Vegetation health, 90 m | 36 MB | 6 to 7 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. No more than half a gigabyte of it is on the disk at once |
+| Vegetation health, 90 m | 34 MB | 6 to 8 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. Less than 2 GB of it is on the disk at once |
 | Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
 
 With the background map that is about 350 MB of the 1 GB a Pages site may have. A

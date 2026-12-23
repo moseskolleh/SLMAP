@@ -36,7 +36,7 @@ describe("the About page", () => {
   it("promises everything while nothing is ready, and claims nothing", () => {
     const text = read();
     expect(text).toContain(
-      "Once its layers are built, it will show where satellites have seen water, which ground lies low beside a stream, how green the land is against other years and who lives in the flood zone.",
+      "Once its layers are built, it will show where satellites have seen water, which ground lies low beside a stream, how green the land is against earlier years and who lives in the flood zone.",
     );
     expect(text).not.toContain("It shows");
     expect(text).toContain("None of the layers from satellites is published yet.");
@@ -45,7 +45,7 @@ describe("the About page", () => {
   it("says what is on the map, and that water is not", () => {
     const text = read(...FIRST);
     expect(text).toContain(
-      "It shows which ground lies low beside a stream and how green the land is against other years. Once the other layers are built, it will show where satellites have seen water and who lives in the flood zone.",
+      "It shows which ground lies low beside a stream and how green the land is against earlier years. Once the other layers are built, it will show where satellites have seen water and who lives in the flood zone.",
     );
     expect(text).not.toContain(WATER);
     expect(text).toContain("Where satellites have seen water is not on it yet");

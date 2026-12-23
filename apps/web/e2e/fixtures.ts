@@ -83,7 +83,7 @@ export async function middle(page: Page): Promise<string> {
 
 /** In the two ends of the legend: from afar all of it is the first, and close by
  *  the square around Bo is the second. */
-const TILES = smallLayer(PALETTES.diverging[0], PALETTES.diverging[4]);
+const TILES = smallLayer(PALETTES.diverging[0], PALETTES.diverging.at(-1)!);
 /** The same with nothing in the square, where there is land and not the sea. */
 const WITH_A_GAP = smallLayer(PALETTES.diverging[0]);
 

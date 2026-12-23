@@ -9,7 +9,7 @@ import type { Layer } from "./manifest";
 const SHOWS: Record<string, string> = {
   "flood-frequency": "where satellites have seen water",
   "terrain-susceptibility": "which ground lies low beside a stream",
-  "vegetation-anomaly": "how green the land is against other years",
+  "vegetation-anomaly": "how green the land is against earlier years",
   "population-exposure": "who lives in the flood zone",
 };
 

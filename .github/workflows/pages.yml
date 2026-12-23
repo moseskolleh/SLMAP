@@ -128,7 +128,10 @@ jobs:
         # yet".
         id: layers
         continue-on-error: true
-        timeout-minutes: 60
+        # Both from nothing took 14 minutes where this was written. How fast the
+        # nine gigabytes come here, from Cape Town for the most part, is not
+        # known until it has run.
+        timeout-minutes: 90
         working-directory: .
         env:
           SITE: ${{ steps.pages.outputs.base_url }}
@@ -136,8 +139,9 @@ jobs:
         run: python pipeline/site_layers.py --site "${SITE%/}"
 
       - name: Keep the layers of the site when that broke off
-        # Not one layer, but the whole step: the hour ran out, say. The copies
-        # on the site are as good as they were. Without this they would be gone
+        # Not one layer, but the whole step: the time ran out, say. A layer that
+        # was finished by then goes out. For the others, the copies on the site
+        # are as good as they were. Without this they would be gone
         # with this deployment, and the next run would have none to fall back on.
         id: kept
         if: steps.layers.outcome != 'success'
@@ -149,7 +153,8 @@ jobs:
           SLMAP_WORK: ${{ runner.temp }}/slmap
         run: |
           echo "::warning title=The data layers were not made::The step broke" \
-            "off, and its log says where. What the site has now stays up as it is." \
+            "off, and its log says where. What it had finished goes out, and the" \
+            "rest stays up as the site has it." \
             "Running this workflow again tries again."
           git checkout -- data/manifest.json
           python pipeline/site_layers.py --site "${SITE%/}" --keep

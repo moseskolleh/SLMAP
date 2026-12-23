@@ -12,7 +12,7 @@ import { PALETTES } from "../src/lib/palettes";
 import { middle, openMap } from "./fixtures";
 import { smallLayer } from "./small-layer.mjs";
 
-const [BROWN, GREEN] = [PALETTES.diverging[0], PALETTES.diverging[4]];
+const [BROWN, GREEN] = [PALETTES.diverging[0], PALETTES.diverging.at(-1)!];
 /** One colour all over, in a file that is longer than what is read of it at
  *  first, as every real one is. */
 const file = (colour: string) => Buffer.concat([smallLayer(colour, colour), Buffer.alloc(50_000)]);
@@ -117,14 +117,22 @@ const test = base.extend<{ release: Release; errors: string[] }>({
   },
 });
 
-/** As GitHub Pages sends a file: a part of it, or all of it to a browser that
- *  wants the part only if the file is still the one that it has parts of. */
+/**
+ * As GitHub Pages sends a file: a part of it, or all of it to a browser that
+ * wants the part only if the file is still the one that it has parts of.
+ *
+ * When a browser says so depends on what it has kept, and changes with its
+ * version. So the start of the new file is treated here as if it always did,
+ * until it asks past what it has kept.
+ */
 function tiles(req: http.IncomingMessage, res: http.ServerResponse, file: Buffer) {
   const etag = `"${file === OCTOBER.tiles ? "october" : "november"}"`;
   const headers = { ETag: etag, "Cache-Control": "max-age=0", "Accept-Ranges": "bytes" };
   const wanted = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
   const condition = req.headers["if-range"];
-  if (!wanted || (condition && condition !== etag)) {
+  const hasTheOld =
+    file === NOVEMBER.tiles && wanted?.[1] === "0" && req.headers["cache-control"] !== "no-cache";
+  if (!wanted || hasTheOld || (condition && condition !== etag)) {
     res.writeHead(200, { ...headers, "Content-Length": file.length });
     return res.end(file);
   }

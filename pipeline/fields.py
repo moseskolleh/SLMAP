@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as C  # noqa: E402
 
 #: The value of a pixel that has none. Far outside anything a layer measures;
-#: config.EXPORT_NODATA, which is -1, is an ordinary vegetation anomaly.
+#: config.EXPORT_NODATA, which is -1, is a value that NDVI can have.
 NODATA = -9999.0
 
 #: The country, as its five provinces: what every layer is cut to.

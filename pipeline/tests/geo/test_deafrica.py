@@ -49,6 +49,46 @@ def test_a_period_counts_only_when_every_tile_has_it(tmp_path):
     assert D.in_all({}) == []
 
 
+def test_a_tile_of_land_that_has_nothing_is_not_taken_for_the_sea(tmp_path):
+    """Its district would be blank, and nothing would say so."""
+    store = FakeStore(tmp_path)
+    store.held = {(PRODUCT.name, WEST): {"2026-11--P1M"}}
+    with pytest.raises(D.DEAfricaError, match=f"nothing for {EAST.name}"):
+        D.covered(store, PRODUCT, [WEST, EAST, D.Tile(167, 86)], r"\d{4}-\d{2}--P1M")
+
+
+def test_a_file_made_again_in_one_tile_is_noticed(tmp_path):
+    store = FakeStore(tmp_path)
+    store.held = {(PRODUCT.name, t): {"2025-11--P1M", "2026-11--P1M"} for t in (WEST, EAST)}
+    given = store, PRODUCT, [WEST, EAST], ["2025-11--P1M", "2026-11--P1M"], ["ndvi_mean"]
+    before = D.fingerprint(*given)
+    assert D.fingerprint(*given) == before
+    listed, key = store.prints, PRODUCT.key(EAST, "2025-11--P1M", "ndvi_mean")
+    store.prints = lambda product, tile: {k: "another" if k == key else v
+                                          for k, v in listed(product, tile).items()}
+    assert D.fingerprint(*given) != before
+
+
+def test_the_bucket_is_read_to_the_last_page(monkeypatch):
+    """It lists a thousand files at a time, and says where the next begin."""
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        last = "continuation-token" in url
+        key = PRODUCT.key(WEST, "2026-11--P1M" if last else "2026-10--P1M", "ndvi_mean")
+        more = "" if last else "<NextContinuationToken>t/1=</NextContinuationToken>"
+        return (f'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">{more}'
+                f"<Contents><Key>{key}</Key><ETag>&quot;{int(last)}&quot;</ETag></Contents>"
+                "</ListBucketResult>").encode()
+
+    monkeypatch.setattr(D.web, "get", get)
+    assert D.Store("https://bucket.test").prints(PRODUCT, WEST) == {
+        PRODUCT.key(WEST, "2026-10--P1M", "ndvi_mean"): '"0"',
+        PRODUCT.key(WEST, "2026-11--P1M", "ndvi_mean"): '"1"'}
+    assert len(asked) == 2 and "t%2F1%3D" in asked[1]
+
+
 def test_every_tile_lands_in_its_own_place(tmp_path):
     store = FakeStore(tmp_path)
     tiles = [D.Tile(168, 87), D.Tile(168, 88), D.Tile(169, 88)]

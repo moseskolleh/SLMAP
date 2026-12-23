@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import rasterio
 from dea_store import FakeStore
+from rasterio.warp import transform
 from vegetation import anomaly as V
 
 #: All of it is land, in the middle of the country.
@@ -29,19 +30,19 @@ def store(tmp_path, monkeypatch):
     return s
 
 
-def month(store, name: str, *, ndvi=USUAL, views=4):
+def month(store, name: str, *, ndvi=USUAL, views=4, tile=TILE):
     """A month of the store: how green it was, and how many clear views that is
     from. Blank where nothing was seen, as Digital Earth Africa's is."""
     shape = (D.TILE_PX, D.TILE_PX)
     views = np.broadcast_to(views, shape)
-    store.put(V.GREENNESS, TILE, f"{name}--P1M", "clear_count", views, dtype="int8")
-    store.put(V.GREENNESS, TILE, f"{name}--P1M", "ndvi_mean", np.where(views > 0, ndvi, np.nan))
+    store.put(V.GREENNESS, tile, f"{name}--P1M", "clear_count", views, dtype="int8")
+    store.put(V.GREENNESS, tile, f"{name}--P1M", "ndvi_mean", np.where(views > 0, ndvi, np.nan))
 
 
-def before(store, number: str, *, years=EARLIER, ndvi=USUAL, views=4):
+def before(store, number: str, *, years=EARLIER, ndvi=USUAL, views=4, tile=TILE):
     """The same month, `11`, in the years before 2026."""
     for year in years:
-        month(store, f"{year}-{number}", ndvi=ndvi, views=views)
+        month(store, f"{year}-{number}", ndvi=ndvi, views=views, tile=tile)
 
 
 def left(share: float, one, other):
@@ -106,6 +107,96 @@ def test_in_the_rains_the_last_clear_month_stays(store, tmp_path):
     # The large files are fetched for that month and its years, and no other.
     assert {k.split("/")[4] for k in store.fetched if "ndvi_mean" in k} == {
         f"{year}-04--P1M" for year in (*EARLIER, 2026)}
+
+
+#: The coast, to the west of TILE. About a quarter of it is land.
+COAST = D.Tile(167, 88)
+
+
+@pytest.fixture
+def two_tiles(store, monkeypatch):
+    monkeypatch.setattr(D, "tiles_over", lambda bbox=C.BBOX: [TILE, COAST])
+    store.put(V.WATER, COAST, WATER, "frequency", 0.0)
+    return store
+
+
+def at(field, lon: float, lat: float) -> float | None:
+    """The value of the layer at a place, None where it has none."""
+    with rasterio.open(field.path) as src:
+        [[value]] = src.sample([(lon, lat)])
+        return None if value == src.nodata else float(value)
+
+
+def test_each_tile_is_set_against_its_own_years(two_tiles, tmp_path):
+    """With one tile alone nothing would show that a tile was put in another's
+    place, or that all of them were set against the years of the first."""
+    before(two_tiles, "11", ndvi=0.60)
+    before(two_tiles, "11", ndvi=0.30, tile=COAST)
+    month(two_tiles, "2026-11", ndvi=0.65)
+    month(two_tiles, "2026-11", ndvi=0.22, tile=COAST)
+    field = V.plan(two_tiles).build(tmp_path)
+    land = D.land(D.Frame.of([COAST]))
+    assert at(field, *place(TILE, D.land(D.Frame.of([TILE])))) == pytest.approx(0.05, abs=1e-6)
+    assert at(field, *place(COAST, land)) == pytest.approx(-0.08, abs=1e-6)
+    # The numbers go on over the sea in this store. The map ends at the shore.
+    assert at(field, *place(COAST, ~land)) is None
+
+
+def test_the_cover_is_a_share_of_the_country_and_not_of_the_tiles(two_tiles, tmp_path):
+    """Sea and neighbours are most of the tiles on the edge. Counted along, they
+    would keep every month from being shown, or make a cloudy one pass."""
+    before(two_tiles, "10")
+    before(two_tiles, "10", tile=COAST)
+    month(two_tiles, "2026-10")
+    month(two_tiles, "2026-10", tile=COAST)
+    # November has all of the coast's tile, sea and land, and half of the other.
+    # That is three quarters of the pixels, and 61% of the country.
+    before(two_tiles, "11")
+    before(two_tiles, "11", tile=COAST)
+    month(two_tiles, "2026-11", views=left(0.5, 4, 0))
+    month(two_tiles, "2026-11", tile=COAST)
+    land = {t: D.land(D.Frame.of([t])).mean() for t in (TILE, COAST)}
+    country = (0.5 * land[TILE] + land[COAST]) / (land[TILE] + land[COAST])
+    assert country < C.NDVI_MIN_MONTH_COVER <= (0.5 + 1) / 2
+    assert V.plan(two_tiles).build(tmp_path).period == "2026-10"
+
+
+def test_a_month_that_one_tile_does_not_have_is_not_used(two_tiles, tmp_path):
+    for tile in (TILE, COAST):
+        before(two_tiles, "10", tile=tile)
+        before(two_tiles, "11", tile=tile)
+        month(two_tiles, "2026-10", tile=tile)
+    month(two_tiles, "2026-11")
+    assert V.plan(two_tiles).build(tmp_path).period == "2026-10"
+
+
+def test_it_was_updated_when_the_last_of_its_tiles_was_made(two_tiles, tmp_path):
+    for tile in (TILE, COAST):
+        before(two_tiles, "11", tile=tile)
+        month(two_tiles, "2026-11", tile=tile)
+    made = two_tiles.processed
+    two_tiles.processed = lambda product, tile, period: (
+        "2026-12-06T03:00:00Z" if tile == TILE and period == "2026-11--P1M"
+        else made(product, tile, period))
+    assert V.plan(two_tiles).build(tmp_path).updated == "2026-12-06T03:00:00Z"
+
+
+def place(tile, where) -> tuple[float, float]:
+    """A place on the map that is well inside `where`, a mask of the tile."""
+    far = 40
+    inner = where[far:-far, far:-far].copy()
+    for shifted in (where[: -2 * far, far:-far], where[2 * far :, far:-far],
+                    where[far:-far, : -2 * far], where[far:-far, 2 * far :]):
+        inner &= shifted
+    rows, columns = np.nonzero(inner)
+    frame = D.Frame.of([tile])
+    west, south, east, north = C.BBOX
+    for n in range(0, rows.size, 997):
+        x, y = frame.transform @ (columns[n] + far + 0.5, rows[n] + far + 0.5)
+        [lon], [lat] = transform(D.CRS, "EPSG:4326", [x], [y])
+        if west < lon < east and south < lat < north:
+            return lon, lat
+    raise AssertionError("no such place on the map")
 
 
 def test_no_clear_month_in_a_year_is_an_error(store, tmp_path):
@@ -286,6 +377,26 @@ def test_a_month_is_whole_from_the_first_of_the_next(store, made, whole):
     assert ("2026-11--P1M" in V.plan(store).recipe["months"]) is whole
 
 
+def test_nothing_from_before_the_first_year_is_used(store):
+    """Digital Earth Africa could add older years to it, from other satellites."""
+    first = C.NDVI_FIRST_YEAR
+    listed(store, f"{first - 1}-11", f"{first}-11", "2026-11")
+    assert V.plan(store).recipe["months"] == [f"{first}-11--P1M", "2026-11--P1M"]
+
+
+def test_only_the_last_year_of_months_can_be_shown(store, monkeypatch):
+    """The older ones are there to be set against. If a whole year has no clear
+    month, something is wrong, and the map is not to go back to an old one."""
+    names = [f"{y}-{m:02d}" for y in range(2019, 2027) for m in range(1, 13)]
+    listed(store, *names)
+    given = {}
+    monkeypatch.setattr(V, "build", lambda store, tiles, recent, months, *rest: given.update(
+        recent=recent, months=months))
+    V.plan(store).build(None)
+    assert [m[:7] for m in given["recent"]] == names[-12:]
+    assert [m[:7] for m in given["months"]] == names
+
+
 def test_only_part_made_months_is_an_error(store):
     listed(store, "2026-11")
     store.made[V.GREENNESS.name, "2026-11--P1M"] = "2026-11-08T20:14:29Z"
@@ -308,7 +419,7 @@ def test_the_recipe_is_the_settings_and_what_the_source_has(store):
     listed(store, "2026-11")
     recipe = V.plan(store).recipe
     assert {k: recipe.pop(k) for k in V.settings()} == V.settings()
-    assert set(recipe) == {"months", "water_record"}
+    assert set(recipe) == {"months", "files", "water_record"}
 
 
 def test_the_credit_has_the_years_that_the_map_is_made_from():

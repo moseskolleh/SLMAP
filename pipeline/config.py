@@ -33,10 +33,11 @@ FLOOD_START = "2015-01-01"
 # the middle one of the rest has 168.
 WOFS_MIN_CLEAR_VIEWS = 50
 # A pixel that was water in this share of its clear views or more is a river, a
-# lake or the estuary, and is masked. Of all the shares that occur, those from
-# 48% to 62% are the rarest: below are places that are dry when seen more often
-# than not, above are places that are water. Masking from 60% instead would
-# add 57 square kilometres to the 940 that were wet in 5% of the views or more.
+# lake or the estuary, and is masked. A fraction, like EXPOSURE_THRESHOLD; the
+# layer's own numbers are percent. Between ground that is mostly dry and ground
+# that is mostly water, shares of about 48% to 65% are the rarest, so the line is
+# drawn there. Masking from 60% instead would add 57 square kilometres to the 940
+# that were wet in 5% of the views or more.
 WOFS_PERMANENT_WATER = 0.50
 # Pixels of the layer, metres: the size of the source's.
 WOFS_PIXEL_M = 30
@@ -90,8 +91,10 @@ HAND_ALGORITHM_VERSION = 1
 # The month shown is set against the same month in the years from this one on.
 # It is the first that Digital Earth Africa has.
 NDVI_FIRST_YEAR = 2017
-# Earlier years that a pixel needs with NDVI_MIN_CLEAR_VIEWS in that month. The
-# middle value of five is not moved by one bad year, or by one missed cloud.
+# Earlier years that a pixel needs with NDVI_MIN_CLEAR_VIEWS in that month. One
+# bad year, or one missed cloud, moves the middle of five by much less than it
+# would their average. It is a compromise: with six, 80% of the country could be
+# judged in November 2026 and not 89%.
 NDVI_MIN_EARLIER_YEARS = 5
 # Clear views of a pixel within the month, in the year shown and in every year
 # that it is set against. With one, a single thin cloud that was missed is the

@@ -66,12 +66,14 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   await expect(legend(page)).toContainText(LAYER.title.en);
   // The month it shows, and not the day it was made, which is in December.
   await expect(legend(page)).toContainText("November 2026");
-  // Each end in words too, and the low one on the left, as its number is.
-  const low = legend(page).getByText(WORDS.low.en, { exact: true });
-  const high = legend(page).getByText(WORDS.high.en, { exact: true });
-  await expect(legend(page)).toContainText(/-2.*\+2/);
-  const [a, b] = [(await low.boundingBox())!, (await high.boundingBox())!];
-  expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+  // Each end in words too, and the low one on the left, as its number is. And
+  // the pale middle, which nobody is to take for a gap. The minus is a minus.
+  await expect(legend(page)).toContainText("\u22120.15NDVI+0.15");
+  const at = [];
+  for (const words of [WORDS.low, WORDS.middle!, WORDS.high]) {
+    at.push((await legend(page).getByText(words.en, { exact: true }).boundingBox())!);
+  }
+  for (const i of [1, 2]) expect(at[i - 1].x + at[i - 1].width).toBeLessThanOrEqual(at[i].x);
 
   // Shut until somebody asks: the map is what they came for.
   const blank = legend(page).getByText(WORDS.blank.en);
@@ -328,7 +330,7 @@ test("the legend keeps its words beside a card, in a frame and in a low window",
       await page.setViewportSize({ width, height });
       await openMap(page, `${path}?unit=SL0206&lang=${lang}&${ON}`);
       await expect(page.locator(".unit-readout")).toBeVisible();
-      for (const words of [WORDS.low, WORDS.high, WORDS.unknown!]) {
+      for (const words of [WORDS.low, WORDS.middle!, WORDS.high, WORDS.unknown!]) {
         await expectInSight(legend(page).getByText(words[lang]!, { exact: true }));
       }
       const [card, key] = await page.evaluate(() =>
@@ -371,15 +373,19 @@ for (const [held, sizes] of [
 
 test("on a small phone every button of the map is in sight with a layer on", async ({ page }) => {
   await readyLayer(page);
-  await page.setViewportSize({ width: 360, height: 560 });
-  await openMap(page, `?unit=SL0206&${ON}`);
-  await expect(legend(page)).toBeVisible();
-  const [buttons, map, key] = await page.evaluate(() =>
-    [".maplibregl-ctrl-top-right", ".map", ".legend"].map((s) =>
-      document.querySelector(s)!.getBoundingClientRect().toJSON(),
-    ),
-  );
-  expect(buttons.bottom).toBeLessThanOrEqual(map.bottom);
-  expect(key.top).toBeGreaterThanOrEqual(map.bottom);
-  expect(key.height).toBeGreaterThan(60);
+  for (const [width, height, lang] of [[360, 560, "en"], [360, 560, "kri"], [320, 568, "en"]] as const) {
+    await page.setViewportSize({ width, height });
+    await openMap(page, `?unit=SL0206&lang=${lang}&${ON}`);
+    await expect(legend(page)).toBeVisible();
+    const [buttons, map, key] = await page.evaluate(() =>
+      [".maplibregl-ctrl-top-right", ".map", ".legend"].map((s) =>
+        document.querySelector(s)!.getBoundingClientRect().toJSON(),
+      ),
+    );
+    expect(buttons.bottom).toBeLessThanOrEqual(map.bottom);
+    expect(key.top).toBeGreaterThanOrEqual(map.bottom);
+    expect(key.height).toBeGreaterThan(60);
+    // And the last line of the legend, which has the grey, without scrolling.
+    await expectInSight(legend(page).getByText(WORDS.unknown![lang]!, { exact: true }));
+  }
 });

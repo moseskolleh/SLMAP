@@ -34,8 +34,8 @@ describe("luminance", () => {
 });
 
 describe("every palette", () => {
-  it.each(ids)("%s has five well-formed stops", (id) => {
-    expect(PALETTES[id]).toHaveLength(5);
+  it.each(ids)("%s has well-formed stops, and one in the middle", (id) => {
+    expect(PALETTES[id].length % 2).toBe(1);
     for (const stop of PALETTES[id]) expect(stop).toMatch(/^#[0-9a-f]{6}$/);
   });
 
@@ -86,9 +86,22 @@ describe("the diverging palette", () => {
     expect(contrast(stops[stops.length - 1], mid)).toBeGreaterThanOrEqual(3);
   });
 
+  it("is still pale a third of the way out, where a difference says nothing yet", () => {
+    // Of vegetation's 0.15 that is 0.05, about the doubt in what is usual. With
+    // the five colours of this scheme that much was a clear green already, and
+    // most of a map that showed next to nothing looked green.
+    const stops = PALETTES.diverging;
+    const mid = Math.floor(stops.length / 2);
+    for (const step of [-1, 1]) {
+      expect(mid / 3).toBe(1);
+      expect(contrast(stops[mid + step], stops[mid])).toBeLessThan(1.25);
+      expect(contrast(stops[mid + 2 * step], stops[mid])).toBeGreaterThan(1.7);
+    }
+  });
+
   it("cannot distinguish its two arms by lightness — a known limitation", () => {
-    // Both arms are dark by design, so a greyscale screenshot makes an NDVI
-    // z-score of +2 and one of -2 look the same. That is inherent to every
+    // Both arms are dark by design, so a greyscale screenshot makes a place
+    // much greener than usual and one much browner look the same. That is so in every
     // diverging scheme, not a fault in this one. It is why the sign has to be
     // stated in the readout and the legend labels, never carried by colour
     // alone. This test exists so the constraint is written down somewhere that

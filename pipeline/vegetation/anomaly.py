@@ -12,7 +12,8 @@ They publish one ready made, against 1984 to 2020, and this layer was first
 made from it. But they advise against that baseline where a pixel has fewer
 than about 30 clear views in it, and in Sierra Leone nine in ten pixels have
 fewer in November. Where cloud is that common, the early years are hardly there.
-The years since 2017 are few, but they are measured often, and all alike.
+The years since 2017 are few, but they are measured often, and by nearly the
+same satellites.
 
 Which month
 -----------
@@ -70,6 +71,7 @@ def settings() -> dict:
     return {
         "algorithm": C.NDVI_ALGORITHM_VERSION,
         "first_year": C.NDVI_FIRST_YEAR,
+        "look_back": LOOK_BACK,
         "min_earlier_years": C.NDVI_MIN_EARLIER_YEARS,
         "min_clear_views": C.NDVI_MIN_CLEAR_VIEWS,
         "max_water_frequency": C.NDVI_MAX_WATER_FREQUENCY,
@@ -99,9 +101,10 @@ def plan(store: D.Store | None = None) -> fields.Plan:
         **settings(),
         # Not the month that will be shown, which takes some work to know, but
         # what decides it and its colours: all the months there are, because
-        # they can come out late and out of turn, and when each was made,
+        # they can come out late and out of turn, and the digest of the files,
         # because one can be made again under the same name.
-        "months": made,
+        "months": list(made),
+        "files": D.fingerprint(store, GREENNESS, sorted(have), made, ("ndvi_mean", "clear_count")),
         "water_record": water[-1],
     }
     return fields.Plan(recipe,
@@ -111,7 +114,8 @@ def plan(store: D.Store | None = None) -> fields.Plan:
 
 def whole(store: D.Store, tile: D.Tile, months: list[str]) -> dict[str, str]:
     """When each of these months was made, less those that were made before
-    they were over. One tile answers for all: they are made within the hour."""
+    they were over. One tile answers for all: they are made together, most of
+    them within the hour and all of them within a day."""
     with ThreadPoolExecutor(D.READERS) as pool:
         made = dict(zip(months, pool.map(lambda m: store.processed(GREENNESS, tile, m), months),
                         strict=True))

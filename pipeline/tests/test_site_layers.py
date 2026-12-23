@@ -495,6 +495,44 @@ def test_keep_has_the_same_checks(desk, vegetation):
     assert_left_out(desk.deploy("--keep"))
 
 
+@pytest.fixture
+def broken_off(desk, monkeypatch):
+    """Low ground was finished when the runner stopped the step, over vegetation.
+    What runs next is on the same machine, with the manifest as committed: that
+    is only written at the end."""
+    desk.add(TERRAIN, "2021")
+    desk.add(VEGETATION).no_build = KeyboardInterrupt()
+    with pytest.raises(KeyboardInterrupt):
+        desk.deploy(edit=lambda m: layer_of(m, TERRAIN).update(citation="a citation"))
+    committed = C.MANIFEST.read_bytes()
+    assert layer_of(json.loads(committed), TERRAIN)["status"] == "pending"
+    monkeypatch.setattr(desk, "checkout", lambda edit=None: committed)
+    return desk
+
+
+def test_a_layer_that_was_finished_goes_out_when_the_next_one_breaks_off(broken_off, schema):
+    """On the first deployment the site has no copy of anything. Ten minutes of
+    work would be thrown away, and the next run would begin from nothing too."""
+    made = (broken_off.public / S.FOLDER / f"{TERRAIN}.pmtiles").read_bytes()
+    d = broken_off.deploy("--keep")
+    assert (broken_off.public / S.FOLDER / f"{TERRAIN}.pmtiles").read_bytes() == made
+    assert layer_of(d.manifest, TERRAIN)["status"] == "ready"
+    assert layer_of(d.manifest, TERRAIN)["period"] == "2021"
+    assert_left_out(d)
+    assert_valid(d.manifest, schema)
+    assert broken_off.layers[TERRAIN].built == 1
+
+
+@pytest.mark.parametrize("how", ["half a file", "other settings"])
+def test_what_was_not_finished_or_is_from_before_does_not(broken_off, how):
+    if how == "half a file":
+        path = broken_off.public / S.FOLDER / f"{TERRAIN}.pmtiles"
+        path.write_bytes(path.read_bytes()[:-1])
+    else:
+        broken_off.layers[TERRAIN].threshold = 3000
+    assert_left_out(broken_off.deploy("--keep"), TERRAIN)
+
+
 def test_keep_and_rebuild_cannot_both_be_meant(desk, vegetation):
     desk.checkout()
     with pytest.raises(SystemExit) as e:
@@ -691,6 +729,19 @@ def test_the_countrys_outline_is_one_of_every_layers_settings(layer_id, tmp_path
     (tmp_path / "outline.geojson").write_text(json.dumps(outline))
     monkeypatch.setattr(fields, "OUTLINE", tmp_path / "outline.geojson")
     assert S.settings_id(module) != before
+
+
+def test_every_number_of_the_vegetation_layer_is_one_of_its_settings(monkeypatch):
+    """One that is left out could be changed, with its page, and the tiles on the
+    site would stay as they were."""
+    module = importlib.import_module(S.LAYERS[VEGETATION])
+    before = module.settings()
+    names = [n for n in dir(C) if n.startswith("NDVI_")] + ["OVERVIEW_MIN_VALID_FRACTION"]
+    assert len(names) > 6
+    for name in names:
+        with monkeypatch.context() as patch:
+            patch.setattr(C, name, 77)
+            assert module.settings() != before, name
 
 
 def test_in_the_repository_no_layer_has_been_made(manifest):

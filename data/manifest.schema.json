@@ -175,6 +175,10 @@
           "additionalProperties": false,
           "properties": {
             "low": { "$ref": "#/$defs/localised" },
+            "middle": {
+              "description": "Only for a ramp with two arms. Two or three words for the pale colour between them, which would otherwise be taken for a gap.",
+              "$ref": "#/$defs/localised"
+            },
             "high": { "$ref": "#/$defs/localised" },
             "blank": { "$ref": "#/$defs/localised" },
             "unknown": {

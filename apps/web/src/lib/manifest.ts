@@ -51,9 +51,17 @@ export interface Layer {
   domain?: [number, number];
   palette?: string;
   /** The legend in words: what each end of the ramp means, and what it means
-   *  where the layer has no colour. `unknown` is there when that is "nobody
-   *  can say": a few words for the grey that the map then puts in the gaps. */
-  legend?: { low: Localised; high: Localised; blank: Localised; unknown?: Localised };
+   *  where the layer has no colour. `middle` is there when the ramp has two
+   *  arms, for the pale colour between them. `unknown` is there when no colour
+   *  is "nobody can say": a few words for the grey that the map then puts in the
+   *  gaps. */
+  legend?: {
+    low: Localised;
+    middle?: Localised;
+    high: Localised;
+    blank: Localised;
+    unknown?: Localised;
+  };
   /** The month, the year or the years the layer shows: "2026-11", "2021" or
    *  "2010-2014". Not the day it was made, which is `updated`. */
   period?: string;

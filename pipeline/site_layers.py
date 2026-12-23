@@ -11,9 +11,9 @@ with the pages.
 
 For each layer in LAYERS:
 
-  1. Ask its module what it would be made from today. That is a few small
-     requests: which months there are and when each was made, and the settings
-     in config.py. If a source that has a new month every month has had none
+  1. Ask its module what it would be made from today. That takes half a minute and
+     downloads no data: which months there are and whether any was made again,
+     and the settings in config.py. If a source that has a new month every month has had none
      for long, the run says so in a warning.
   2. If the site already has the layer made from exactly that, take the copy
      from the site. Most deployments end here.
@@ -25,9 +25,10 @@ For each layer in LAYERS:
   5. If there is none, leave the layer "not built yet". The site goes out
      without it, and the run says so in a warning.
 
-With --keep nothing is made and nobody is asked but the site: its copies are
-carried over as in 4, and that is all. It is what the workflow falls back on
-when a run of this script broke off or took too long.
+With --keep nothing is made and nobody is asked but the site. It is what the
+workflow falls back on when a run of this script broke off or took too long. A
+layer that the run had finished by then goes out, and for the others the site's
+copies are carried over as in 4.
 
 Each way ends in the same checks as publish.py's, by the same code: tiles that
 were not made for the legend the manifest describes are refused, and a layer
@@ -174,6 +175,15 @@ def index_of(site: str) -> dict:
         return {}
 
 
+def index_in(folder: Path) -> dict:
+    """The same, of a run on this machine that broke off."""
+    try:
+        index = json.loads((folder / INDEX).read_text())
+        return index if isinstance(index, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def carry_over(layer_id: str, entry: dict, site: str, work: Path) -> Made:
     """The site's copy, as the site's own index describes it."""
     path = work / f"live-{layer_id}.pmtiles"
@@ -252,9 +262,22 @@ def obtain(layer: dict, live: dict, site: str, work: Path, today: dt.date, *,
     return None
 
 
-def keep(layer: dict, live: dict, site: str, work: Path) -> Made | None:
-    """The site's copy or nothing, for when a layer cannot be made at all."""
+def keep(layer: dict, finished: dict, aside: Path, live: dict, site: str,
+         work: Path) -> Made | None:
+    """What the run that broke off had finished, the site's copy, or nothing."""
     layer_id = layer["id"]
+    if entry := finished.get(layer_id):
+        try:
+            made = Made(aside / f"{layer_id}.pmtiles", entry)
+            if entry.get("settings") != settings_id(importlib.import_module(LAYERS[layer_id])):
+                raise publish.ArtefactError("it is from a run with other settings")
+            if publish.sha256_of(made.path) != entry["sha256"]:
+                raise publish.ArtefactError("its file is not the one that was finished")
+            check(layer, made)
+            print("  finished before the last run broke off")
+            return made
+        except Exception as e:
+            print(f"  what the last run left could not be used: {type(e).__name__}: {e}")
     if layer_id not in live:
         warn(layer_id, "The site has no copy to keep, so it is left out.")
         return None
@@ -293,7 +316,12 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
         p.error(f"--site has to be a full address, not {a.site!r}")
     today = today or dt.datetime.now(dt.UTC).date()
 
-    folder = a.public / FOLDER
+    folder, aside = a.public / FOLDER, C.WORK / "finished"
+    shutil.rmtree(aside, ignore_errors=True)
+    if a.keep and folder.exists():
+        aside.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(folder, aside)
+    finished = index_in(aside)
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     live = index_of(site)
@@ -311,12 +339,14 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
             continue
         started = time.monotonic()
         work = C.WORK / layer_id
-        made = (keep(layer, live, site, work) if a.keep else
+        made = (keep(layer, finished, aside, live, site, work) if a.keep else
                 obtain(layer, live, site, work, today, rebuild=a.rebuild))
         if made is None:
             continue
         shutil.copyfile(made.path, folder / f"{layer_id}.pmtiles")
         index[layer_id] = made.entry
+        # After each, and not at the end: the time can run out over the next one.
+        (folder / INDEX).write_text(json.dumps(index, indent=2) + "\n")
         layer.update(url=f"{site}/{FOLDER}/{layer_id}.pmtiles", status="ready",
                      updated=made.entry["updated"], period=made.entry["period"])
         print(f"  ready: {made.entry['period']}, {time.monotonic() - started:.0f} s")
@@ -326,6 +356,8 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
     if errors:
         print("\nTHE MANIFEST IS INVALID, so it is not written:", *errors, sep="\n  ",
               file=sys.stderr)
+        # Nor is any of it finished, for a run with --keep that comes next.
+        (folder / INDEX).unlink(missing_ok=True)
         return 3
     (folder / INDEX).write_text(json.dumps(index, indent=2) + "\n")
     C.MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")

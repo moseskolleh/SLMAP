@@ -14,14 +14,18 @@ import { withBase } from "@/lib/base-path";
 function reportLoaded(): () => void {
   const site = window.location.origin + withBase("/");
   const loaded = new Set<string>();
-  const send = () => {
-    if (loaded.size) navigator.serviceWorker.controller?.postMessage({ keep: [...loaded] });
+  // To the worker that is active, whether or not it has charge of this page. One
+  // that opens just as the first worker starts is passed over when that takes
+  // charge of the others, and the map it has loaded would not be kept.
+  const send = async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    if (loaded.size) active?.postMessage({ keep: [...loaded] });
   };
   const observer = new PerformanceObserver((list) => {
     for (const { name } of list.getEntries()) {
       if (name.startsWith(site)) loaded.add(name);
     }
-    send();
+    void send();
   });
   // `buffered` is what was loaded before anyone was watching.
   observer.observe({ type: "resource", buffered: true });
