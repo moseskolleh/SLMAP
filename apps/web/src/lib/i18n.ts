@@ -76,6 +76,7 @@ export const t = {
     kri: "Wi nɔ pul ɛni wan pan dɛn yet. Ɛvri pej de tɛl aw wi go mek am, ɛn usai i kin mek mistek.",
   },
   methods: { en: "How this was made", kri: "Aw wi mek dis" },
+  methodsPending: { en: "How it will be made", kri: "Aw wi go mek am" },
   comingSoon: { en: "Not built yet", kri: "Nɔ dɔn bil yet" },
   noDataTitle: { en: "No observation", kri: "Wi nɔ si natin" },
   noDataBody: {
@@ -158,7 +159,28 @@ export const t = {
     en: "This browser would not copy the link. Copy it from here:",
     kri: "Dis brawza nɔ gri kɔpi di link. Kɔpi am frɔm ya:",
   },
+
+  // --- the map in somebody else's page -----------------------------------
+  embed: { en: "Put this map on your own page", kri: "Put dis map na yu yon pej" },
+  embedHelp: {
+    en: "Paste this into your article. It opens on the view you have now.",
+    kri: "Put dis insay yu atikul. I go opin na di sem ples we yu de luk naw.",
+  },
+  copyCode: { en: "Copy the code", kri: "Kɔpi di kod" },
+  codeCopied: { en: "Code copied", kri: "Di kod dɔn kɔpi" },
   openFullMap: { en: "Open the full map", kri: "Opin di big map" },
+  twoFingers: {
+    en: "Use two fingers to move the map",
+    kri: "Yuz tu finga fɔ muv di map",
+  },
+  ctrlScroll: {
+    en: "Hold Ctrl and scroll to zoom the map",
+    kri: "Ol Ctrl ɛn skrol fɔ mek di map big",
+  },
+  cmdScroll: {
+    en: "Hold ⌘ and scroll to zoom the map",
+    kri: "Ol ⌘ ɛn skrol fɔ mek di map big",
+  },
 
   // --- the rest of the site ----------------------------------------------
   more: { en: "More", kri: "Mɔ" },
@@ -166,6 +188,7 @@ export const t = {
   download: { en: "Download the data", kri: "Pul di data" },
   attribution: { en: "Sources & licence", kri: "Usai di data kɔmɔt" },
   allMethods: { en: "How everything is made", kri: "Aw wi mek ɔltin" },
+  about: { en: "About this site", kri: "Bɔt dis sayt" },
 
   // --- something wrong with the manifest -----------------------------------
   headsUp: { en: "Heads up", kri: "Tek tɛm" },

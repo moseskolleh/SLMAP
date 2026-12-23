@@ -1,0 +1,89 @@
+import Link from "@/components/Link";
+import TextPage from "@/components/TextPage";
+import { CITATION } from "@/lib/citation";
+import { bundledManifest } from "@/lib/manifest";
+import { ISSUES, KRIO_ISSUES, pageMeta, REPO } from "@/lib/site";
+
+export const metadata = pageMeta({
+  title: "About",
+  description:
+    "Salone Watch is an open map of environmental evidence for Sierra Leone: what it shows, what it does not, who makes it and how to correct it.",
+  path: "/about",
+});
+
+export default function About() {
+  const pending = bundledManifest.layers.filter((l) => l.status === "pending");
+  return (
+    <TextPage section="/about">
+      <h1>About Salone Watch</h1>
+      <p className="lede">
+        An open map of environmental evidence for Sierra Leone: where water has been observed, how
+        vegetation is doing, and who lives in the flood zone. It is for the public, the press and
+        researchers.
+      </p>
+
+      <h2>Why it exists</h2>
+      <p>
+        The data is there. Satellites have covered Sierra Leone for years, and what they see is
+        free. But using it takes special software, downloads of many gigabytes and training, while
+        the people who need it have a phone and a weak signal. And when a project ends, its map
+        usually ends with it.
+      </p>
+      <p>
+        So this one is made to be small, to work on a phone, and to cost about ten dollars a year to
+        keep running.
+      </p>
+
+      <h2>What it is not</h2>
+      <p>
+        It is not a forecast, and it is not a flood model. It shows where satellites have seen
+        water. They pass every few days, so water that comes and goes between two passes is never
+        seen: a place with nothing on the map may still flood.
+      </p>
+
+      {pending.length > 0 && (
+        <>
+          <h2>How far it has come</h2>
+          <p>
+            It is early. The districts, the place names and the downloads are there to use.{" "}
+            {pending.length === bundledManifest.layers.length ? "None" : "Not all"} of the layers
+            from satellites is published yet. These are being built:
+          </p>
+          <ul>
+            {pending.map((l) => (
+              <li key={l.id}>
+                <Link href={`/methods/${l.methods}`}>{l.title.en}</Link>
+              </li>
+            ))}
+          </ul>
+          <p>
+            A layer is published when its page says what it was checked against and where it is
+            wrong, and not before.
+          </p>
+        </>
+      )}
+
+      <h2>Who makes it</h2>
+      <p>
+        {CITATION.author}. The <a href={REPO}>code and the data</a> are open, and{" "}
+        <Link href="/data#cite">this is how to cite them</Link>.
+      </p>
+
+      <h2>Help to correct it</h2>
+      <ul>
+        <li>
+          <a href={ISSUES}>Report a mistake</a> in a border, a name or a sentence.
+        </li>
+        <li>
+          <a href={KRIO_ISSUES}>Correct the Krio</a>. A machine drafted it, and no Krio speaker has
+          checked it yet. <a href={`${REPO}/blob/main/docs/krio-review.md`}>Every phrase is on this
+          sheet</a>.
+        </li>
+        <li>
+          Add a village that is missing. <a href="https://www.openstreetmap.org/">OpenStreetMap</a>,
+          where the names come from, can be edited by anyone.
+        </li>
+      </ul>
+    </TextPage>
+  );
+}

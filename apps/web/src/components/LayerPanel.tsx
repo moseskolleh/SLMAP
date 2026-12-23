@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./Link";
 import { useManifest } from "@/lib/manifest-context";
 import { tr, type Lang } from "@/lib/i18n";
 
@@ -27,7 +27,7 @@ export default function LayerPanel({
           // about what isn't built beats hiding it.
           const methods = (
             <Link className="methods-link" href={`/methods/${l.methods}`}>
-              {tr("methods", lang)}
+              {tr(l.status === "ready" ? "methods" : "methodsPending", lang)}
               <span className="sr-only">: {title}</span> →
             </Link>
           );

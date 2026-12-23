@@ -7,15 +7,19 @@
  * bold, italics and links. If you start needing more, install a real parser.
  */
 const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-function inline(s: string): string {
-  return esc(s)
+/** Turns the address in a link into the one to publish. */
+type Follow = (href: string) => string;
+
+const inlineWith = (follow: Follow) => (s: string): string =>
+  esc(s)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|\W)\*([^*]+)\*/g, "$1<em>$2</em>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
-}
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, href) => `<a href="${follow(href)}">${text}</a>`)
+    // An address on its own, as the citations have them.
+    .replace(/(^|[\s(])(https:\/\/[^\s<)]*[^\s<).,;:])/g, '$1<a href="$2">$2</a>');
 
 /**
  * Lines that end a paragraph because they open a block of their own: a heading,
@@ -46,8 +50,11 @@ function listItem(lines: string[], i: number, marker: RegExp): [string, number] 
   return [buf.join(" "), i];
 }
 
-export function renderMarkdown(md: string): string {
+export function renderMarkdown(md: string, follow: Follow = (href) => href): string {
+  const inline = inlineWith(follow);
   const out: string[] = [];
+  /** The heading we are under, which is what a table here is about. */
+  let topic = "";
   const lines = md.split("\n");
   let i = 0;
 
@@ -63,14 +70,17 @@ export function renderMarkdown(md: string): string {
         rows.push(lines[i].split("|").slice(1, -1).map((c) => c.trim()));
         i++;
       }
+      // On a phone it is wider than the page, so it scrolls by itself. That
+      // makes it a stop for the keyboard, and a stop needs a name.
       out.push(
-        "<table><thead><tr>" +
+        `<div class="table-scroll" role="region" tabindex="0" aria-label="${esc(`Table: ${topic}`)}">` +
+          "<table><thead><tr>" +
           head.map((h) => `<th>${inline(h)}</th>`).join("") +
           "</tr></thead><tbody>" +
           rows
             .map((r) => "<tr>" + r.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>")
             .join("") +
-          "</tbody></table>",
+          "</tbody></table></div>",
       );
       continue;
     }
@@ -79,6 +89,7 @@ export function renderMarkdown(md: string): string {
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       const n = h[1].length;
+      topic = h[2];
       out.push(`<h${n}>${inline(h[2])}</h${n}>`);
       i++;
       continue;

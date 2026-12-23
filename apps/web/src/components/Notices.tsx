@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./Link";
 import type { ReactNode } from "react";
 
 import { tr, type Lang } from "@/lib/i18n";
@@ -19,6 +19,7 @@ export default function Notices({
   offline,
   trouble,
   link,
+  newTab,
   onRetry,
   onDismissLink,
 }: {
@@ -26,6 +27,8 @@ export default function Notices({
   offline: boolean;
   trouble: MapTrouble;
   link: LinkProblem | null;
+  /** Where links go, when not here. */
+  newTab?: "_blank";
   onRetry: () => void;
   onDismissLink: () => void;
 }) {
@@ -39,7 +42,10 @@ export default function Notices({
     notes.push([
       "map",
       <>
-        {tr("noMap", lang)} <Link href="/districts">{tr("districts", lang)} →</Link>
+        {tr("noMap", lang)}{" "}
+        <Link href="/districts" target={newTab}>
+          {tr("districts", lang)} →
+        </Link>
       </>,
     ]);
   }

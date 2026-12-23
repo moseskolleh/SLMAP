@@ -47,10 +47,13 @@ export function thin(line: Position[], slack: number): Position[] {
   return [...thin(line.slice(0, at + 1), slack).slice(0, -1), ...thin(line.slice(at), slack)];
 }
 
-let drawn: Locator | undefined;
+const drawn = new Map<number, Locator>();
 
-export function locator(): Locator {
-  if (drawn) return drawn;
+/** `slack` is higher for something the size of an icon, where the detail of a
+ *  coastline is only weight. */
+export function locator(slack = SLACK): Locator {
+  const before = drawn.get(slack);
+  if (before) return before;
 
   const source = unitFeatures("adm2");
   const [w, s, e, n] = unionOf(source.map((f) => boundsOf(f.geometry)));
@@ -82,7 +85,7 @@ export function locator(): Locator {
       y += dy;
       return at([x * k[0] + t[0], y * k[1] + t[1]]);
     });
-    return thin(line, SLACK);
+    return thin(line, slack);
   });
   delete topo.transform;
 
@@ -97,7 +100,7 @@ export function locator(): Locator {
       })
       .join("");
 
-  drawn = {
+  const drawing: Locator = {
     width: WIDTH,
     height: Math.ceil((n - s) * scale),
     districts: feature(topo, topo.objects.units).features.map((f) => ({
@@ -107,5 +110,6 @@ export function locator(): Locator {
     })),
     at,
   };
-  return drawn;
+  drawn.set(slack, drawing);
+  return drawing;
 }

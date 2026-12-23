@@ -17,3 +17,10 @@ Each page states, in this order:
 Section 5 is not optional and is not a liability. A layer with honest limits is
 more usable than one that claims to be perfect, because the reader knows which
 claims they can make.
+
+Two pages are not about layers but about what every layer is joined to and
+found by: [`admin-boundaries.md`](admin-boundaries.md) and
+[`places.md`](places.md). They follow the same order.
+
+On the site these pages are at `/methods`. The question becomes the line under
+the title there, so it has to stand on its own.

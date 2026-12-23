@@ -14,7 +14,7 @@
  * visual unit — so the number cannot be screenshotted away from its caveats
  * (ROADMAP 5.5).
  */
-import Link from "next/link";
+import Link from "./Link";
 
 import { levelBlocked } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
@@ -22,7 +22,7 @@ import { tr, type Lang } from "@/lib/i18n";
 import type { Place } from "@/lib/places";
 import type { Unit } from "@/lib/units";
 
-function AboutUnit({ unit, lang }: { unit: Unit; lang: Lang }) {
+function AboutUnit({ unit, lang, newTab }: { unit: Unit; lang: Lang; newTab?: "_blank" }) {
   const manifest = useManifest();
   const ready = manifest.layers.filter((l) => l.status === "ready");
   return (
@@ -52,7 +52,9 @@ function AboutUnit({ unit, lang }: { unit: Unit; lang: Lang }) {
       )}
 
       {unit.level === "adm2" && (
-        <Link href={`/districts/${unit.pcode}`}>{tr("aboutDistrict", lang)} →</Link>
+        <Link href={`/districts/${unit.pcode}`} target={newTab}>
+          {tr("aboutDistrict", lang)} →
+        </Link>
       )}
     </>
   );
@@ -94,6 +96,7 @@ export default function Readout({
   place,
   district,
   lang,
+  newTab,
   onDistrict,
   onClose,
 }: {
@@ -102,6 +105,8 @@ export default function Readout({
   /** The district `place` is in. */
   district: Unit | undefined;
   lang: Lang;
+  /** Where links go, when not here. */
+  newTab?: "_blank";
   onDistrict: (pcode: string) => void;
   onClose: () => void;
 }) {
@@ -123,7 +128,7 @@ export default function Readout({
               ×
             </button>
             {unit ? (
-              <AboutUnit unit={unit} lang={lang} />
+              <AboutUnit unit={unit} lang={lang} newTab={newTab} />
             ) : (
               place && (
                 <AboutPlace place={place} district={district} lang={lang} onDistrict={onDistrict} />

@@ -25,8 +25,8 @@ export type Localised = Record<Lang, string>;
 
 /** A file behind a layer that a reader can download (ROADMAP 7.4). Written
  *  by publish.py only beside the tiles in `url` it was published with, and
- *  carrying its licence and citation in its own metadata. Nothing renders
- *  these yet. */
+ *  carrying its licence and citation in its own metadata. The data page lists
+ *  them once the layer is ready. */
 export interface LayerDownload {
   /** Resolved against `cdn` with `cdnUrl`, like the layer's url. */
   url: string;
@@ -51,8 +51,8 @@ export interface Layer {
   domain?: [number, number];
   palette?: string;
   updated: string | null;
-  /** `pending` layers render greyed out with a live methods link. The site is
-   *  honest about what isn't built instead of hiding it. */
+  /** `pending` layers are marked as not built yet, with a live methods link.
+   *  The site is honest about what isn't built instead of hiding it. */
   status: "ready" | "pending" | "retired";
   citation: string | null;
   downloads?: LayerDownload[];

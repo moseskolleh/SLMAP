@@ -8,7 +8,7 @@
  * way to select an area, and a map cannot be tapped from a keyboard, or by
  * someone who cannot see where Karene is. Everything a tap does, this does.
  */
-import Link from "next/link";
+import Link from "./Link";
 
 import { levelBlocked } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";

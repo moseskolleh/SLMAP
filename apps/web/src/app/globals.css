@@ -338,12 +338,10 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   color: var(--fg); border-color: var(--fg);
   background: color-mix(in srgb, var(--bg) 75%, transparent);
 }
-.map .maplibregl-ctrl-attrib, .map .maplibregl-ctrl-attrib.maplibregl-compact {
-  color: var(--fg); background: var(--bg);
-}
+.map .maplibregl-ctrl.maplibregl-ctrl-attrib { color: var(--fg); background: var(--bg); }
 .map .maplibregl-ctrl-attrib a { color: inherit; text-decoration: underline; }
-/* Open, it would run under the scale bar on a phone and hide it. */
-.map .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: calc(100vw - 140px); }
+/* On a phone it would run under the scale bar and hide it. */
+.map .maplibregl-ctrl-bottom-right { max-width: calc(100% - 118px); }
 @media (prefers-color-scheme: dark) {
   .map .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
   .map .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
@@ -481,8 +479,25 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   .search-results li { min-height: 44px; }
   .unit-close { width: 44px; height: 44px; right: 0; top: 0; }
   .unit-readout h2 { margin-right: 36px; }
-  .site-links a, .unit-body > a, .unit-body > .link, .pending .methods-link { display: flex; align-items: center; min-height: 40px; }
+  .site-links a, .embed-code summary, .unit-body > a, .unit-body > .link, .pending .methods-link { display: flex; align-items: center; min-height: 40px; }
   .map .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+}
+
+/* The HTML for somebody else's page. ROADMAP 7.3. */
+.embed-code summary { cursor: pointer; font-size: 13.5px; color: var(--accent); }
+.embed-code label { display: block; margin: 10px 0 8px; font-size: 12.5px; color: var(--muted); }
+.embed-code textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 8px 9px; resize: vertical;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--fg); background: var(--bg);
+  border: 1px solid var(--edge); border-radius: var(--radius);
+}
+
+/* ---------- the map in a frame ---------- */
+.embed-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px;
+  flex-shrink: 0; padding: 7px 12px;
+  font-size: 13px; border-top: 1px solid var(--line);
 }
 
 /* ---------- text pages ---------- */
@@ -494,7 +509,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .site-header .wordmark { margin-right: auto; color: var(--fg); text-decoration: none; }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; }
 .site-header nav a { padding: 4px 0; }
-.site-header nav a[aria-current="page"] { color: var(--fg); font-weight: 600; text-decoration: none; }
+.site-header nav a[aria-current] { color: var(--fg); font-weight: 600; text-decoration: none; }
 .site-footer {
   padding-top: 18px; padding-bottom: 40px; border-top: 1px solid var(--line);
   font-size: 13px; color: var(--muted);
@@ -503,7 +518,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 
 .prose { max-width: 900px; margin: 0 auto; padding: 28px 24px 56px; overflow-wrap: break-word; }
 /* Text at a width it can be read at; tables get the rest. */
-.prose > :not(.table-scroll, .wide), .prose .doc > :not(.table-scroll) { max-width: 68ch; }
+.prose > :not(.table-scroll, .wide, .doc, h2), .prose .doc > :not(.table-scroll, h2) { max-width: 68ch; }
 .prose h1 { font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; margin: 8px 0 4px; }
 .prose h2 { font-size: 18px; margin: 34px 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
 .prose h3 { font-size: 15.5px; margin: 24px 0 6px; }
@@ -511,15 +526,74 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .prose table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 .prose th, .prose td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
 .prose th { background: var(--panel); }
+.prose td code { white-space: nowrap; }
 .prose td.number, .prose th.number { text-align: right; font-variant-numeric: tabular-nums; }
 .table-scroll { overflow-x: auto; margin: 14px 0; }
 .prose code { background: var(--panel); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; overflow-wrap: anywhere; }
 .prose pre { padding: 12px 14px; overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .prose pre code { padding: 0; background: none; overflow-wrap: normal; }
 .prose blockquote { border-left: 3px solid var(--warn); margin: 0; padding-left: 14px; color: var(--muted); }
+.prose .citation { border-color: var(--edge); color: inherit; }
 .prose .note { padding: 10px 14px; color: var(--warn); background: var(--warn-bg); border-radius: var(--radius); }
 .prose .note a { color: inherit; }
 .back { display: inline-block; font-size: 13.5px; }
+.prose .edit { margin-top: 34px; font-size: 13.5px; }
+
+/* The first stop for a keyboard, and out of the way until it is one. */
+.skip { position: absolute; left: 12px; top: 8px; padding: 6px 12px; background: var(--bg); }
+.skip:not(:focus) { transform: translateY(-200%); }
+
+.button {
+  display: inline-block; padding: 9px 16px;
+  border: 0; border-radius: var(--radius);
+  font-weight: 560; text-decoration: none;
+  color: var(--accent-fg); background: var(--accent);
+}
+.button:hover { text-decoration: underline; }
+
+/* A list of things, each with a name and a line or two about it. */
+.entries { margin: 0; padding: 0; list-style: none; }
+.entries li { padding: 14px 0; border-top: 1px solid var(--line); }
+.entries li:first-child { border-top: 0; }
+.prose .entries h2, .prose .entries h3 {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  margin: 0; padding: 0; border: 0; font-size: 16px;
+}
+.entries p { margin: 3px 0 0; }
+.entries p.note { margin: 8px 0; font-size: 13.5px; }
+.about-file { font-size: 13px; color: var(--muted); }
+
+.district-map { display: block; width: 100%; max-width: 560px; height: auto; }
+.district-map path {
+  fill: var(--panel); stroke: var(--edge); stroke-width: 1px;
+  stroke-linejoin: round; vector-effect: non-scaling-stroke;
+}
+.district-map a:hover path { fill: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+.district-map a path.here { fill: var(--accent); }
+.district-map text {
+  font-size: 28px; fill: var(--fg); text-anchor: middle; dominant-baseline: middle;
+  /* The borders under a name would cross it out. */
+  paint-order: stroke; stroke: var(--panel); stroke-width: 7px; stroke-linejoin: round;
+  pointer-events: none;
+}
+.district-map .at-sea { text-anchor: end; fill: var(--muted); stroke: none; }
+.district-map circle { fill: none; stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+.district { display: grid; grid-template-columns: 280px 1fr; align-items: center; gap: 20px 36px; margin: 20px 0 8px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 9px 20px; margin: 0 0 20px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.places { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 0; padding: 0; list-style: none; }
+
+@media (max-width: 640px) {
+  .district { grid-template-columns: 1fr; }
+  .district .district-map { max-width: 240px; }
+  /* Drawn at half the size, so written at nearly twice. */
+  .district-map text { font-size: 38px; }
+}
+@media (pointer: coarse) {
+  .site-header nav a, .places a, .back { display: inline-flex; align-items: center; min-height: 32px; }
+}
 
 /* ---------- focus ---------- */
 /* The layer panel and the level switcher have to be reachable by keyboard, and
@@ -550,6 +624,6 @@ button.layer.active:focus-visible {
 
 /* ---------- paper ---------- */
 @media print {
-  .site-header nav, .back { display: none; }
+  .skip, .site-header nav, .back, .button, .edit { display: none; }
   .prose { padding: 0; max-width: none; }
 }
