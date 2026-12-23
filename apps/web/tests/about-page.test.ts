@@ -49,7 +49,10 @@ describe("the About page", () => {
     );
     expect(text).not.toContain(WATER);
     expect(text).toContain("Where satellites have seen water is not on it yet");
-    expect(text).toContain("Low ground is not where water was seen, and not where it will flood.");
+    expect(text).toContain(
+      "The layer of low ground does not say where water was seen, or where it will flood. " +
+        "Water collects where it is low.",
+    );
     expect(text).toContain("Not all of the layers from satellites are published yet.");
   });
 

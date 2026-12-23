@@ -182,7 +182,7 @@
             "high": { "$ref": "#/$defs/localised" },
             "blank": { "$ref": "#/$defs/localised" },
             "unknown": {
-              "description": "Only for a layer in which no colour means that nobody can say, such as cloud all month. A few words for that. The map then has a grey in the gaps, so that they cannot be taken for the pale middle of the ramp, and the legend shows the grey with these words beside it. Left out where a gap is an answer, such as ground that is too high to be in the layer: there the map shows through.",
+              "description": "Only for a layer in which no colour means that nobody can say, such as cloud all month. A few words for that. The map then has thin lines over the gaps, so that they cannot be taken for the pale middle of the ramp, and the legend shows the lines with these words beside them. Left out where a gap is an answer, such as ground that is too high to be in the layer: there the map shows through.",
               "$ref": "#/$defs/localised"
             }
           }

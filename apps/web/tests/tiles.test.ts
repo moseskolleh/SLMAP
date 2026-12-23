@@ -14,6 +14,7 @@ import {
 } from "@/lib/tiles";
 import { COUNTRY } from "@/lib/url-state";
 
+import { smallLayer } from "../e2e/small-layer.mjs";
 import { smallMap } from "../e2e/small-map.mjs";
 import { FakeCaches } from "./cache-storage";
 
@@ -340,6 +341,64 @@ describe("the start of a layer's file", () => {
     const reads: boolean[] = [];
     await tile(new Tiles(FILE, false, (replaced) => reads.push(replaced)), BO);
     expect(reads).toEqual([]);
+  });
+});
+
+describe("a picture of a layer, which the map and the lines over its gaps both want", () => {
+  const LAYER = `${ORIGIN}/vegetation-anomaly.pmtiles`;
+  const [HAS, HAS_NOT] = ["#8c510a", "#01665e"];
+  const picture = (tiles: Tiles, zxy: string, abort = new AbortController()) =>
+    tiles.load({ url: `pmtiles://${LAYER}/${zxy}`, type: "image" }, abort);
+  const drawn = (tiles: Tiles, zxy: string, abort = new AbortController()) => {
+    const [z, x, y] = zxy.split("/").map(Number);
+    return tiles.drawnAt(LAYER, z, x, y, abort);
+  };
+
+  it("is read once", async () => {
+    const net = server(smallLayer(HAS, HAS_NOT));
+    const tiles = new Tiles(FILE);
+    const [mine, theirs] = await Promise.all([picture(tiles, "10/478/489"), drawn(tiles, "10/478/489")]);
+    expect(theirs.data).toBe(mine.data);
+    await drawn(tiles, "10/478/489");
+    // The start of the file, with its index, and the picture.
+    expect(net.asked).toHaveLength(2);
+  });
+
+  it("is still read for the one when the other has gone", async () => {
+    server(smallLayer(HAS, HAS_NOT));
+    const tiles = new Tiles(FILE);
+    const gone = new AbortController();
+    const mine = picture(tiles, "10/478/489", gone);
+    mine.catch(() => {});
+    const theirs = drawn(tiles, "10/478/489");
+    gone.abort();
+    expect((await theirs).data).toBeTruthy();
+  });
+
+  it("is asked for again after it was lost", async () => {
+    const net = server(smallLayer(HAS, HAS_NOT));
+    vi.stubGlobal("navigator", { onLine: false }); // so that it is lost at once
+    const tiles = new Tiles(FILE);
+    await picture(tiles, "8/119/122");
+    net.up = false;
+    await expect(picture(tiles, "10/478/489")).rejects.toThrow("Failed to fetch");
+    net.up = true;
+    expect((await picture(tiles, "10/478/489")).data).toBeTruthy();
+  });
+
+  it("is a part of the deepest one, where the map is closer than the layer goes", async () => {
+    server(smallLayer(HAS, HAS_NOT));
+    const tiles = new Tiles(FILE);
+    const deepest = await drawn(tiles, "10/478/489");
+    expect(deepest).toMatchObject({ left: 0, top: 0, side: 1 });
+    // Two zooms closer, and the last but one from the left, in the top row.
+    const closer = await drawn(tiles, "12/1914/1956");
+    expect(closer).toEqual({ data: deepest.data, left: 0.5, top: 0, side: 0.25 });
+  });
+
+  it("is not said to be empty where the layer has not begun", async () => {
+    server(smallLayer(HAS, HAS_NOT));
+    await expect(drawn(new Tiles(FILE), "5/14/15")).rejects.toThrow("begins closer");
   });
 });
 

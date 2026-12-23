@@ -31,6 +31,7 @@ import {
 import type { Bounds, Position } from "@/lib/geo";
 import { basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
+import { gapTiles } from "@/lib/gaps";
 import { loadCountry, loadOutlines } from "@/lib/outlines";
 import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
@@ -167,8 +168,6 @@ export default function MapView(props: Props) {
   const [bare, setBare] = useState(() => !basemapUrl(manifest));
   /** Which level's outlines are on the map right now, once they are. */
   const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
-  /** Which data layer is, once something of it is. */
-  const [painted, setPainted] = useState<string | null>(null);
   /** How many times the file of a layer was replaced while the page was open. */
   const [replacements, setReplacements] = useState(0);
 
@@ -309,6 +308,8 @@ export default function MapView(props: Props) {
         // Beyond the border there is no other, so nothing has failed.
         if (e.error?.message === PAST_THE_EDGE) return;
       }
+      // The layer's own tile did not come, and that is said for the layer.
+      if (sourceId === UNKNOWN) return;
       // Without a listener MapLibre logs these; with one it does not.
       console.warn("[slmap]", e.error?.message ?? e);
       const { onTrouble } = now.current;
@@ -703,10 +704,6 @@ export default function MapView(props: Props) {
 
     const id = `${DATA}${chosen.id}`;
     const url = cdnUrl(manifest, chosen.url)!;
-    const onTile = (e: maplibregl.MapSourceDataEvent) => {
-      if (e.sourceId === id && e.tile) setPainted(chosen.id);
-    };
-    m.on("sourcedata", onTile);
     // Under the outlines, and under every name: data that hides what the place
     // is called cannot be read.
     const below = m.getLayer(ADMIN_FILL)
@@ -738,8 +735,6 @@ export default function MapView(props: Props) {
       );
     }
     return () => {
-      m.off("sourcedata", onTile);
-      setPainted(null);
       if (!map.current) return;
       m.removeLayer(id);
       m.removeSource(id);
@@ -747,40 +742,41 @@ export default function MapView(props: Props) {
     };
   }, [layer, ready, manifest, attempt, replacements]);
 
-  // --- and a grey where it cannot say ------------------------------------------------
-  // What a layer lets through where it has a value near the middle of its ramp
-  // looks like the land itself, and a gap that nobody could see into would be
-  // taken for a usual month. Not every layer: where a gap is an answer, the land
-  // is what should be there. Nor over the pictures, which are dark, and which
-  // the reader chose to see. And not before some of the layer is on the map: a
-  // file that does not come says nothing about the ground.
-  const cannotSay =
-    background === "map" &&
-    painted !== null &&
-    Boolean(getLayer(manifest, painted)?.legend?.unknown);
+  // --- and lines where it cannot say ---------------------------------------------------
+  // Not for every layer: where a gap is an answer, the land is what should be
+  // there. Nor over the pictures, which the reader chose to see.
+  const chosen = background === "map" && layer ? getLayer(manifest, layer) : undefined;
+  const withGaps =
+    chosen?.status === "ready" && chosen.kind === "raster" && chosen.legend?.unknown
+      ? cdnUrl(manifest, chosen.url)
+      : null;
   useEffect(() => {
     const m = map.current;
-    if (!m || !cannotSay) return;
+    const reader = tiles.current;
+    if (!m || !reader || !ready || !withGaps) return;
     let live = true;
     // The outlines of the page, and not the source above, which is not there
     // for a reader who has switched the boundaries off.
     loadCountry().then(
       (country) => {
         if (!live) return;
+        maplibregl.addProtocol(
+          UNKNOWN,
+          gapTiles(country, GROUND[dark ? "dark" : "light"].unknown, (...tile) =>
+            reader.drawnAt(withGaps, ...tile),
+          ),
+        );
         const { layers } = m.getStyle();
         const under = layers.findLastIndex(
           (l) => l.type === "background" || l.id === ADMIN_LAND || l.id === LAST_OF_LAND,
         );
-        m.addSource(UNKNOWN, { type: "geojson", data: country });
-        m.addLayer(
-          {
-            id: UNKNOWN,
-            type: "fill",
-            source: UNKNOWN,
-            paint: { "fill-color": GROUND[dark ? "dark" : "light"].unknown },
-          },
-          layers[under + 1]?.id,
-        );
+        m.addSource(UNKNOWN, {
+          type: "raster",
+          tiles: [`${UNKNOWN}://{z}/{x}/{y}`],
+          tileSize: 256,
+          maxzoom: ZOOM_RANGE.max,
+        });
+        m.addLayer({ id: UNKNOWN, type: "raster", source: UNKNOWN }, layers[under + 1]?.id);
       },
       (e: unknown) => {
         if (!live) return;
@@ -790,11 +786,12 @@ export default function MapView(props: Props) {
     );
     return () => {
       live = false;
+      maplibregl.removeProtocol(UNKNOWN);
       if (!map.current || !m.getLayer(UNKNOWN)) return;
       m.removeLayer(UNKNOWN);
       m.removeSource(UNKNOWN);
     };
-  }, [cannotSay, dark, attempt]);
+  }, [withGaps, ready, dark, attempt, replacements]);
 
   return <div ref={container} className="map" data-ready={ready} data-drawn={drawn ?? ""} />;
 }

@@ -38,10 +38,12 @@ function released(text: string, { period, generated }: typeof OCTOBER, origin: s
 /**
  * The site of the other tests, with a release of this layer on it. `now` is that
  * release, and `worker` whether the service worker is the one from before the
- * manifest came from the network first.
+ * manifest came from the network first. `manifest` is what the manifest is
+ * still of, when it comes later than the tiles.
  */
 interface Release {
   now: typeof OCTOBER;
+  manifest?: typeof OCTOBER;
   worker: "as it is" | "from before";
 }
 
@@ -92,7 +94,7 @@ const test = base.extend<{ release: Release; errors: string[] }>({
         }
         for (const script of carriers) body = body.replaceAll(script, script.replace(/\.js$/, name));
       } else if (req.url!.endsWith(name) || req.url!.endsWith("/api/manifest")) {
-        body = released(body.toString(), now, `http://${req.headers.host}`);
+        body = released(body.toString(), release.manifest ?? now, `http://${req.headers.host}`);
       } else if (req.url!.endsWith("/sw.js") && release.worker === "from before") {
         body = body.toString();
         expect(body).toContain('return "latest"');
@@ -211,4 +213,17 @@ test("a page that is open takes the new month's name with its tiles", async ({ p
   for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(() => month(page)).toBe("November");
   await expect(page.locator(".notices")).toBeEmpty();
+});
+
+test("the months are not mixed on the map while the manifest is late", async ({ page, release }) => {
+  await openMap(page, BO);
+  await expect.poll(() => month(page)).toBe("October");
+  release.now = NOVEMBER;
+  release.manifest = OCTOBER;
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(() => month(page)).toBe("November");
+  // Where it had October's tile, there is November's now.
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => month(page)).toBe("November");
+  await expect(page.locator(".legend")).toContainText("October 2026");
 });

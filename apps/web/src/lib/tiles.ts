@@ -7,7 +7,7 @@
  * a read that fails is tried again before anyone hears of it, and when the
  * reader asks to try again, everything remembered is forgotten.
  */
-import type { AddProtocolAction } from "maplibre-gl";
+import type { AddProtocolAction, GetResourceResponse } from "maplibre-gl";
 import {
   EtagMismatch,
   FetchSource,
@@ -257,8 +257,18 @@ export const PAST_THE_EDGE = "past the edge of the background map";
  *  map starts. tests/tiles.test.ts holds them to that. */
 export const COUNTRY_TILES = ["6/29/30", "6/30/30"];
 
+/** How many pictures of a layer are held for whoever else wants them. A screen
+ *  has ten to thirty. */
+const HELD = 48;
+
 export class Tiles {
   private protocol = new Protocol();
+  /** The pictures that were read last. Each is wanted twice: for the map, and
+   *  by lib/gaps.ts, for where there is nothing on it. */
+  private held = new Map<
+    string,
+    { answer: Promise<GetResourceResponse<unknown>>; stop: AbortController; readers: number }
+  >();
 
   /**
    * @param background The address of the background map, if there is one.
@@ -272,14 +282,26 @@ export class Tiles {
     private onLayer: (replaced: boolean) => void = () => {},
   ) {}
 
+  private open(url: string): PMTiles {
+    const known = this.protocol.get(url);
+    if (known) return known;
+    const isBackground = url === this.background;
+    const source = new PatientSource(url, WAITS_MS, (replaced) => {
+      if (isBackground) return;
+      if (replaced) this.held.clear();
+      this.onLayer(replaced);
+    });
+    const file = new PMTiles(isBackground && this.keep ? new KeptSource(source) : source);
+    this.protocol.add(file);
+    return file;
+  }
+
   /** For `maplibregl.addProtocol("pmtiles", …)`. */
   load: AddProtocolAction = async (params, abort) => {
     const url = FILE.exec(params.url)?.[1];
     const isBackground = Boolean(url) && url === this.background;
-    if (url && !this.protocol.get(url)) {
-      const source = new PatientSource(url, WAITS_MS, isBackground ? undefined : this.onLayer);
-      this.protocol.add(new PMTiles(isBackground && this.keep ? new KeptSource(source) : source));
-    }
+    if (url) this.open(url);
+    if (params.type === "image") return this.share(params, abort);
     const answer = await this.protocol.tile(params, abort);
     if (!isBackground) return answer;
 
@@ -295,6 +317,60 @@ export class Tiles {
     if (!(answer.data as Uint8Array).byteLength) throw new Error(PAST_THE_EDGE);
     return answer;
   };
+
+  /** One read for all who want the same picture. It is given up when the last
+   *  of them has gone. */
+  private async share(...[params, abort]: Parameters<AddProtocolAction>) {
+    abort.signal.throwIfAborted();
+    const { url } = params;
+    let read = this.held.get(url);
+    if (!read) {
+      const stop = new AbortController();
+      read = { answer: this.protocol.tile(params, stop), stop, readers: 0 };
+      this.held.set(url, read);
+      if (this.held.size > HELD) this.held.delete(this.held.keys().next().value!);
+    }
+    const mine = read;
+    const drop = () => {
+      if (this.held.get(url) === mine) this.held.delete(url);
+    };
+    const leave = () => {
+      if (--mine.readers > 0) return;
+      mine.stop.abort();
+      drop();
+    };
+    mine.readers++;
+    abort.signal.addEventListener("abort", leave);
+    try {
+      return await mine.answer;
+    } catch (e) {
+      // The next one to ask is to have a new try.
+      drop();
+      throw e;
+    } finally {
+      abort.signal.removeEventListener("abort", leave);
+    }
+  }
+
+  /**
+   * What the map shows of a layer on one of its tiles. Closer than the file
+   * goes, that is a part of its deepest one.
+   */
+  async drawnAt(url: string, z: number, x: number, y: number, abort: AbortController) {
+    const { minZoom, maxZoom } = await this.open(url).getHeader();
+    // When a tile is lost MapLibre asks for a coarser one, and in the end for
+    // coarser ones than there are. That is not a tile with nothing on it.
+    if (z < minZoom) throw new Error("the layer begins closer than this");
+    const n = 2 ** Math.max(0, z - maxZoom);
+    const tile = [Math.min(z, maxZoom), Math.floor(x / n), Math.floor(y / n)].join("/");
+    const { data } = await this.share({ url: `pmtiles://${url}/${tile}`, type: "image" }, abort);
+    return {
+      data: data as Uint8Array<ArrayBuffer> | null | undefined,
+      left: (x % n) / n,
+      top: (y % n) / n,
+      side: 1 / n,
+    };
+  }
 
   /**
    * Reads the tiles with the whole country on them, so that they are kept.
@@ -312,5 +388,6 @@ export class Tiles {
   /** Drops everything read so far, failures with it. */
   forget() {
     this.protocol.tiles.clear();
+    this.held.clear();
   }
 }

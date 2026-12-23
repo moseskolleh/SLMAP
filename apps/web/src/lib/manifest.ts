@@ -53,8 +53,8 @@ export interface Layer {
   /** The legend in words: what each end of the ramp means, and what it means
    *  where the layer has no colour. `middle` is there when the ramp has two
    *  arms, for the pale colour between them. `unknown` is there when no colour
-   *  is "nobody can say": a few words for the grey that the map then puts in the
-   *  gaps. */
+   *  is "nobody can say": a few words for the lines that the map then has in
+   *  the gaps. */
   legend?: {
     low: Localised;
     middle?: Localised;

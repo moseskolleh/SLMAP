@@ -107,10 +107,9 @@ export const GROUND = {
     learning: "#f0e7cf",
     sand: "#f0e6c8",
     border: "#7d8794",
-    /** The land where a layer cannot say. --unknown in globals.css. The land's
-     *  own colour will not do for that: a usual month is nearly white, and with
-     *  the land showing through, nobody can tell one from the other. */
-    unknown: "#9aa3ac",
+    /** The lines over the land where a layer cannot say: see lib/gaps.ts.
+     *  --unknown in globals.css. */
+    unknown: "#7d8794",
   },
   dark: {
     homes: "#2a3342",
@@ -127,9 +126,7 @@ export const GROUND = {
     learning: "#383430",
     sand: "#38362f",
     border: "#76839a",
-    // The land's own. In the dark that is far from a usual month already, and
-    // anything lighter would come near the two ends.
-    unknown: "#222b38",
+    unknown: "#76839a",
   },
 } as const;
 

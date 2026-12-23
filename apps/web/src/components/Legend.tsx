@@ -32,7 +32,7 @@ export default function Legend({
   const [lo, hi] = layer.domain ?? [0, 1];
   const diverging = layer.palette === "diverging";
   const words = layer.legend;
-  // The map has a grey in the gaps: see MapView.
+  // The map has lines in the gaps: see lib/gaps.ts.
   const unknown = onPictures ? undefined : words?.unknown;
 
   return (
@@ -64,7 +64,7 @@ export default function Legend({
         {/* Absence of observation is not absence of flooding. Say so where a
             user can actually see it, not only in the methods doc. What a gap
             means is not the same for every layer, so a layer can say it itself.
-            Where the gaps have a colour, this is the line that has it. */}
+            Where the map has lines in the gaps, they are shown here. */}
         <details className={unknown ? "nodata unknown" : "nodata"}>
           <summary>
             {unknown

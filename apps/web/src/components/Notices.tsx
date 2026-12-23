@@ -50,9 +50,12 @@ export default function Notices({
     ]);
   }
   // Being offline explains everything after it, and one "Try again" tries all
-  // of them, so only the first is said.
-  if (offline) notes.push(["offline", tr("offline", lang)]);
-  else if (trouble.script) notes.push(["script", <>{tr("mapFailed", lang)} {retry}</>]);
+  // of them, so only the first is said. But of what is on the map only the
+  // background is kept on the device, and a layer that was chosen is missed.
+  if (offline) {
+    const layer = trouble.layer && ` ${tr("layerFailed", lang)}`;
+    notes.push(["offline", <>{tr("offline", lang)}{layer}</>]);
+  } else if (trouble.script) notes.push(["script", <>{tr("mapFailed", lang)} {retry}</>]);
   else if (trouble.layer) notes.push(["layer", <>{tr("layerFailed", lang)} {retry}</>]);
   else if (trouble.outlines) notes.push(["outlines", <>{tr("outlinesFailed", lang)} {retry}</>]);
   else if (trouble.imagery) notes.push(["imagery", <>{tr("imageryFailed", lang)} {retry}</>]);

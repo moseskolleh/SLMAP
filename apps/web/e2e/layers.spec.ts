@@ -10,7 +10,18 @@ import type { Locator, Page } from "@playwright/test";
 
 import { GROUND } from "../src/lib/basemap";
 import { bundledManifest, getLayer } from "../src/lib/manifest";
-import { expect, middle, openMap, query, readyLayer, test } from "./fixtures";
+import {
+  card,
+  expect,
+  found,
+  middle,
+  openMap,
+  pixelsInTheMiddle,
+  query,
+  readyLayer,
+  searchBox,
+  test,
+} from "./fixtures";
 
 const LAYER = getLayer(bundledManifest, "vegetation-anomaly")!;
 const WORDS = LAYER.legend!;
@@ -62,6 +73,14 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   await openMap(page, `?${BO}&${ON}`);
   await expect.poll(() => painted(page)).toBe("green");
   await expect(button(page)).toHaveAttribute("aria-pressed", "true");
+  // Evenly: no lines come through from below where there is a value.
+  await expect(credit(page)).toContainText(LAYER.citation!);
+  await page.waitForTimeout(500);
+  const colours = await pixelsInTheMiddle(page);
+  for (const c of [0, 1, 2]) {
+    const all = colours.map((rgb) => rgb[c]);
+    expect(Math.max(...all) - Math.min(...all)).toBeLessThan(6);
+  }
 
   await expect(legend(page)).toContainText(LAYER.title.en);
   // The month it shows, and not the day it was made, which is in December.
@@ -86,7 +105,7 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   await expect(page.locator(".notices")).toBeEmpty();
 });
 
-test("a gap in which nobody can say is grey, and the legend has the grey", async ({ page }) => {
+test("a gap in which nobody can say has lines, and the legend has them", async ({ page }) => {
   await readyLayer(page, LAYER.id, { gap: true });
   // With the boundaries and without: the outlines on the map may be gone.
   for (const [adm, level] of [["adm2", "adm2"], ["none", null]] as const) {
@@ -95,23 +114,64 @@ test("a gap in which nobody can say is grey, and the legend has the grey", async
   }
   const line = legend(page).getByText(WORDS.unknown!.en, { exact: true });
   await expect(line).toBeVisible();
-  const swatch = () => line.evaluate((e) => getComputedStyle(e, "::after").backgroundColor);
+  const swatch = () => line.evaluate((e) => getComputedStyle(e, "::after").background);
   const css = (hex: string) =>
     `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
-  expect(await swatch()).toBe(css(GROUND.light.unknown));
+  expect(await swatch()).toContain("repeating-linear-gradient");
+  expect(await swatch()).toContain(css(GROUND.light.unknown));
 
   // It goes with the layer.
   await button(page).click();
   await expect.poll(() => painted(page)).toBe("houses");
 
-  // And in the dark it is a dark one.
+  // And in the dark they are others.
   await page.emulateMedia({ colorScheme: "dark" });
   await openMap(page, `?${BO}&${ON}`);
-  await expect.poll(() => middle(page)).toBe(GROUND.dark.unknown);
-  expect(await swatch()).toBe(css(GROUND.dark.unknown));
+  await expect.poll(() => middle(page, "dark")).toBe("no clear view");
+  expect(await swatch()).toContain(css(GROUND.dark.unknown));
 });
 
-test("a gap that is an answer is not grey, and nor is the ground from above", async ({ page }) => {
+test("where a tile did not come there are no lines, whatever came before it", async ({
+  page,
+  context,
+}) => {
+  test.slow(); // three times the map, and a read is only given up after the third try
+  const file = await readyLayer(page, LAYER.id, { gap: true });
+  for (const then of ["there", "lost", "offline"] as const) {
+    file.is = "there";
+    await context.setOffline(false);
+    await openMap(page, `?${MAKALI}&${ON}`);
+    await expect.poll(() => painted(page), then).toBe("sea");
+    // From here to Bo, where there is a gap.
+    if (then !== "there") file.is = "lost";
+    if (then === "offline") await context.setOffline(true);
+    await searchBox(page).fill("Bo");
+    await found(page).filter({ hasText: "City" }).first().click();
+    await expect(page.locator(".pin")).toBeVisible();
+    await page.waitForTimeout(1200); // the flight there
+    // The pin is in the middle, and goes with the card.
+    await card(page).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator(".pin")).toHaveCount(0);
+    if (then === "there") {
+      await expect.poll(() => painted(page)).toBe("no clear view");
+      continue;
+    }
+    const notices = page.locator(".notices");
+    await expect(notices).toContainText("This layer could not be loaded", { timeout: 15_000 });
+    if (then === "offline") await expect(notices).toContainText("You are offline");
+    // Every time the map moves, MapLibre asks for a coarser one in its place.
+    // In the end it asks for some that are coarser than the layer has.
+    for (let i = 0; i < 4; i++) {
+      for (const way of ["in", "out"]) {
+        await page.getByRole("button", { name: `Zoom ${way}` }).click();
+        await page.waitForTimeout(400);
+      }
+    }
+    expect(["houses", "no background"], then).toContain(await painted(page));
+  }
+});
+
+test("a gap that is an answer has no lines, and nor has the ground from above", async ({ page }) => {
   const LOW = getLayer(bundledManifest, "terrain-susceptibility")!;
   await readyLayer(page, LOW.id, { gap: true });
   await openMap(page, `?${BO}&layer=${LOW.id}`);
@@ -298,7 +358,7 @@ test("in a low window the district's card and the legend are both to be read", a
     );
     expect(card.bottom, `${width} by ${height}`).toBeLessThanOrEqual(key.top);
     expect(card.height).toBeGreaterThan(60);
-    // What the colours mean is there with the card open, and the grey is one.
+    // What the colours mean is there with the card open, and what the lines mean.
     for (const words of [WORDS.low, WORDS.high, WORDS.unknown!]) {
       await expectInSight(legend(page).getByText(words.en, { exact: true }));
     }
@@ -343,15 +403,61 @@ test("the legend keeps its words beside a card, in a frame and in a low window",
   }
 });
 
+test("in a frame the card gives way, and not the way to the full map", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the frame has its size, whatever the device");
+  await readyLayer(page);
+  // The first is the size that the site's own code gives it.
+  for (const [width, height] of [[680, 480], [640, 360]]) {
+    await page.setViewportSize({ width, height });
+    for (const lang of ["en", "kri"] as const) {
+      // A chiefdom, which has the longest card.
+      await openMap(page, `embed/?unit=SL020601&lang=${lang}&${ON}`, "adm3");
+      await expect(page.locator(".unit-readout")).toBeVisible();
+      const bar = page.locator(".embed-bar");
+      const inside = async (when: string) => {
+        const size = `${width} by ${height}, ${lang}, ${when}`;
+        const { y, height: tall } = (await bar.boundingBox())!;
+        expect(y + tall, size).toBeLessThanOrEqual(height);
+        expect((await legend(page).boundingBox())!.y, size).toBeGreaterThanOrEqual(0);
+        expect(await page.evaluate(() => document.documentElement.scrollHeight), size).toBe(height);
+      };
+      await inside("shut");
+      await legend(page).getByText(WORDS.unknown![lang]!, { exact: true }).click();
+      await inside("open");
+    }
+  }
+});
+
+test("a browser that does not know :has() has the legend clear of the card", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "there the legend was never beside the card");
+  await page.route("**/*.css", async (route) => {
+    const css = await (await route.fetch()).text();
+    // Such a browser passes over the whole rule.
+    await route.fulfill({ contentType: "text/css", body: css.replaceAll(":has(", ":knows-not(") });
+  });
+  await readyLayer(page);
+  await openMap(page, `?unit=SL0206&${ON}`);
+  const [card, key] = await Promise.all(
+    [page.locator(".unit-readout"), legend(page)].map(async (e) => (await e.boundingBox())!),
+  );
+  expect(card.y + card.height).toBeLessThanOrEqual(key.y);
+});
+
 for (const [held, sizes] of [
   ["on its side", [[568, 320], [640, 360], [740, 360]]],
   ["upright", [[360, 640], [360, 560], [390, 844]]],
 ] as const) {
   test(`on a small phone ${held} the open credits leave the buttons free`, async ({ page }) => {
     await readyLayer(page);
-    for (const [width, height] of sizes) {
+    // The pictures have a credit of their own, with an address in it.
+    for (const [width, height, bg] of sizes.flatMap(([w, h]) =>
+      (["map", "satellite"] as const).map((b) => [w, h, b] as const),
+    )) {
       await page.setViewportSize({ width, height });
-      await openMap(page, `?${ON}`);
+      await openMap(page, `?${ON}&bg=${bg}`);
       await expect(credit(page)).toContainText(LAYER.citation!);
       // Open, as they are when the map opens, and to stay so while we look.
       await credit(page).getByRole("link").first().focus();
@@ -360,13 +466,14 @@ for (const [held, sizes] of [
         await expectInSight(button);
       }
       const at = await places(page);
-      const size = `${width} by ${height}`;
+      const size = `${width} by ${height}, ${bg}`;
       expect(touch(at.credit, at.buttons), size).toBe(false);
       expect(touch(at.credit, at.legend), size).toBe(false);
       expect(touch(at.credit, at.scale), size).toBe(false);
       // Enough of them to read, and the rest by scrolling.
       expect(at.credit.bottom - at.credit.top, size).toBeGreaterThan(40);
-      await expectInSight(legend(page).getByText(WORDS.unknown!.en, { exact: true }));
+      const nothing = bg === "map" ? WORDS.unknown!.en : "Where there is no colour";
+      await expectInSight(legend(page).getByText(nothing, { exact: true }));
     }
   });
 }
@@ -385,7 +492,7 @@ test("on a small phone every button of the map is in sight with a layer on", asy
     expect(buttons.bottom).toBeLessThanOrEqual(map.bottom);
     expect(key.top).toBeGreaterThanOrEqual(map.bottom);
     expect(key.height).toBeGreaterThan(60);
-    // And the last line of the legend, which has the grey, without scrolling.
+    // And the last line of the legend, which says what the lines mean, without scrolling.
     await expectInSight(legend(page).getByText(WORDS.unknown![lang]!, { exact: true }));
   }
 });

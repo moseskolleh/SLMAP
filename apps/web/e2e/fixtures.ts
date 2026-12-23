@@ -60,25 +60,42 @@ export const searchBox = (page: Page) =>
 /** What it found. The list of districts has options too, so not just any. */
 export const found = (page: Page) => page.getByRole("listbox").getByRole("option");
 
+/** The pixels along the square in the middle of the map that is looked at. */
+const LOOK = 24;
+
+/** Red, green and blue of each of them. */
+export async function pixelsInTheMiddle(page: Page): Promise<number[][]> {
+  const png = (await page.locator(".map").screenshot()).toString("base64");
+  return page.evaluate(
+    async ([data, side]) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const canvas = new OffscreenCanvas(side, side).getContext("2d")!;
+      const from = (whole: number) => Math.floor(whole / 2) - side / 2;
+      canvas.drawImage(image, -from(image.width), -from(image.height));
+      const { data: rgba } = canvas.getImageData(0, 0, side, side);
+      return Array.from({ length: side * side }, (_, i) => [...rgba.slice(i * 4, i * 4 + 3)]);
+    },
+    [png, LOOK] as const,
+  );
+}
+
 /** What the middle of the map shows, by its colour. The tests' own background
  *  map is made so that this says which of its tiles is there. */
-export async function middle(page: Page): Promise<string> {
-  const png = (await page.locator(".map").screenshot()).toString("base64");
-  const [r, g, b] = await page.evaluate(async (data) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const image = await createImageBitmap(new Blob([bytes]));
-    const canvas = new OffscreenCanvas(1, 1).getContext("2d")!;
-    canvas.drawImage(image, -Math.floor(image.width / 2), -Math.floor(image.height / 2));
-    return [...canvas.getImageData(0, 0, 1, 1).data];
-  }, png);
-  const colour = `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
-  const { land, water } = INK.light;
-  const { homes, unknown } = GROUND.light;
-  return (
-    { [water]: "sea", [homes]: "houses", [land]: "no background", [unknown]: "no clear view" }[
-      colour
-    ] ?? colour
-  );
+export async function middle(page: Page, theme: "light" | "dark" = "light"): Promise<string> {
+  const pixels = await pixelsInTheMiddle(page);
+  const hex = (rgb: number[]) => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  const { land, water } = INK[theme];
+  const { homes, unknown } = GROUND[theme];
+
+  // Lines are a few pixels wide, so the ground is there between them.
+  const line = [1, 3, 5].map((i) => parseInt(unknown.slice(i, i + 2), 16));
+  const near = pixels.filter((p) => p.every((c, i) => Math.abs(c - line[i]) < 24)).length;
+  const between = pixels.filter((p) => hex(p) === homes || hex(p) === land).length;
+  if (near > pixels.length / 20 && between > pixels.length / 4) return "no clear view";
+
+  const colour = hex(pixels[(LOOK * LOOK) / 2 + LOOK / 2]);
+  return { [water]: "sea", [homes]: "houses", [land]: "no background" }[colour] ?? colour;
 }
 
 /** In the two ends of the legend: from afar all of it is the first, and close by

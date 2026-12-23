@@ -16,11 +16,10 @@ import {
   INK,
   inkOn,
   LAST_OF_LAND,
-  LAYER_OPACITY,
   MAIN_TOWNS,
 } from "@/lib/basemap";
 import { bundledManifest, type Manifest } from "@/lib/manifest";
-import { contrast, PALETTES } from "@/lib/palettes";
+import { contrast } from "@/lib/palettes";
 
 const withMap = (): Manifest => ({ ...bundledManifest, cdn: "https://data.slmap.org" });
 const styles = (["light", "dark"] as const).map(
@@ -47,28 +46,21 @@ describe.each(["light", "dark"] as const)("the %s colours", (theme) => {
     expect(contrast(ink.land, ink.water)).toBeGreaterThan(1.3);
   });
 
-  it("are the page's too, where there is nothing to show, and in the legend's grey", () => {
+  it("are the page's too, where there is nothing to show, and in the legend", () => {
     const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
     const inCss = (name: string) =>
       [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
     expect(inCss("ground")[theme === "light" ? 0 : 1]).toBe(ink.ground);
+    expect(inCss("land")[theme === "light" ? 0 : 1]).toBe(ink.land);
     expect(inCss("unknown")[theme === "light" ? 0 : 1]).toBe(GROUND[theme].unknown);
   });
 
-  it("have a usual month apart from a gap in which nobody can say", () => {
-    const { unknown } = GROUND[theme];
-    const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-    /** What the eye gets of a colour of the layer, with the grey under it. */
-    const over = (hex: string) =>
-      `#${channels(hex)
-        .map((v, i) => Math.round(v * LAYER_OPACITY + channels(unknown)[i] * (1 - LAYER_OPACITY)))
-        .map((v) => v.toString(16).padStart(2, "0"))
-        .join("")}`;
-    const ramp = PALETTES.diverging;
-    expect(contrast(over(ramp[(ramp.length - 1) / 2]), unknown)).toBeGreaterThan(1.5);
-    // And from the land outside the country, where the map is light: it is not
-    // to look as if the layer ended there.
-    if (theme === "light") expect(contrast(unknown, ink.land)).toBeGreaterThan(1.5);
+  it("have lines that can be seen where a layer cannot say", () => {
+    // By their lightness, as they are all that tells a gap from a usual month,
+    // on a grey print and to a reader who is colour-blind too.
+    const { unknown, homes } = GROUND[theme];
+    expect(contrast(unknown, ink.land)).toBeGreaterThan(3);
+    expect(contrast(unknown, homes)).toBeGreaterThan(2.8);
   });
 });
 

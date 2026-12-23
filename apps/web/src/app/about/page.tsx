@@ -60,7 +60,11 @@ export default function About() {
           </>
         )}
         {isReady("terrain-susceptibility") && (
-          <> Low ground is not where water was seen, and not where it will flood.</>
+          <>
+            {" "}
+            The layer of low ground does not say where water was seen, or where it will flood. Water
+            collects where it is low.
+          </>
         )}
       </p>
       <p>

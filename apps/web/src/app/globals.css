@@ -11,10 +11,11 @@
   --accent-fg: #ffffff;
   --warn: #92400e;
   --warn-bg: #fef6e7;
-  /* What the map is drawn on, and what it has where a layer cannot say: INK
-     and GROUND in lib/basemap.ts. */
+  /* What the map is drawn on, its land, and the lines that it has over the land
+     where a layer cannot say: INK and GROUND in lib/basemap.ts. */
   --ground: #d9dfe5;
-  --unknown: #9aa3ac;
+  --land: #f6f5f1;
+  --unknown: #7d8794;
   --radius: 8px;
   --shadow: 0 4px 16px rgb(0 0 0 / 12%);
   --sidebar: 340px;
@@ -36,7 +37,8 @@
     --warn: #fbbf24;
     --warn-bg: #241c07;
     --ground: #2a3038;
-    --unknown: #222b38;
+    --land: #222b38;
+    --unknown: #76839a;
     --shadow: 0 4px 16px rgb(0 0 0 / 55%);
   }
 }
@@ -266,7 +268,9 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .map-wrap {
   /* Down to where the column of buttons on the map's right side ends. */
   --buttons: 156px;
-  position: relative; flex: 1; min-width: 0; background: var(--ground);
+  /* No taller than the room there is, in a frame too, or it pushes out what is
+     under it. */
+  position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--ground);
   container-type: inline-size;
 }
 /* The districts, drawn small, where the map will be. The margins are the ones
@@ -313,9 +317,11 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 }
 .map-wrap:has(.legend) .map-top { position: relative; inset: auto; flex: 1 1 0; min-height: 0; }
 .map-wrap:has(.legend):has(.unit-readout) .map-top { min-height: 72px; }
-/* As with the card, what scrolls is inside it: see .unit-body. */
+/* As with the card, what scrolls is inside it: see .unit-body. A browser that
+   does not know :has() has it in the lower corner, clear of most cards. */
+.map-wrap:has(.legend) .legend { position: relative; left: auto; bottom: auto; }
 .legend {
-  position: relative; z-index: 10;
+  position: absolute; left: 12px; bottom: 36px; z-index: 10;
   display: flex; flex-direction: column; min-height: 0;
   width: 240px;
   background: var(--bg); border: 1px solid var(--line);
@@ -336,10 +342,11 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .nodata { margin-top: 9px; border-top: 1px solid var(--line); padding-top: 7px; }
 .nodata summary { cursor: pointer; color: var(--warn); font-size: 11.5px; }
 .nodata p { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
-/* The grey that the map has there, before the words for it. */
+/* The lines that the map has there, beside the words for them: lib/gaps.ts. */
 .unknown summary::after {
   content: ""; float: right; width: 30px; height: 11px; margin-top: 3px;
-  background: var(--unknown); border: 1px solid var(--edge); border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--unknown) 0 1.5px, transparent 0 6px) var(--land);
+  border: 1px solid var(--edge); border-radius: 2px;
 }
 
 /* On a small map every line of it is a line less of the map, or of the card. */
@@ -393,7 +400,10 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   top: var(--buttons); max-width: calc(100% - 118px);
   display: flex; flex-direction: column; align-items: flex-end; overflow-y: auto;
 }
-.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl { flex: none; margin-top: auto; }
+/* An address in them breaks where it must, or it would stick out to the left. */
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  flex: none; margin-top: auto; max-width: 100%; overflow-wrap: anywhere;
+}
 /* And they stay clear of the legend, which is at the same height. */
 .map-wrap:has(.legend) .maplibregl-ctrl-bottom-right { max-width: calc(100% - 262px); }
 /* What is left of a phone on its side, next to the sidebar, has the width for
@@ -543,7 +553,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   }
   .map-wrap .ramp-words .middle { display: block; }
   /* Where the three do not fit in one line, a second one costs a low window the
-     last line of the strip, and that has the grey. Krio needs more width. */
+     last line of the strip, and that has the lines. Krio needs more width. */
   @media (max-width: 340px) and (max-height: 600px) {
     .map-wrap .ramp-words .middle { display: none; }
   }
@@ -564,7 +574,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 /* In a window as low as a phone on its side there is hardly the height for the
    card and the legend together. Until the card is closed, the legend does without
    the line that only leads on to more words. What the colours mean always stays,
-   and the grey is one of them. */
+   and what the lines mean. */
 @media (max-height: 500px) and (orientation: landscape) and (min-width: 561px) {
   .map-wrap:has(.legend):has(.unit-readout) .nodata:not(.unknown) { display: none; }
 }
