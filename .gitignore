@@ -47,9 +47,11 @@ pipeline/handoff/
 *.pmtiles
 *.mbtiles
 
-# The boundary GeoJSON in data/ is the one exception: it is small, it is the
-# join key for every published statistic, and its exact contents need to be
-# reviewable in a diff. Those files are committed on purpose.
+# Two exceptions in data/, both committed on purpose. The boundary GeoJSON: it
+# is small, it is the join key for every published statistic, and its exact
+# contents need to be reviewable in a diff. And the gazetteer, places-*.json:
+# half a megabyte of text, one place to a line, without which a fresh clone has
+# no search.
 
 # --- editors / os ----------------------------------------------------------
 .DS_Store
