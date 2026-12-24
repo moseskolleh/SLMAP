@@ -33,11 +33,16 @@ One-time setup: **Settings → Pages → Source: GitHub Actions**. The site is t
 at `https://<owner>.github.io/SLMAP/`. GitHub Pages needs a public repository,
 or a paid plan for a private one — and even then the site itself is public.
 
-With the other choice, "Deploy from a branch", the site is published too, but
-GitHub makes a page of its own from the README on every push and puts it at the
-same address. It is ready first, so for most of a minute it stands where the map
-belongs, and if the Pages workflow fails it stays there. A run called "pages build
-and deployment" in the Actions tab is the sign of it.
+With the other choice, "Deploy from a branch", the site is published too, but it
+is gone for some minutes after every push. GitHub makes a page of its own from the
+README, and within about a minute that takes the place of the whole site. It stays
+until the Pages workflow has succeeded.
+
+The [data layers](#the-data-layers) make this worse. The workflow copies them from
+the site when they have not changed, and by then they are gone. So it makes them
+again, which takes some ten minutes, and when a source cannot be reached there is
+no copy to fall back on. As long as a push starts a run called "pages build and
+deployment" in the Actions tab, this choice is still set.
 
 What a static site gives up, against the server deployment:
 
