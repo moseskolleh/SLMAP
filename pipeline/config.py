@@ -46,9 +46,16 @@ WOFS_PIXEL_M = 30
 # Western Area Urban, which is Freetown. Its floods are not in the record.
 # docs/flood-check.md, choice C.
 WOFS_LEFT_OUT = ("SL0402",)
+# So are the other towns and the larger villages left out. We looked for 16 floods of six
+# of them, and the record has none: docs/flood-check.md. A pixel belongs to one when this
+# share of the ground within this many metres of it is built on, by the World Settlement
+# Footprint of 2019. See towns.py. With 0.20 the edges of the towns, where houses stand
+# further apart, were still on the map as ground never seen wet.
+WOFS_TOWN_BUILT = 0.10
+WOFS_TOWN_REACH_M = 250
 # Bump by hand when flood/water_seen.py comes to give other numbers for the same
 # data and the same settings.
-WOFS_ALGORITHM_VERSION = 1
+WOFS_ALGORITHM_VERSION = 2
 # Below this many valid observations a pixel is no-data, NOT zero. A valid
 # observation is one Sentinel-1 pass that has data over the pixel, is off the
 # swath's noisy edges (S1_EDGE_*), AND sees the ground from its viewing

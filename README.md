@@ -202,13 +202,13 @@ Verified by running it, not by reading it:
 | Background map | ✅ Sierra Leone to zoom 15, cut out of Protomaps' daily map of the world at every deployment and served with the site — [`docs/hosting.md`](docs/hosting.md#the-background-map) |
 | Vegetation health | ✅ the greenness of the newest month that cloud left enough of, against the same month in earlier years since 2017, at 90 m, from Digital Earth Africa — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
 | Low ground | ✅ height above the nearest stream at 30 m, from FABDEM, **not for commercial use** — [`docs/methods/terrain-susceptibility.md`](docs/methods/terrain-susceptibility.md) |
-| Where water has been seen | ✅ how often each spot was water in a clear picture since 2015, at 30 m, from Digital Earth Africa, with Freetown left blank — [`docs/methods/water-seen.md`](docs/methods/water-seen.md) |
+| Where water has been seen | ✅ how often each spot was water in a clear picture since 2015, at 30 m, from Digital Earth Africa, with the towns left blank — [`docs/methods/water-seen.md`](docs/methods/water-seen.md) |
 | `site_layers.py` | ✅ makes those three in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
 | `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
-| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against four places in Freetown and does not show their floods ([`docs/flood-check.md`](docs/flood-check.md)), the radar one is not built, and exposure waits for it (ROADMAP **3.7**) |
+| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against floods in Freetown and in six other towns and does not show them ([`docs/flood-check.md`](docs/flood-check.md)), the radar one is not built, and exposure waits for it (ROADMAP **3.7**) |
 | Scheduled runs | ✅ the site is made again on the 8th and the 22nd of each month, with the newest vegetation that can be shown · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
 
 ### Two blockers you must not work around

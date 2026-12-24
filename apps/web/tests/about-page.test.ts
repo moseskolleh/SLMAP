@@ -61,7 +61,7 @@ describe("the About page", () => {
     const text = read(...SEEN);
     expect(text).toContain(WATER);
     expect(text).toContain("floods in towns, and floods that last hours, are mostly missing");
-    expect(text).toContain("Freetown is left blank");
+    expect(text).toContain("So towns are left blank");
     // How often a flood has been seen is something else, and still to come.
     expect(text).toContain(
       "Once the other layers are built, it will show how often a flood has been seen and who lives in the flood zone.",

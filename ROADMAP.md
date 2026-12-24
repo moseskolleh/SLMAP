@@ -618,9 +618,10 @@ The layer the project is for. Nothing here ships without validation.
 > **Done, and it is not the flood layer.** `pipeline/flood/water_seen.py` adds up Digital
 > Earth Africa's yearly counts since 2015. The check of 3.7 found that they do not show the
 > floods of Freetown. So the layer is on the map as **Where water has been seen**
-> (`water-seen`), Freetown is left blank, and `flood-frequency` stays `pending` for the
-> radar work below, which has to pass the same check. **Known gap:** every other town
-> still reads as dry, and nobody has checked one.
+> (`water-seen`), with Freetown, the other towns and the larger villages left blank, and
+> `flood-frequency` stays `pending` for the radar work below. **Known gap:** nearly four in five
+> villages, and over a third of the ground that is built on outside Freetown, are too small
+> or too thinly built for that, and still read as dry.
 
 `docs/methods/flood-frequency.md` named **Digital Earth Africa WOfS** as the
 primary source — continental, Landsat-derived, already computed and validated

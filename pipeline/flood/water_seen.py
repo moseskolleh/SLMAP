@@ -25,11 +25,15 @@ kilometre of the sea or of water joined to it.
 
 What has no value
 -----------------
-Three kinds of ground are left empty, and none of them is ever given a zero. Inside
+Four kinds of ground are left empty, and none of them is ever given a zero. Inside
 the country the map draws the lines there that stand for "not known":
 
   - Freetown, WOFS_LEFT_OUT. Floods are reported there that the record does not have,
     so its zeros are known to be false.
+  - the other towns and the larger villages, as towns.py finds them. The floods of six
+    of them that we looked for are not in the record either. A river that runs through
+    one keeps its colour, because that it is water is known. A narrow one breaks off:
+    its pixels are partly bank, and water in fewer of their views.
   - ground with fewer clear views than WOFS_MIN_CLEAR_VIEWS. Nearly all of it
     has none whatever: Digital Earth Africa leaves out slopes, where shadow
     looks like water. That is an eighth of the country.
@@ -51,6 +55,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
+import towns  # noqa: E402
 
 LAYER = "water-seen"
 #: From 0 to 100, not from 0 to 1. The name says so because wofs.py writes the
@@ -64,7 +69,7 @@ YEARLY = r"\d{4}--P1Y"
 EMPTY = -999
 
 CREDIT = ("Digital Earth Africa, Water Observations from Space, CC BY 4.0. Landsat data courtesy "
-          "of the U.S. Geological Survey")
+          f"of the U.S. Geological Survey. Towns from the {towns.CREDIT}")
 
 
 def settings() -> dict:
@@ -76,12 +81,15 @@ def settings() -> dict:
         "min_pixel_cover": C.OVERVIEW_MIN_VALID_FRACTION,
         "pixel_m": C.WOFS_PIXEL_M,
         "left_out": fields.districts_digest(C.WOFS_LEFT_OUT),
+        "town_built": C.WOFS_TOWN_BUILT,
+        "town_reach_m": C.WOFS_TOWN_REACH_M,
         "outline": fields.outline_digest(),
     }
 
 
-def plan(store: D.Store | None = None) -> fields.Plan:
-    store = store or D.Store()
+def plan(store: D.Store | None = None,
+         footprint: towns.Footprint | None = None) -> fields.Plan:
+    store, footprint = store or D.Store(), footprint or towns.Footprint()
     # Less the tiles that are all sea. For one with land in it that has nothing
     # this is an error, and not a hole in the map.
     have = D.covered(store, ANNUAL, D.tiles_over(), YEARLY)
@@ -89,10 +97,12 @@ def plan(store: D.Store | None = None) -> fields.Plan:
     # The years alone are not enough: one can be made again under the same name,
     # and in one tile only.
     files = D.fingerprint(store, ANNUAL, sorted(have), made, ("count_wet", "count_clear"))
-    return fields.Plan({**settings(), "years": made, "files": files},
+    houses = footprint.fingerprint()
+    return fields.Plan({**settings(), "years": made, "files": files, "towns": houses},
                        # A folder for each set of files. One that they make again has the
                        # same name, and the old one would be taken for it.
-                       lambda work: build(store, sorted(have), made, work / files))
+                       lambda work: build(store, sorted(have), made, work / files,
+                                          lambda frame: footprint.over(frame, work / houses)))
 
 
 def when_made(store: D.Store, tile: D.Tile, years: list[str]) -> dict[str, str]:
@@ -163,8 +173,10 @@ def top() -> float:
     return round(100 * C.WOFS_PERMANENT_WATER, 6)
 
 
-def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path) -> fields.Field:
-    """`made`: the years to add up, and when each of them was made."""
+def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path,
+          towns_in) -> fields.Field:
+    """`made`: the years to add up, and when each of them was made. `towns_in`: gives
+    the ground of a frame that belongs to a town."""
     import numpy as np
     import publish
     from rasterio import windows
@@ -179,33 +191,38 @@ def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path)
     # Touched, and not only when its middle is inside: no number on the map has any of
     # the city in it.
     city = ground & D.inside(fields.districts(C.WOFS_LEFT_OUT), frame, all_touched=True)
+    town = ground & ~city & towns_in(frame)
     values = np.zeros(frame.shape, np.float32)
     shown = np.zeros(frame.shape, bool)
-    thin = rivers = 0
+    thin = rivers = houses = 0
     for tile in tiles:
         here = frame.place(tile)
         if not ground[here].any():
             continue
         percent, enough, permanent = judge(*sums(store, tile, years, work / ANNUAL.name))
-        rest = ground[here] & ~city[here]
+        # What is a river is known, in a town too.
+        built = town[here] & ~permanent
+        rest = ground[here] & ~city[here] & ~built
         values[here] = np.minimum(percent, top())
         shown[here] = rest & enough
         thin += int((rest & ~enough).sum())
         rivers += int((rest & permanent).sum())
+        houses += int(built.sum())
     if not shown.any():
         raise D.DEAfricaError(f"no pixel has {C.WOFS_MIN_CLEAR_VIEWS} clear views")
 
     land, blank = int(ground.sum()), int(city.sum())
     print(f"  {years[0][:4]} to {years[-1][:4]}: {shown.sum() / land:.1%} of the country has a "
-          f"value, {thin / land:.1%} was not seen often enough, {blank / land:.1%} is left out. "
-          f"{rivers / land:.1%} is permanent water")
+          f"value, {thin / land:.1%} was not seen often enough, {blank / land:.1%} is left out "
+          f"as Freetown and {houses / land:.1%} as other towns. {rivers / land:.1%} is permanent "
+          f"water")
 
     # The tiles are half as large again as the country, and the next step makes
     # several copies of what it is given.
     rows, columns = (np.flatnonzero(ground.any(axis=a)) for a in (1, 0))
     part = slice(rows[0], rows[-1] + 1), slice(columns[0], columns[-1] + 1)
     corner = windows.transform(windows.Window(columns[0], rows[0], 1, 1), frame.transform)
-    del ground, city
+    del ground, city, town
     values, shown = values[part].copy(), shown[part].copy()
     out, valid, grid = D.to_degrees(values, shown, SimpleNamespace(transform=corner),
                                     C.WOFS_PIXEL_M)

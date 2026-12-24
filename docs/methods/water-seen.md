@@ -1,6 +1,7 @@
 # Where water has been seen
 
-**Status:** in use, with Freetown left blank. It is not a flood map.
+**Status:** in use, with Freetown, the other towns and the larger villages left blank. It is not
+a flood map.
 
 ## The question
 
@@ -11,10 +12,10 @@ rains it mostly sees cloud. A flood that comes and goes in a night leaves nothin
 record. So the colours say where water has stood, and **"never seen wet" does not mean that
 the ground stays dry.**
 
-The layer was first meant to be the flood map. We checked it against four places in Freetown
-that are known to flood, and it does not show their floods. That check is written up in
+The layer was first meant to be the flood map. We checked it against floods in Freetown and
+in six other towns, and it does not show them. That check is written up in
 [docs/flood-check.md](../flood-check.md). It is why the layer has this name, and why the
-city is blank.
+towns are blank.
 
 ## Source
 
@@ -24,7 +25,8 @@ city is blank.
 | Satellites | Landsat 8 and 9, and 7 until January 2024 |
 | Resolution | 30 m, one count a year |
 | Years | 2015 to the last one that Digital Earth Africa has finished. The legend says which |
-| Licence | CC BY 4.0 |
+| Towns | [World Settlement Footprint 2019](https://geoservice.dlr.de/web/datasets/wsf_2019), by the German space agency DLR: whether a spot of 10 m was built on in 2019, from pictures of Sentinel-1 and Sentinel-2. We read the copy that [Digital Earth Africa](https://docs.digitalearthafrica.org/en/latest/data_specs/World_Settlement_Footprint_specs.html) keeps |
+| Licence | CC BY 4.0, both |
 
 Whether a pixel is water in a picture is decided by Digital Earth Africa, from its colour
 and its infrared. We add up and divide, and change none of it.
@@ -37,8 +39,10 @@ and its infrared. We add up and divide, and change none of it.
 2. **Divides** the second by the first. 20% means that it was water in one clear picture out
    of five. It does not mean one day out of five, because most of the clear pictures are
    from the dry season.
-3. **Leaves out** Western Area Urban, which is Freetown, and pixels with fewer than 50 clear
-   views. These are blank, and never zero.
+3. **Leaves out** three kinds of ground: Western Area Urban, which is Freetown; the other
+   towns and the larger villages; and pixels with fewer than 50 clear views. These are
+   blank, and never zero. A river that runs through a town keeps its colour where it was
+   water in half of its clear views or more. A narrow one, as at Bumbuna, breaks off.
 4. **Holds** everything over 50% at 50%. A pixel that was water in 50% of its clear views or
    more is a river, a lake or the estuary, and they are all the same dark blue.
 5. **Lays them on the grid of the map**, where a pixel is one of 30 m as well, and the mean
@@ -52,6 +56,8 @@ and its infrared. We add up and divide, and change none of it.
 | A pixel has no value with | **fewer than 50 clear views** | `WOFS_MIN_CLEAR_VIEWS` |
 | It is a river, a lake or the estuary when it was water in | **50% of its clear views** or more | `WOFS_PERMANENT_WATER` |
 | Left blank whatever the record says | **Western Area Urban** | `WOFS_LEFT_OUT` |
+| Elsewhere a pixel is in a town, and blank unless it is a river, when houses stand on | **10% of the ground** around it | `WOFS_TOWN_BUILT` |
+| and around it means | **within 250 m of it** | `WOFS_TOWN_REACH_M` |
 | Size of a pixel on the map | **30 m** | `WOFS_PIXEL_M` |
 | A pixel, at any zoom, has a colour when what is under it has values for | **50% of its footprint** | `OVERVIEW_MIN_VALID_FRACTION` |
 
@@ -61,8 +67,9 @@ From 2015 to 2025:
 
 | Ground | Share of the country |
 |---|---|
-| Has a colour | 87.6% |
-| Has none, because it was not seen often enough | 12.3% |
+| Has a colour | 86.7% |
+| Has none, because it was not seen often enough | 12.2% |
+| Has none, because it is in another town or a larger village | 0.9% |
 | Has none, because it is Freetown | 0.1% |
 
 Of the pixels of the map that have a colour, 86.9% were never water in a clear picture, and
@@ -81,12 +88,56 @@ m of our points for those places, and away from the shore, no pixel was water in
 2% of its clear views, and most in none. The few wet views that we looked at were the shadow
 of a cloud, or haze. So a zero there is not a finding, and the map does not show it.
 
-**The same is likely in other towns, and there the zero is on the map.** In the 3 km by 3 km
-around the middle of Bo, 92% of the ground that has a colour reads "never seen wet". In
-Kenema it is 87% and in Makeni 69%, and next to none in any of the three was wet in more
-than 2% of its views. Regent and Goderich, just outside the city, are on the map too. Nobody
-has checked these places. To blank every town would be better, but needs a map of the
-built-up ground that we have not chosen or checked.
+### Why the other towns are blank
+
+The pictures do not have their floods either. We looked for 16 that were reported from 2022 to
+2026, in Makeni, Waterloo, Regent, Bo, Kailahun and Koidu. For 15 of them no picture shows the
+flooded ground on that day or the four days after: there was no picture, or there was cloud
+over the place. For the last one, in Makeni, the picture of that day is clear over the middle
+of the town and has no water. The dates and the sources are in
+[docs/flood-check.md](../flood-check.md). Water between houses can also be narrower than a
+pixel.
+
+Before the towns were taken out, the map told most of their people that their ground stays
+dry. Of what is now blank, 93% had never been wet in a clear view. Within 1.5 km of the middle
+of Bo it was 96%, in Kenema 93%, and in Makeni 81%. (`pipeline/flood/check_places.py` prints
+these, in the source's own pixels.)
+
+A town is more than its roofs. The swamp between two quarters is not built on, and is the
+first to flood. So a pixel counts as town when houses stand on a tenth of the ground within
+250 m of it. A patch smaller than that circle, which is 20 hectares, does not count, and a gap
+smaller than it is filled. That makes 726 patches, of 669 km² in all.
+
+OpenStreetMap has 68 cities and towns outside Freetown. All of them have some of this ground
+within a kilometre of their point on the map. For 65 the point itself is in it, and at
+Kailahun, Yengema and Bo Waterside it is up to 450 m away. Of the 1,534 villages, 333 have
+their point in it. Half of the patches have no city, town or village in OpenStreetMap: 279 have
+only a hamlet, and 85 have no name.
+
+How much hangs on the two numbers can be seen from others. `python3 pipeline/towns.py` prints
+this table, and the counts above:
+
+| Built on | Within | Ground, km² | Share of the country | Of all that is built on, in it | Patches | Cities and towns with some of it within 1 km, of 68 | Villages with their point in it, of 1,534 |
+|---|---|---|---|---|---|---|---|
+| **10%** | **250 m** | 669 | 0.9% | 63% | 726 | 68 | 333 |
+| 5% | 250 m | 1,205 | 1.7% | 75% | 2,028 | 68 | 634 |
+| 20% | 250 m | 389 | 0.5% | 50% | 253 | 65 | 145 |
+| 30% | 250 m | 274 | 0.4% | 42% | 151 | 59 | 74 |
+| 10% | 150 m | 819 | 1.1% | 76% | 2,846 | 68 | 716 |
+| 10% | 400 m | 584 | 0.8% | 54% | 231 | 66 | 142 |
+
+We drew the edge for 10%, 15% and 20% on satellite pictures of twelve towns. At 15% and 20%
+streets at the edges were left outside, and at 10% most of them were in. A lower share takes in
+more houses still, but at 5% the blank ground is nearly twice as large, and nine tenths of what
+is added are not built on. A second map of built-up ground, ESA WorldCover of 2021, gives
+nearly the same towns by the same rule: 677 km², of which 613 are in ours too.
+
+**What it costs.** Blank ground hides what was seen there too. Of what was taken out, 4.8 km²
+had been water in 5% of its clear views or more. Half of that is at Waterloo, by the creek.
+
+**Most villages still have a colour.** They are too small for this. 1,201 of the 1,534 are not
+in it, nor are 19 in 20 of the hamlets, nor is 37% of the ground that was built on in 2019
+outside Freetown. "Never seen wet" means no more there than it did in the towns.
 
 ## Validation
 
@@ -96,6 +147,8 @@ built-up ground that we have not chosen or checked.
   and sources, is in [docs/flood-check.md](../flood-check.md). We found 16 dated reports, of
   nine floods counted once for each place. For none of them can the record say whether there
   was water.
+- **Against floods in six other towns.** It is the same there, for 16 reported floods. The one
+  time that the middle of a town was in clear view, the record has no water.
 - **Against a place where water is known to come and go.** At Gbondapi, on the plain of the
   lower Waanje, the pixels that come and go were wet in 45 to 64% of the clear views from
   August to November, and in 1 or 2% from January to June. That is how such a plain should
@@ -113,8 +166,9 @@ water more often than it makes it up.
 
 ## Known failure modes
 
-- **Floods in towns, and floods that last hours, are mostly missing.** Water between houses
-  is narrower than a pixel, and gone before the sky clears.
+- **Floods in towns, and floods that last hours, are mostly missing.** There is cloud over
+  them, and they are gone before it clears. Water between houses can also be narrower than a
+  pixel.
 - **It hardly sees the rains.** In July and August there is next to no clear picture. The
   share is one of clear views, and most of those are from the dry season. A field that is
   under water for all of August, and dry when the sky clears, can read zero.
@@ -125,6 +179,8 @@ water more often than it makes it up.
   no pixel within 3 km was wet in more than 1.8% of its views.
 - **A percent or two is nothing.** It can be one or two pictures in which a cloud's shadow
   was taken for water.
+- **The towns are those of 2019.** Houses built since then can stand on ground that still has
+  a colour.
 - **It is not a depth, and not a forecast.** It says nothing about how deep the water was,
   or where it will be next year.
 - **It mixes eleven years.** New land made in a bay, or a new dam, reads as ground that is
@@ -135,9 +191,14 @@ water more often than it makes it up.
 ## Citation
 
 Salone Watch, *Where water has been seen in Sierra Leone*, from Digital Earth Africa, Water
-Observations from Space (CC BY 4.0), with the years shown on the map. There is no DOI yet:
-one comes with the first release. Please credit the source as well:
+Observations from Space, and DLR, World Settlement Footprint 2019 (both CC BY 4.0), with the
+years shown on the map. There is no DOI yet: one comes with the first release. Please credit
+the sources as well:
 
 - Digital Earth Africa, Water Observations from Space, Annual Summary.
   https://www.digitalearthafrica.org
+- DLR, World Settlement Footprint 2019. The paper on it: Marconcini, M., Metz-Marconcini, A.,
+  Esch, T. and Gorelick, N. (2021). Understanding Current Trends in Global Urbanisation: The
+  World Settlement Footprint Suite. *GI_Forum* 2021(1), 33–38.
+  https://doi.org/10.1553/giscience2021_01_s33
 - Landsat data courtesy of the U.S. Geological Survey.

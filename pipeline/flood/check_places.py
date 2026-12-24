@@ -21,6 +21,8 @@ docs/flood-check.md is written from them.
              saw the places in the rains, where the wettest ground is and when
              it is wet, what they saw after each flood that was reported, and
              whether the ground was really to be seen when the record says so
+  towns      what the pictures had of six other towns after floods that were reported
+             there, and what was seen of the ground that the layer leaves blank as a town
   country    where in the country the layer does show water coming and going
 
 The sums and the rules are the layer's own, but the tables count the source's
@@ -46,7 +48,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from functools import cache, lru_cache
 from pathlib import Path
@@ -56,6 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
+import towns  # noqa: E402
 import web  # noqa: E402
 from flood import water_seen as F  # noqa: E402
 
@@ -126,6 +129,43 @@ REPORTED = {
     "lumley-bridge": ("2017-08-26",),
     "juba": ("2026-08-03",),
 }
+
+
+@dataclass(frozen=True)
+class Town:
+    """Another town with floods that have a day."""
+
+    #: Its id in data/places-osm.json.
+    osm: str
+    #: Metres around its middle to look.
+    reach: int
+    #: The tracks of Landsat's pictures that it is on. A second name for the same passes
+    #: is left out.
+    landsat: tuple[str, ...]
+    floods: tuple[str, ...]
+
+
+#: The towns outside Freetown for which we found a flood with a day, since 2018.
+#: docs/flood-check.md has a source for each.
+TOWNS = (
+    # Makeni
+    Town("n11541295208", 4000, ("201/054",), ("2022-06-28", "2024-08-13", "2026-08-14",
+                                           "2026-09-01")),
+    # Waterloo
+    Town("n2132436578", 3000, ("202/054",), ("2022-08-17", "2023-07-29", "2024-07-17",
+                                          "2026-06-23")),
+    # Regent
+    Town("n384359233", 1000, ("202/054",), ("2022-08-28", "2023-07-14", "2024-07-01",
+                                         "2025-07-31")),
+    # Bo
+    Town("n314001434", 4000, ("201/055",), ("2023-10-06",)),
+    # Kailahun
+    Town("n1871061345", 3000, ("200/054",), ("2023-09-27", "2024-08-14")),
+    # Koidu
+    Town("n314007819", 3000, ("201/054", "200/054"), ("2024-10-01",)),
+)
+#: Bo, Kenema and Makeni, whose middles are looked at on their own.
+MIDDLES = ("n314001434", "n314005602", "n11541295208")
 #: Days after a flood in which a picture might still show it.
 SOON = 4
 
@@ -140,17 +180,23 @@ ELSEWHERE = {
 }
 
 
+def rows_of(file: str) -> list[dict]:
+    doc = json.loads((C.DATA / file).read_text())
+    return [dict(zip(doc["columns"], row, strict=False)) for row in doc["places"]]
+
+
+@cache
+def from_osm() -> dict[str, Place]:
+    """Every place of OpenStreetMap's that the project has, by its id there."""
+    return {p["osm"]: Place(p["osm"], p["name"], p["lng"], p["lat"])
+            for p in rows_of("places-osm.json")}
+
+
 def places() -> tuple[list[Place], list[Place]]:
     """The four in Freetown, and the ones to compare them with."""
-    def rows(file):
-        doc = json.loads((C.DATA / file).read_text())
-        return [dict(zip(doc["columns"], row, strict=False)) for row in doc["places"]]
-
-    town = {p["id"]: p for p in rows("places-freetown.json")}
-    osm = {p["osm"]: p for p in rows("places-osm.json")}
+    town = {p["id"]: p for p in rows_of("places-freetown.json")}
     return ([Place(i, town[i]["name"], town[i]["lng"], town[i]["lat"]) for i in FREETOWN],
-            [Place(i, osm[i]["name"], osm[i]["lng"], osm[i]["lat"], why)
-             for i, why in ELSEWHERE.items()])
+            [replace(from_osm()[i], why=why) for i, why in ELSEWHERE.items()])
 
 
 def offset(here: Place, there: Place) -> tuple[float, float]:
@@ -172,14 +218,6 @@ def way(here: Place, there: Place) -> str:
 # --- what is near what -----------------------------------------------------------
 
 
-def ground_size(lat: float) -> tuple[float, float]:
-    """How wide and how tall a pixel of the grid is on the ground, metres. The
-    grid keeps areas, not shapes: its 30 m are true at 30 degrees north, and at
-    Freetown a pixel is 34 m by 26 m."""
-    stretch = math.cos(math.radians(lat)) / math.cos(math.radians(30))
-    return D.PIXEL_M * stretch, D.PIXEL_M / stretch
-
-
 def within(mask, metres: float, wide: float, tall: float, piece: int = 1600):
     """True for each pixel no further than `metres` from one that is True in
     `mask`, from centre to centre. Pixels are `wide` by `tall` metres. Nothing
@@ -193,10 +231,7 @@ def within(mask, metres: float, wide: float, tall: float, piece: int = 1600):
     from its neighbours, because the whole country is 200 million pixels."""
     import numpy as np
 
-    across = np.arange(int(metres / wide) + 2) * wide
-    sides = [int((np.hypot(across, down * tall) <= metres).sum()) - 1
-             for down in range(int(metres / tall) + 2)]
-    sides = [s for s in sides if s >= 0]
+    sides = D.circle(metres, wide, tall)
     side, reach = sides[0], len(sides) - 1
     near = np.zeros(mask.shape, bool)
 
@@ -310,7 +345,7 @@ class Around:
         from rasterio.warp import transform
 
         self.place, self.reach = place, reach
-        self.wide, self.tall = ground_size(place.lat)
+        self.wide, self.tall = D.ground_size(place.lat)
         d = 1.5 * reach / 111_000
         self.tiles = D.tiles_over((place.lng - d, place.lat - d, place.lng + d, place.lat + d))
         self.frame = D.Frame.of(self.tiles)
@@ -624,15 +659,16 @@ def scene_list(track: str) -> dict[str, str]:
             return dict(sorted(found.items(), key=lambda item: item[0][-20:-10]))
 
 
-def scenes(track: str, box: tuple[float, float, float, float], since: str = "") -> Scenes:
-    """The box, in degrees, out of every picture of the track, or of those from
-    the day `since` on. The bucket is asked each time which pictures there are.
+def scenes(track: str, box: tuple[float, float, float, float],
+           wanted=lambda day: True) -> Scenes:
+    """The box, in degrees, out of every picture of the track, or of those whose
+    day is `wanted`. The bucket is asked each time which pictures there are.
     What was read is kept, a file for each picture and box, so that only new
     ones are read the next time."""
     import numpy as np
     from rasterio.transform import Affine
 
-    pictures = {key: mark for key, mark in scene_list(track).items() if key[-20:-10] >= since}
+    pictures = {key: mark for key, mark in scene_list(track).items() if wanted(key[-20:-10])}
     where = (WORK / "scenes"
              / f"{track.replace('/', '-')}_{'_'.join(f'{side:.5f}' for side in box)}")
     kept = {key: where / f"{key[-20:-10]}-{mark}.npz" for key, mark in pictures.items()}
@@ -941,10 +977,13 @@ NO_PICTURE, HIDDEN, SEEN, NOT_YET = ("no picture", "no clear pixel", "something 
                                      "after the newest picture")
 
 
+def days_after(flood: str, day: str) -> int:
+    return (date.fromisoformat(day) - date.fromisoformat(flood)).days
+
+
 def soon(seen: Scenes, flood: str) -> list[tuple[int, int]]:
     """(which picture, how many days after) for those that might still show it."""
-    day = date.fromisoformat(flood)
-    after = [(date.fromisoformat(d) - day).days for d in seen.days]
+    after = [days_after(flood, day) for day in seen.days]
     return [(i, n) for i, n in enumerate(after) if 0 <= n <= SOON]
 
 
@@ -984,6 +1023,65 @@ def show_reported(town, seen: Scenes, years) -> None:
     table("The same floods at the other positions of those places", head, elsewhere)
 
 
+def around(place: Place, metres: float) -> tuple[float, float, float, float]:
+    """A box in degrees with everything within so many metres in it."""
+    up = metres / 111_132
+    aside = metres / 111_320 / math.cos(math.radians(place.lat))
+    return place.lng - aside, place.lat - up, place.lng + aside, place.lat + up
+
+
+def seen_of_a_town(town: Town, near: Around, grounds) -> list[tuple[str, list]]:
+    """(day, for each of `grounds` its clear and its wet pixels) of the pictures from the
+    days of the floods and after, and of the newest."""
+    import numpy as np
+    from rasterio.warp import Resampling, reproject
+
+    out = []
+    for track in town.landsat:
+        newest = max(key[-20:-10] for key in scene_list(track))
+
+        def wanted(day, newest=newest):
+            return day == newest or any(0 <= days_after(f, day) <= SOON for f in town.floods)
+
+        seen = scenes(track, around(near.place, 1.5 * town.reach), wanted)
+        for day, flags in zip(seen.days, seen.flags, strict=True):
+            moved = np.ones(near.away.shape, np.uint8)
+            reproject(flags, moved, src_transform=seen.transform, src_crs=seen.crs,
+                      dst_transform=near.transform, dst_crs=D.CRS, resampling=Resampling.nearest,
+                      init_dest_nodata=False)
+            wet = moved == WATER
+            clear = wet | (moved == DRY)
+            out.append((day, [(int(clear[g].sum()), int(wet[g].sum())) for g in grounds]))
+    return out
+
+
+def show_other_towns(store, years) -> None:
+    """The same question for the floods of other towns. Only the pictures of those days are
+    read, and the newest one, which says whether there will be more."""
+    rows, n = [], Counter()
+    for town in TOWNS:
+        near = Around(from_osm()[town.osm], town.reach)
+        _, enough, permanent = F.judge(*near.counts(store, years))
+        here = (near.land & (near.away <= town.reach) & enough & ~permanent
+                & near.ashore(permanent))
+        middle = here & (near.away <= RADII[-1])
+        saw = sorted(seen_of_a_town(town, near, (here, middle)))
+        days = SimpleNamespace(days=[day for day, *_ in saw])
+        whole, inner = (([counts[i][0] for _, counts in saw], [counts[i][1] for _, counts in saw],
+                         int(ground.sum()), ground) for i, ground in enumerate((here, middle)))
+        for flood in town.floods:
+            kind, what = after_flood(days, whole, flood)
+            n[kind] += 1
+            rows.append([near.place.name, f"{town.reach / 1000:.0f} km", flood, kind, what,
+                         after_flood(days, inner, flood)[1] if kind == SEEN else ""])
+    table(f"Reported floods of other towns, and the pictures of that day and the {SOON} days "
+          f"after, tier 2 as well: land around the middle, over {SHORE} m from permanent water",
+          ["town", "within", "flood", "what there was", "pictures",
+           f"the same within {RADII[-1]} m of the middle"], rows)
+    print(f"\n{len(rows)} floods in {len(TOWNS)} towns: "
+          + ", ".join(f"{k} {v}" for k, v in n.most_common()) + ".")
+
+
 #: The colour pictures that the record was made from, in another bucket of
 #: Digital Earth Africa's.
 COLOUR = "https://deafrica-landsat.s3.af-south-1.amazonaws.com"
@@ -996,18 +1094,18 @@ RED, GREEN, BLUE = range(3)
 HAZE = 0.15
 
 
-def colour(seen: Scenes, i: int, which: int):
+def colour(seen: Scenes, i: int, which: int, of: str = WEST):
     """How much of the red, green or blue light the ground reflected in picture
-    `i`, from 0 to 1, and NaN where there is no picture."""
+    `i` of the track `of`, from 0 to 1, and NaN where there is no picture."""
     import numpy as np
 
     begin, sensor, bands = BANDS[seen.satellites[i]]
-    day, track = seen.days[i], WEST.replace("/", "")
+    day, track = seen.days[i], of.replace("/", "")
     corner, shape = (seen.transform.c, seen.transform.f), seen.flags.shape[1:]
     kept = WORK / "colour" / (f"{track}-{day}-{bands[which]}-{corner[0]:.0f}-{corner[1]:.0f}-"
                               f"{shape[0]}x{shape[1]}.npy")
     if not kept.exists():
-        prefix = (f"collection02/level-2/standard/{sensor}/{day[:4]}/{WEST}/"
+        prefix = (f"collection02/level-2/standard/{sensor}/{day[:4]}/{of}/"
                   f"{begin}_L2SP_{track}_{day.replace('-', '')}_")
         query = urllib.parse.urlencode({"list-type": "2", "delimiter": "/", "prefix": prefix})
         found = [p.text for p in ET.fromstring(web.get(f"{COLOUR}/?{query}")).findall(
@@ -1023,13 +1121,13 @@ def colour(seen: Scenes, i: int, which: int):
     return np.where(values == 0, np.nan, values * 0.0000275 - 0.2)
 
 
-def brightness(seen: Scenes, i: int, here) -> float:
+def brightness(seen: Scenes, i: int, here, of: str = WEST) -> float:
     """The median share of blue light reflected by the pixels of `here` that the
-    record calls clear in picture `i`."""
+    record calls clear in picture `i` of the track `of`."""
     import numpy as np
 
     clear = here & ((seen.flags[i] == WATER) | (seen.flags[i] == DRY))
-    return float(np.nanmedian(colour(seen, i, BLUE)[clear]))
+    return float(np.nanmedian(colour(seen, i, BLUE, of)[clear]))
 
 
 def show_brightness(town, seen: Scenes, years) -> None:
@@ -1103,7 +1201,7 @@ def show_seasons(elsewhere, years) -> None:
     for place, track in zip(elsewhere, (WEST, WEST, SOUTH, SOUTH), strict=False):
         d = 1.1 * WIDE / 111_000
         seen = scenes(track, (place.lng - d, place.lat - d, place.lng + d, place.lat + d),
-                      since=C.FLOOD_START).pick(in_layer(years))
+                      lambda day: day >= C.FLOOD_START).pick(in_layer(years))
         wet = (seen.flags == WATER)
         clear = wet | (seen.flags == DRY)
         percent, enough, permanent = F.judge(wet.sum(0), clear.sum(0))
@@ -1172,6 +1270,33 @@ def by_district(frame, land, mask) -> list[tuple[str, int, int]]:
                    for i, f in enumerate(doc, 1)), key=lambda row: -row[1])
 
 
+def show_left_blank(store, made) -> None:
+    """What was seen of the other towns, whose ground the map leaves blank."""
+    import numpy as np
+    from rasterio.warp import transform
+
+    frame, kinds = classes(store, made)
+    footprint = towns.Footprint()
+    town = (footprint.over(frame, C.WORK / "towns" / footprint.fingerprint()) & D.land(frame)
+            & ~D.inside(fields.districts(C.WOFS_LEFT_OUT), frame, all_touched=True)
+            & (kinds > UNSEEN) & (kinds < ALWAYS))
+    wide, tall = D.ground_size(C.CENTER[1])
+    rows = [("all of it", kinds[town])]
+    for osm in MIDDLES:
+        place = from_osm()[osm]
+        [x], [y] = transform("EPSG:4326", D.CRS, [place.lng], [place.lat])
+        column, row = (int(v) for v in ~frame.transform * (x, y))
+        down, across = int(WIDE / 2 / tall), int(WIDE / 2 / wide)
+        here = (slice(row - down, row + down + 1), slice(column - across, column + across + 1))
+        rows.append((f"within {WIDE / 2000:g} km of the middle of {place.name}, north, south, east "
+                     f"and west", kinds[here][town[here]]))
+    km2 = D.PIXEL_M**2 / 1e6
+    table("The ground that the map leaves blank as another town: how often it was seen wet",
+          ["", "seen often enough, km²", "never wet", f"wet in {WET}% or more, km²"],
+          [[name, f"{len(k) * km2:,.1f}", f"{np.mean(k == NEVER):.0%}",
+            f"{(k == OFTEN).sum() * km2:.1f}"] for name, k in rows])
+
+
 def show_country(store, made) -> None:
     import numpy as np
 
@@ -1189,13 +1314,13 @@ def show_country(store, made) -> None:
     print(f"\nOf the ground that was seen often enough and is not permanent water, "
           f"{n[NEVER] / n[NEVER:ALWAYS].sum():.1%} was never seen wet, in the source's pixels. "
           f"What water_seen.py prints is of the map's pixels, with the rivers and without "
-          f"Freetown.")
+          f"Freetown and the other towns.")
 
     often = land & (kinds == OFTEN)
     # The sea is the largest body of water there is. Everything joined to it is
     # taken for tidal; the reach of the tide itself was not measured.
     sea = largest_body(kinds == ALWAYS)
-    size = ground_size(C.CENTER[1])
+    size = D.ground_size(C.CENTER[1])
     rows = []
     for name, water, metres in (("the sea or water joined to it", sea, 100),
                                 ("the sea or water joined to it", sea, 1000),
@@ -1301,13 +1426,13 @@ def scale_bar(axes, x: float, y: float, length: float, text: str) -> None:
                   va="bottom", fontsize=8, zorder=8)
 
 
-def key(figure, box, entries) -> None:
+def key(figure, box, entries, columns: int = 2) -> None:
     """The legend: a swatch and a line of words for each class on the map."""
     from matplotlib.patches import Patch
 
     figure.legend(handles=[Patch(facecolor=colour, hatch=hatch, edgecolor="#8d8d8d", lw=0.4,
                                  label=text) for colour, hatch, text in entries],
-                  loc="upper left", bbox_to_anchor=box, ncols=2, frameon=False, fontsize=8,
+                  loc="upper left", bbox_to_anchor=box, ncols=columns, frameon=False, fontsize=8,
                   handlelength=1.6, handleheight=1.2, columnspacing=1.5, labelspacing=0.55)
 
 
@@ -1623,7 +1748,7 @@ def draw_country(store, made, marked):
     shown[still > 0.5] = 6
     shown[ground < 0.5] = 0
 
-    wide, tall = (k * n / 1000 for k in ground_size(C.CENTER[1]))
+    wide, tall = (k * n / 1000 for k in D.ground_size(C.CENTER[1]))
     extent = [0, columns * wide, rows * tall, 0]
     r, c = np.nonzero(ground >= 0.5)
     left, right = c.min() * wide - 12, (c.max() + 1) * wide + 12
@@ -1698,10 +1823,12 @@ def main(argv: list[str] | None = None) -> int:
     show_rains(everywhere, seen, years)
     show_wettest(everywhere, seen, years)
     show_reported(everywhere, seen, years)
+    show_other_towns(store, years)
     show_brightness(everywhere, seen, years)
     for flood in a.flood:
         show_flood(everywhere, seen, flood, years)
     show_seasons(elsewhere, years)
+    show_left_blank(store, made)
     show_country(store, made)
     if a.figures:
         draw(store, made, town, elsewhere, seen, a.figures)

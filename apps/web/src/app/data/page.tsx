@@ -89,6 +89,12 @@ const IN_USE: Source[] = [
     licence: link(CC_BY),
   },
   {
+    name: "World Settlement Footprint 2019",
+    url: "https://geoservice.dlr.de/web/datasets/wsf_2019",
+    use: "Which ground is a town, and so left blank in where water has been seen. It is read from the copy that Digital Earth Africa keeps. Credit DLR, the German space agency.",
+    licence: link(CC_BY),
+  },
+  {
     name: "Digital Earth Africa, NDVI Anomaly",
     url: "https://docs.digitalearthafrica.org/en/latest/data_specs/NDVI_Anomaly_specs.html",
     use: (

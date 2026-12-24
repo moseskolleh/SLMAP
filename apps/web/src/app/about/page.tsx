@@ -51,8 +51,9 @@ export default function About() {
           <>
             It shows where satellites have seen water. They pass about once a week and cannot
             see through cloud, so floods in towns, and floods that last hours, are mostly missing.
-            Freetown is left blank, because its floods are not in the pictures. Ground that was
-            never seen wet, and a place with nothing on the map, may still flood.{" "}
+            We looked in the pictures for floods of Freetown and six other towns, and they are not
+            there. So towns are left blank. Ground that was never seen wet, and a place with
+            nothing on the map, may still flood.{" "}
             <a href={`${REPO}/blob/main/docs/flood-check.md`}>How that was checked</a>.
           </>
         ) : (

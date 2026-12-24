@@ -4,6 +4,7 @@ The counts are Digital Earth Africa's. What can go wrong here is the adding up,
 and saying "never" where the truth is "nobody could see". The second half is about
 check_places.py, whose numbers are what docs/flood-check.md is written from."""
 import json
+import math
 import re
 import urllib.parse
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ import numpy as np
 import pytest
 import rasterio
 import rasterio.features
-from dea_store import FakeStore
+from dea_store import FakeFootprint, FakeStore
 from flood import check_places as K
 from flood import water_seen as F
 from rasterio.warp import transform
@@ -35,6 +36,7 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "tiles_over", lambda bbox=C.BBOX: [TILE, SEA])
     # A map of the whole country at 30 m, a dozen times over, takes a minute.
     monkeypatch.setattr(C, "WOFS_PIXEL_M", 90)
+    monkeypatch.setattr(F.towns, "Footprint", FakeFootprint)
     return FakeStore(tmp_path / "dea")
 
 
@@ -124,7 +126,7 @@ def test_what_it_says_of_the_map_when_it_makes_it(store, tmp_path, capsys):
     F.plan(store).build(tmp_path)
     out = capsys.readouterr().out
     assert "2015 to 2015: 100.0% of the country has a value, 0.0% was not seen often enough, " \
-           "0.0% is left out. 10.0% is permanent water" in out
+           "0.0% is left out as Freetown and 0.0% as other towns. 10.0% is permanent water" in out
     [never, often] = re.findall(r"never seen wet: ([\d.]+)% .* or more: ([\d.]+)%", out)[0]
     assert float(never) == pytest.approx(50, abs=0.3)
     assert float(often) == pytest.approx(20, abs=0.3)
@@ -175,7 +177,7 @@ def test_the_layer_does_not_use_an_old_copy_of_a_year(store, tmp_path, monkeypat
     is not downloaded. So other files have a folder of their own."""
     year(store, 2015)
     folders = []
-    monkeypatch.setattr(F, "build", lambda store, tiles, made, work: folders.append(work))
+    monkeypatch.setattr(F, "build", lambda store, tiles, made, work, towns_in: folders.append(work))
     F.plan(store).build(tmp_path)
     F.plan(store).build(tmp_path)
     store.made[F.ANNUAL.name, "2015--P1Y"] = "2027-02-01T00:00:00Z"
@@ -208,7 +210,7 @@ def test_freetown_has_no_value_whatever_the_record_says(store, tmp_path, monkeyp
     monkeypatch.setattr(C, "WOFS_PIXEL_M", 30)
     year(store, 2015, wet=left(0.7, 0, 100), clear=200, tile=FREETOWN)
     field = F.plan(store).build(tmp_path)
-    assert not re.search(r" 0\.0% is left out", capsys.readouterr().out)
+    assert not re.search(r" 0\.0% is left out as Freetown", capsys.readouterr().out)
     with rasterio.open(field.path) as src:
         band = src.read(1)
 
@@ -226,6 +228,36 @@ def test_freetown_has_no_value_whatever_the_record_says(store, tmp_path, monkeyp
                                              transform=src.transform).astype(bool)
     assert inside.sum() > 50_000
     assert not (band[inside] != src.nodata).any()
+
+
+# --- the other towns ------------------------------------------------------------------------------
+
+
+def test_a_town_has_no_value_but_its_river_has(store, tmp_path, capsys):
+    """Dry, wet now and then, and always wet, in the town and out of it. Only what is
+    known to be water is still drawn in it: its zeros say no more than Freetown's."""
+    row = np.arange(D.TILE_PX)[:, None] / D.TILE_PX
+    wet = np.broadcast_to(np.select([row < 0.4, row < 0.8], [0, 20], 90), SHAPE)
+    year(store, 2015, wet=wet, clear=100)
+    town = FakeFootprint(lambda frame: left(0.25, True, False))
+    values = drawn(F.plan(store, town).build(tmp_path))
+    assert "2015 to 2015: 80.0% of the country has a value, 0.0% was not seen often enough, " \
+           "0.0% is left out as Freetown and 20.0% as other towns. 20.0% is permanent water" \
+           in capsys.readouterr().out
+    size = D.TILE_M**2 / C.WOFS_PIXEL_M**2
+    for value, share in ((0, 0.4 * 0.75), (20, 0.4 * 0.75), (50, 0.2)):
+        assert (np.abs(values - value) < 1e-3).sum() / size == pytest.approx(share, abs=0.01)
+
+
+def test_another_map_of_the_towns_is_another_recipe(store):
+    store.held[F.ANNUAL.name, TILE] = {"2015--P1Y"}
+    one, other = (F.plan(store, FakeFootprint(name=n)).recipe for n in ("2019", "a later one"))
+    assert one != other
+    assert one == F.plan(store, FakeFootprint(name="2019")).recipe
+
+
+def test_the_towns_are_credited():
+    assert "World Settlement Footprint" in F.CREDIT and "DLR" in F.CREDIT
 
 
 def test_judging_a_pixel():
@@ -386,6 +418,7 @@ def test_a_new_year_is_another_recipe(store):
 
 
 @pytest.mark.parametrize("name", ["WOFS_MIN_CLEAR_VIEWS", "WOFS_PERMANENT_WATER", "WOFS_PIXEL_M",
+                                  "WOFS_TOWN_BUILT", "WOFS_TOWN_REACH_M",
                                   "WOFS_ALGORITHM_VERSION", "OVERVIEW_MIN_VALID_FRACTION"])
 def test_a_new_setting_is_another_recipe(store, monkeypatch, name):
     store.held[F.ANNUAL.name, TILE] = {"2015--P1Y"}
@@ -448,7 +481,7 @@ def test_a_circle_is_round_on_the_ground():
     """The grid's pixels are wider than they are tall. 500 metres have to be
     500 metres both ways, by a map that keeps distances."""
     [place] = [p for p in K.places()[0] if p.id == "culvert"]
-    assert K.ground_size(8.49) == pytest.approx((34.2, 26.3), abs=0.1)
+    assert D.ground_size(8.49) == pytest.approx((34.2, 26.3), abs=0.1)
     near = K.Around(place, 600)
     r, c = np.mgrid[:near.away.shape[0], :near.away.shape[1]]
     x, y = near.transform * (c + 0.5, r + 0.5)
@@ -915,6 +948,49 @@ def test_what_the_pictures_after_a_flood_saw():
     assert K.after_flood(seen, counts, "2017-09-06") == (K.NOT_YET, "")
 
 
+def test_the_floods_of_other_towns(near, one_tile, monkeypatch, capsys):
+    """Two days after the first flood the west of the town is water, on the track that has
+    the second place in the list. The day after the second flood all is cloud, after the third
+    there is no picture, and the last is newer than any."""
+    year(one_tile, 2015, wet=0, clear=100)
+    floods = ("2024-08-13", "2024-09-09", "2024-10-01", "2024-12-20")
+    days = {"201/054": ["2024-09-08", "2024-09-10", "2024-10-06", "2024-12-01"],
+            "200/054": ["2024-08-12", "2024-08-15", "2024-11-24"]}
+    [x], [y] = transform("EPSG:4326", "EPSG:32628", [near.place.lng], [near.place.lat])
+    read = []
+
+    def scenes(track, box, wanted):
+        mine = [day for day in days[track] if wanted(day)]
+        read.extend(mine)
+        flags = np.full((len(mine), 200, 200), K.DRY, np.uint8)
+        flags[[day == "2024-09-10" for day in mine]] = 64
+        flags[[day == "2024-08-15" for day in mine], :, :100] = K.WATER
+        return K.Scenes(mine, ["T1"] * len(mine), ["landsat-8"] * len(mine), flags,
+                        rasterio.transform.from_origin(x - 3000, y + 3000, 30, 30), "EPSG:32628")
+
+    monkeypatch.setattr(K, "scenes", scenes)
+    monkeypatch.setattr(K, "scene_list", lambda track: {f"{d}_water.tif": "" for d in days[track]})
+    monkeypatch.setattr(K, "from_osm", lambda: {"here": near.place})
+    monkeypatch.setattr(K, "TOWNS", (K.Town("here", 1000, tuple(days), floods),))
+    K.show_other_towns(one_tile, F.plan(one_tile).recipe["years"])
+    assert read == ["2024-09-10", "2024-12-01", "2024-08-15", "2024-11-24"]
+    out = capsys.readouterr().out
+    said = {line.split(" | ")[2]: line.split(" | ")[3:] for line in out.splitlines()
+            if line.startswith("| Here")}
+    kind, what, middle = said[floods[0]]
+    clear, total, wet = map(int, re.search(r"days: (\d+) of (\d+) clear, (\d+) wet", what).groups())
+    assert kind == K.SEEN and clear == total and wet == pytest.approx(total / 2, rel=0.05)
+    assert total == pytest.approx(math.pi * 1000**2 / 900, rel=0.05)
+    assert int(re.search(r"(\d+) of \1 clear", middle).group(1)) < total / 3
+    assert [said[flood][0] for flood in floods[1:]] == [K.HIDDEN, K.NO_PICTURE, K.NOT_YET]
+
+
+def test_every_town_with_a_flood_is_on_the_map():
+    for town in K.TOWNS:
+        assert town.osm in K.from_osm() and town.floods == tuple(sorted(town.floods))
+        assert min(town.floods) >= "2018"
+
+
 def test_a_cloud_that_the_record_missed_is_not_ground(rainy_years, monkeypatch, capsys):
     """Six pictures of July to September show at least half of the place. In one
     of the layer's and one of the others that is cloud."""
@@ -925,8 +1001,8 @@ def test_a_cloud_that_the_record_missed_is_not_ground(rainy_years, monkeypatch, 
     seen.flags[seen.days.index("2016-07-25")] = K.DRY
     clouds = {"2016-07-15": 0.50, "2016-08-25": 0.40, "2016-09-15": 0.90}
 
-    def colour(seen, i, which):
-        assert which == K.BLUE
+    def colour(seen, i, which, of=K.WEST):
+        assert (which, of) == (K.BLUE, K.WEST)
         ground = 0.06 if seen.days[i] > "2016" else 0.05
         light = np.full((40, 40), clouds.get(seen.days[i], ground))
         light[(seen.flags[i] != K.DRY) & (seen.flags[i] != K.WATER)] = 0.99
@@ -1038,7 +1114,7 @@ def test_the_seasons_are_those_of_the_layer(monkeypatch, capsys):
     place, seen = pictures_of("culvert", SIXTY + [f"2020-{m:02d}-15" for m in range(1, 13)],
                               ["T1"] * 72)
     seen.flags[:60:12, 20, 20] = K.WATER
-    monkeypatch.setattr(K, "scenes", lambda track, box, since: seen)
+    monkeypatch.setattr(K, "scenes", lambda track, box, wanted: seen)
     monkeypatch.setattr(K, "WIDE", 500)
     K.show_seasons([place], YEARS)
     out = capsys.readouterr().out
@@ -1088,7 +1164,8 @@ def test_pictures_are_read_once_and_new_ones_are_added(bucket):
     bucket.held[bucket.key("2026-12-03")] = "b2"
     K.scenes(K.WEST, BOX)
     assert bucket.read[3:] == ["2026-12-03"]
-    assert K.scenes(K.WEST, BOX, since="2026-12-01").days == ["2026-12-03", "2026-12-19"]
+    assert K.scenes(K.WEST, BOX, lambda day: day >= "2026-12-01").days == [
+        "2026-12-03", "2026-12-19"]
 
 
 def test_another_box_is_read_anew(bucket):

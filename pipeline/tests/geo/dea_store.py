@@ -52,3 +52,17 @@ class FakeStore:
         if period.endswith("--P1M"):  # on the 5th of the next month
             return f"{fields.ended(period) + dt.timedelta(days=4)}T00:00:00Z"
         return f"{period[:7]}-28T00:00:00Z"
+
+
+class FakeFootprint:
+    """The map of built-up ground, without a map. `mark`, if there is one, says which
+    pixels of a frame belong to a town."""
+
+    def __init__(self, mark=None, name="no towns"):
+        self.mark, self.name = mark, name
+
+    def fingerprint(self):
+        return self.name
+
+    def over(self, frame, work):
+        return np.zeros(frame.shape, bool) if self.mark is None else self.mark(frame)
