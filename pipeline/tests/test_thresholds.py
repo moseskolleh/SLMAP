@@ -15,6 +15,8 @@ pending rather than skipped silently: the test asserts the marker is still
 there, so the moment someone finishes the section without writing the numbers
 down, this fails.
 """
+import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -90,6 +92,12 @@ THRESHOLDS: list[Threshold] = [
         pending=True,
         note="How much of a zoomed-out tile pixel must be observed for it to be drawn.",
     ),
+    # The water record from Landsat. It is not on the map (docs/flood-check.md).
+    Threshold("WOFS_MIN_CLEAR_VIEWS", "flood-frequency",
+              lambda v: f"fewer than {v} clear views"),
+    Threshold("WOFS_PERMANENT_WATER", "flood-frequency",
+              lambda v: f"{v:.0%} of its clear views"),
+    Threshold("WOFS_PIXEL_M", "flood-frequency", lambda v: f"a drawn pixel is {v} m"),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(
@@ -98,16 +106,29 @@ THRESHOLDS: list[Threshold] = [
         lambda v: [f"{x:.0%}" for x in v],
     ),
     # --- terrain -----------------------------------------------------------
-    Threshold("HAND_ACCUMULATION_THRESHOLD", "terrain-susceptibility", lambda v: f"{v:,}"),
+    Threshold("HAND_ACCUMULATION_THRESHOLD", "terrain-susceptibility", lambda v: f"{v:,} cells"),
+    Threshold("HAND_SENSITIVITY", "terrain-susceptibility",
+              lambda v: [f"| {x:,} cells |" for x in v]),
+    Threshold("HAND_BRIDGE_CELLS", "terrain-susceptibility", lambda v: f"{v} cells"),
+    Threshold("HAND_MAX_M", "terrain-susceptibility",
+              lambda v: [f"more than {v} m above its stream", f"**{v} m above its stream**"]),
+    Threshold("HAND_STEP_M", "terrain-susceptibility", lambda v: f"rounded to {v:g} m"),
+    Threshold("OVERVIEW_MIN_VALID_FRACTION", "terrain-susceptibility",
+              lambda v: f"{v:.0%} of its footprint"),
     # --- vegetation --------------------------------------------------------
-    Threshold("NDVI_BASELINE_YEARS", "vegetation-anomaly", lambda v: [str(x) for x in v]),
-    Threshold("NDVI_MIN_BASELINE_OBS", "vegetation-anomaly", lambda v: str(v)),
-    Threshold("NDVI_CLOUD_SCORE_MIN", "vegetation-anomaly", lambda v: f"{v:g}"),
-    Threshold("NDVI_SD_FLOOR", "vegetation-anomaly", lambda v: f"{v:g}"),
-    Threshold("DEKADS_PER_YEAR", "vegetation-anomaly", lambda v: str(v)),
+    Threshold("NDVI_FIRST_YEAR", "vegetation-anomaly", lambda v: f"since {v}"),
+    Threshold("NDVI_MIN_EARLIER_YEARS", "vegetation-anomaly", lambda v: f"{v} earlier years"),
+    Threshold("NDVI_MIN_CLEAR_VIEWS", "vegetation-anomaly", lambda v: f"{v} clear views"),
+    Threshold("NDVI_MAX_WATER_FREQUENCY", "vegetation-anomaly",
+              lambda v: f"{v:.0%} of its clear views"),
+    Threshold("NDVI_MIN_MONTH_COVER", "vegetation-anomaly",
+              lambda v: f"{v:.0%} of the country"),
+    Threshold("NDVI_PIXEL_M", "vegetation-anomaly", lambda v: f"one of {v} m"),
+    Threshold("OVERVIEW_MIN_VALID_FRACTION", "vegetation-anomaly",
+              lambda v: f"{v:.0%} of its footprint"),
 ]
 
-IDS = [t.name for t in THRESHOLDS]
+IDS = [f"{t.doc}-{t.name}" for t in THRESHOLDS]
 
 
 def read_doc(slug: str) -> str:
@@ -146,17 +167,18 @@ def test_every_config_threshold_is_registered():
     """
     documented = {t.name for t in THRESHOLDS}
     # Constants that are not thresholds: geography, output plumbing, anything
-    # read from the environment, and the flood pipeline's operational settings,
-    # which decide when and how a run happens but never what a pixel says.
+    # read from the environment, and operational settings, which decide when
+    # and how a run happens but never what a pixel says.
     not_a_threshold = {
         "BBOX", "CENTER", "ISO3", "EPSG", "FREETOWN_BBOX",
         "SCHEMA_VERSION", "R2_BUCKET", "R2_ENDPOINT", "CDN_BASE", "GEE_PROJECT",
         "GCS_STAGING_BUCKET", "EXPORT_NODATA",
         "ROOT", "OUT", "DATA", "MANIFEST",
         "FLOOD_ALGORITHM_VERSION", "RASTER_PACKAGER_VERSION", "EXPORT_FILE_DIM",
+        "NDVI_ALGORITHM_VERSION", "HAND_ALGORITHM_VERSION", "WOFS_ALGORITHM_VERSION",
         "S1_INGEST_LAG_DAYS", "EXPORT_MAX_HOURS", "EXPORT_MAX_ATTEMPTS",
         "EXPORT_MIN_VALID_FRACTION", "STAGING_LIFECYCLE_DAYS", "STALE_AFTER_DAYS",
-        "TILE_MIN_ZOOM", "MAX_ARTEFACT_BYTES", "R2_KEEP_PREVIOUS",
+        "NEWEST_MONTH_MAX_AGE_DAYS", "TILE_MIN_ZOOM", "MAX_ARTEFACT_BYTES", "R2_KEEP_PREVIOUS",
         "DATA_LICENCE", "REPO_URL", "WORK", "HANDOFF",
     }
     actual = {
@@ -169,6 +191,18 @@ def test_every_config_threshold_is_registered():
         f"{sorted(unregistered)}. Add them to THRESHOLDS, or to not_a_threshold "
         f"if they are not a published parameter."
     )
+
+
+@pytest.mark.parametrize("language", ["en", "kri"])
+def test_the_words_beside_low_grounds_legend_have_its_limit(language: str):
+    """The top of the legend and the ground without a colour are the same
+    number, HAND_MAX_M, and the words are typed by hand, twice."""
+    manifest = json.loads((C.DATA / "manifest.json").read_text())
+    [layer] = [l for l in manifest["layers"] if l["id"] == "terrain-susceptibility"]
+    assert layer["domain"] == [0, C.HAND_MAX_M]
+    for end in ("high", "blank"):
+        words = layer["legend"][end][language]
+        assert set(re.findall(r"\b(\d+) m\b", words)) == {str(C.HAND_MAX_M)}, (end, words)
 
 
 @pytest.mark.parametrize("slug", sorted({t.doc for t in THRESHOLDS}))

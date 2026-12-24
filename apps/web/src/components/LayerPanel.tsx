@@ -2,7 +2,7 @@
 
 import Link from "./Link";
 import { useManifest } from "@/lib/manifest-context";
-import { tr, type Lang } from "@/lib/i18n";
+import { periodName, tr, type Lang } from "@/lib/i18n";
 
 export default function LayerPanel({
   lang,
@@ -57,6 +57,7 @@ export default function LayerPanel({
                 onClick={() => onSelect(isActive ? null : l.id)}
               >
                 <span className="layer-title">{title}</span>
+                {l.period && <span className="layer-when">{periodName(l.period, lang)}</span>}
                 <span className="layer-blurb">{blurb}</span>
               </button>
               {methods}

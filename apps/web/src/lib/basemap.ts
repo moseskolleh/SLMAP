@@ -86,6 +86,9 @@ export const INK = {
 } as const;
 export type Ink = (typeof INK)[keyof typeof INK];
 
+/** How much of a layer of data covers what is under it. */
+export const LAYER_OPACITY = 0.75;
+
 /** The rest of the ground. Only the background map has these. */
 export const GROUND = {
   light: {
@@ -104,6 +107,9 @@ export const GROUND = {
     learning: "#f0e7cf",
     sand: "#f0e6c8",
     border: "#7d8794",
+    /** The lines over the land where a layer cannot say: see lib/gaps.ts.
+     *  --unknown in globals.css. */
+    unknown: "#7d8794",
   },
   dark: {
     homes: "#2a3342",
@@ -120,6 +126,7 @@ export const GROUND = {
     learning: "#383430",
     sand: "#38362f",
     border: "#76839a",
+    unknown: "#76839a",
   },
 } as const;
 
@@ -173,6 +180,10 @@ const oneOf = (...kinds: string[]): Expression => ["in", ["get", "kind"], ["lite
 const byZoom = (...stops: (number | Expression)[]): Expression =>
   ["interpolate", ["linear"], ["zoom"], ...stops] as Expression;
 
+/** The last of what the land is used for. After it come the water, the roads
+ *  and the names. */
+export const LAST_OF_LAND = "grounds";
+
 /**
  * What the land is used for, from what lies under to what lies on top.
  *
@@ -195,7 +206,7 @@ function landUse(theme: Theme): Layer[] {
     fill("wetland", [["wetland"], c.wetland]),
     fill("homes", [["residential"], c.homes]),
     fill(
-      "grounds",
+      LAST_OF_LAND,
       [["park", "cemetery", "golf_course", "pitch", "recreation_ground"], c.green],
       [["school", "college", "university", "kindergarten"], c.learning],
       [["hospital", "clinic"], c.care],

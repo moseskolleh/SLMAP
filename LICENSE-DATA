@@ -2,7 +2,17 @@ Data produced by this project is released under
 Creative Commons Attribution 4.0 International (CC BY 4.0).
 https://creativecommons.org/licenses/by/4.0/
 
-You are free to share and adapt the data for any purpose, including
+ONE LAYER IS NOT. "Low ground", terrain-susceptibility.pmtiles, is made from
+FABDEM, which does not allow commercial use and asks for the same licence on
+what is made from it. It is under Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+  FABDEM is produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and
+  (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the
+  European Union and ESA; all rights reserved.
+
+All the rest you are free to share and adapt for any purpose, including
 commercially, provided you give appropriate credit.
 
 Suggested citation is in CITATION.cff and on each dataset's Zenodo record.
@@ -12,7 +22,9 @@ provenance of every layer. In particular:
   - OCHA COD-AB (admin boundaries)   — CC BY-IGO; attribute OCHA and the
                                        Government of Sierra Leone
   - Copernicus Sentinel-1 / Sentinel-2 — Copernicus open licence
-  - Digital Earth Africa WOfS          — CC BY 4.0
+  - Digital Earth Africa NDVI Anomaly and WOfS — CC BY 4.0
+  - FABDEM V1-2 (University of Bristol) — CC BY-NC-SA 4.0  (not for commercial
+                                       use; share-alike; keep separate)
   - WorldPop                           — CC BY 4.0
   - ESA WorldCover                     — CC BY 4.0
   - OpenStreetMap                      — ODbL 1.0  (share-alike; keep separate)

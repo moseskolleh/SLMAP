@@ -20,15 +20,19 @@ import {
   basemapSource,
   basemapStyle,
   COUNTRY_BORDER,
+  GROUND,
   IMAGERY,
   inkOn,
+  LAST_OF_LAND,
+  LAYER_OPACITY,
   MAIN_TOWNS,
   OSM_CREDIT,
 } from "@/lib/basemap";
 import type { Bounds, Position } from "@/lib/geo";
 import { basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
-import { loadOutlines } from "@/lib/outlines";
+import { gapTiles } from "@/lib/gaps";
+import { loadCountry, loadOutlines } from "@/lib/outlines";
 import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
 import { tr, type Lang } from "@/lib/i18n";
@@ -85,6 +89,8 @@ interface Props {
   onMove: (m: MapMove) => void;
   onSelectUnit: (pcode: string | null) => void;
   onHome: () => void;
+  /** The start of a layer's file has been read: see lib/use-live-manifest.ts. */
+  onLayerRead: (replaced: boolean) => void;
   onTrouble: (t: Partial<MapTrouble>) => void;
 }
 
@@ -96,6 +102,7 @@ const ADMIN_SELECTED = "admin-selected";
 const NAMES = "admin-names";
 const TOWNS = "fallback-towns";
 const DATA = "data-";
+const UNKNOWN = "unknown";
 
 /** Line weight by level: provinces read as structure, chiefdoms as texture. */
 const LINE_WIDTH: Record<AdminLevelId, number> = { adm1: 1.6, adm2: 1.1, adm3: 0.6 };
@@ -161,6 +168,8 @@ export default function MapView(props: Props) {
   const [bare, setBare] = useState(() => !basemapUrl(manifest));
   /** Which level's outlines are on the map right now, once they are. */
   const [drawn, setDrawn] = useState<AdminLevelId | null>(null);
+  /** How many times the file of a layer was replaced while the page was open. */
+  const [replacements, setReplacements] = useState(0);
 
   // The map is built once: building it again would throw away the reader's
   // position and every tile. What it needs from later renders is read through
@@ -188,7 +197,10 @@ export default function MapView(props: Props) {
 
     // PMTiles: one file, read with HTTP range requests. No tile server to run,
     // patch, or pay for.
-    const reader = new Tiles(file, !framed);
+    const reader = new Tiles(file, !framed, (replaced) => {
+      if (replaced) setReplacements((n) => n + 1);
+      now.current.onLayerRead(replaced);
+    });
     maplibregl.addProtocol("pmtiles", reader.load);
 
     let m: maplibregl.Map;
@@ -296,6 +308,8 @@ export default function MapView(props: Props) {
         // Beyond the border there is no other, so nothing has failed.
         if (e.error?.message === PAST_THE_EDGE) return;
       }
+      // The layer's own tile did not come, and that is said for the layer.
+      if (sourceId === UNKNOWN) return;
       // Without a listener MapLibre logs these; with one it does not.
       console.warn("[slmap]", e.error?.message ?? e);
       const { onTrouble } = now.current;
@@ -679,6 +693,8 @@ export default function MapView(props: Props) {
   }, [place, ready]);
 
   // --- draw the chosen data layer ----------------------------------------------------
+  // And once more when its file was replaced, or some of its tiles would be of
+  // the new month and the rest of the old one.
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !layer) return;
@@ -701,7 +717,7 @@ export default function MapView(props: Props) {
         tileSize: 256,
         attribution: chosen.citation ?? undefined,
       });
-      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0.75 } }, below);
+      m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": LAYER_OPACITY } }, below);
     } else {
       m.addSource(id, { type: "vector", url: `pmtiles://${url}` });
       m.addLayer(
@@ -724,7 +740,58 @@ export default function MapView(props: Props) {
       m.removeSource(id);
       now.current.onTrouble({ layer: false });
     };
-  }, [layer, ready, manifest, attempt]);
+  }, [layer, ready, manifest, attempt, replacements]);
+
+  // --- and lines where it cannot say ---------------------------------------------------
+  // Not for every layer: where a gap is an answer, the land is what should be
+  // there. Nor over the pictures, which the reader chose to see.
+  const chosen = background === "map" && layer ? getLayer(manifest, layer) : undefined;
+  const withGaps =
+    chosen?.status === "ready" && chosen.kind === "raster" && chosen.legend?.unknown
+      ? cdnUrl(manifest, chosen.url)
+      : null;
+  useEffect(() => {
+    const m = map.current;
+    const reader = tiles.current;
+    if (!m || !reader || !ready || !withGaps) return;
+    let live = true;
+    // The outlines of the page, and not the source above, which is not there
+    // for a reader who has switched the boundaries off.
+    loadCountry().then(
+      (country) => {
+        if (!live) return;
+        maplibregl.addProtocol(
+          UNKNOWN,
+          gapTiles(country, GROUND[dark ? "dark" : "light"].unknown, (...tile) =>
+            reader.drawnAt(withGaps, ...tile),
+          ),
+        );
+        const { layers } = m.getStyle();
+        const under = layers.findLastIndex(
+          (l) => l.type === "background" || l.id === ADMIN_LAND || l.id === LAST_OF_LAND,
+        );
+        m.addSource(UNKNOWN, {
+          type: "raster",
+          tiles: [`${UNKNOWN}://{z}/{x}/{y}`],
+          tileSize: 256,
+          maxzoom: ZOOM_RANGE.max,
+        });
+        m.addLayer({ id: UNKNOWN, type: "raster", source: UNKNOWN }, layers[under + 1]?.id);
+      },
+      (e: unknown) => {
+        if (!live) return;
+        console.warn("[slmap] the country's outline did not load", e);
+        now.current.onTrouble({ outlines: true });
+      },
+    );
+    return () => {
+      live = false;
+      maplibregl.removeProtocol(UNKNOWN);
+      if (!map.current || !m.getLayer(UNKNOWN)) return;
+      m.removeLayer(UNKNOWN);
+      m.removeSource(UNKNOWN);
+    };
+  }, [withGaps, ready, dark, attempt, replacements]);
 
   return <div ref={container} className="map" data-ready={ready} data-drawn={drawn ?? ""} />;
 }

@@ -23,6 +23,7 @@ interface Worker {
   precache: (cache: { put: (url: string, res: Response) => Promise<void> }, url: string) => Promise<void>;
   precacheAll: () => Promise<void>;
   navigate: (r: Request, patience?: number) => { answer: Promise<Response>; done: Promise<void> };
+  networkFirst: (r: Request, cacheName: string) => Promise<Response>;
   keep: (urls: string[]) => Promise<void>;
   VERSION: string;
   BASE: string;
@@ -89,10 +90,15 @@ describe("the harness itself", () => {
 });
 
 describe("what the worker handles", () => {
-  it("caches the manifest, the outlines and the places the map draws from", () => {
-    expect(route(`${ORIGIN}/api/manifest`)).toBe("data");
+  it("caches the outlines and the places the map draws from", () => {
     expect(route(`${ORIGIN}/api/outlines/adm2.json`)).toBe("data");
     expect(route(`${ORIGIN}/api/places.json`)).toBe("data");
+  });
+
+  it("wants the latest manifest: it says which month the tiles are of", () => {
+    // And the tiles are never kept, so that yesterday's copy of it would put
+    // the name of one month over the colours of the next.
+    expect(route(`${ORIGIN}/api/manifest`)).toBe("latest");
   });
 
   it("caches the build output and static assets", () => {
@@ -170,7 +176,7 @@ describe("a site served under a base path, as on GitHub Pages", () => {
   });
 
   it("applies the same rules inside the base", () => {
-    expect(at("/SLMAP/api/manifest")).toBe("data");
+    expect(at("/SLMAP/api/manifest")).toBe("latest");
     expect(at("/SLMAP/api/outlines/adm2.json")).toBe("data");
     expect(at("/SLMAP/_next/static/chunks/main.js")).toBe("shell");
     expect(at("/SLMAP/?place=kroo-bay", { mode: "navigate" })).toBe("navigate");
@@ -497,5 +503,43 @@ describe("opening a page", () => {
     expect((await open("/")).body).toContain("the new map");
     net.up = false;
     expect((await open("/")).body).toContain("a.js");
+  });
+});
+
+describe("the manifest", () => {
+  const MANIFEST = `${ORIGIN}/api/manifest`;
+  /** A site with one, a visit to it, and the next answer that the page gets. */
+  async function visited() {
+    const files: Record<string, () => Response | Promise<Response>> = {
+      ...SITE,
+      "/api/manifest": () => Response.json("October"),
+    };
+    const it = site(files);
+    await it.worker.precacheAll();
+    const answer = async () =>
+      (await it.worker.networkFirst(new Request(MANIFEST), it.worker.DATA)).json();
+    return { ...it, files, answer };
+  }
+
+  it("is the one that the server has now, and that is the one that is kept", async () => {
+    const { files, net, answer } = await visited();
+    files["/api/manifest"] = () => Response.json("November");
+    expect(await answer()).toBe("November");
+    net.up = false;
+    expect(await answer()).toBe("November");
+  });
+
+  it("is the saved one when there is no connection, or the server is broken", async () => {
+    const { files, net, answer } = await visited();
+    files["/api/manifest"] = () => html("oops", { status: 503 });
+    expect(await answer()).toBe("October");
+    net.up = false;
+    expect(await answer()).toBe("October");
+  });
+
+  it("is a failure when there is neither, and not something else", async () => {
+    const { net, worker } = site(SITE);
+    net.up = false;
+    await expect(worker.networkFirst(new Request(MANIFEST), worker.DATA)).rejects.toThrow();
   });
 });

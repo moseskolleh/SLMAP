@@ -83,6 +83,12 @@ export const t = {
     en: "A satellite passes every few days. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding.",
     kri: "Di satɛlayt kin pas ɛvri fyu de. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de.",
   },
+  /** The months, for the one that a layer shows. */
+  months: {
+    en: "January February March April May June July August September October November December",
+    kri: "Janwari Fɛbwari Mach Epril Me Jun Julay Ɔgɔst Sɛptɛmba Ɔktoba Novɛmba Disɛmba",
+  },
+  blankTitle: { en: "Where there is no colour", kri: "Usai nɔ gɛt kɔlɔ" },
   notAForecast: {
     en: "This shows what satellites have observed. It is not a forecast and not a flood model.",
     kri: "Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel.",
@@ -112,8 +118,8 @@ export const t = {
   chooseDistrict: { en: "Choose a district", kri: "Pik wan distrikt" },
   aboutDistrict: { en: "About this district", kri: "Bɔt dis distrikt" },
   noStats: {
-    en: "No figure is published for this area yet. Every layer is still being built.",
-    kri: "Wi nɔ pul no nɔmba yet fɔ dis ples. Wi de bil ɔl di map dɛn stil.",
+    en: "No figure is published for this area yet.",
+    kri: "Wi nɔ pul no nɔmba yet fɔ dis ples.",
   },
   boundaryWarning: {
     en: "These boundaries are the wrong vintage and are shown for orientation only. No figure may be reported against them.",
@@ -184,6 +190,10 @@ export const t = {
     en: "It has the map behind it, not the satellite picture, which we may not show on other people's pages.",
     kri: "Na di map go de biɛn am, nɔ to di satɛlayt pikchɔ. Wi nɔ gɛt rayt fɔ sho dat na ɔda pipul dɛn pej.",
   },
+  embedNoLayer: {
+    en: "{name} is not in it. What that is made from may not be used by a business, and many pages are one.",
+    kri: "{name} nɔ de insay. Di tin we dɛn yuz fɔ mek am, biznɛs nɔ gɛt rayt fɔ yuz am, ɛn bɔku pej na biznɛs.",
+  },
   copyCode: { en: "Copy the code", kri: "Kɔpi di kod" },
   codeCopied: { en: "Code copied", kri: "Di kod dɔn kɔpi" },
   openFullMap: { en: "Open the full map", kri: "Opin di big map" },
@@ -221,4 +231,12 @@ export type Key = keyof typeof t;
 export function tr(key: Key, lang: Lang, fill?: Record<string, string | number>): string {
   const s: string = t[key][lang] ?? t[key].en;
   return fill ? s.replace(/\{(\w+)\}/g, (whole, name) => String(fill[name] ?? whole)) : s;
+}
+
+/** "2026-11" as "November 2026", "2010-2014" as "2010–2014", and "2021" as it is. */
+export function periodName(period: string, lang: Lang): string {
+  const [year, second] = period.split("-");
+  if (!second) return year;
+  if (second.length === 4) return `${year}–${second}`;
+  return `${tr("months", lang).split(" ")[Number(second) - 1]} ${year}`;
 }

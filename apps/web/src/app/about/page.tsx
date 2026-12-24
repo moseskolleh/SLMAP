@@ -1,7 +1,8 @@
 import Link from "@/components/Link";
 import TextPage from "@/components/TextPage";
 import { CITATION } from "@/lib/citation";
-import { bundledManifest } from "@/lib/manifest";
+import { bundledManifest, readyLayers } from "@/lib/manifest";
+import { whatTheyShow } from "@/lib/shows";
 import { ISSUES, KRIO_ISSUES, pageMeta, REPO } from "@/lib/site";
 
 export const metadata = pageMeta({
@@ -12,14 +13,23 @@ export const metadata = pageMeta({
 });
 
 export default function About() {
+  const ready = readyLayers(bundledManifest);
   const pending = bundledManifest.layers.filter((l) => l.status === "pending");
+  const isReady = (id: string) => ready.some((l) => l.id === id);
   return (
     <TextPage section="/about">
       <h1>About Salone Watch</h1>
       <p className="lede">
-        An open map of environmental evidence for Sierra Leone: where water has been observed, how
-        vegetation is doing, and who lives in the flood zone. It is for the public, the press and
-        researchers.
+        An open map of environmental evidence for Sierra Leone.
+        {ready.length > 0 && <> It shows {whatTheyShow(ready)}.</>}
+        {pending.length > 0 && (
+          <>
+            {" "}
+            Once {ready.length > 0 ? "the other layers are" : "its layers are"} built, it will show{" "}
+            {whatTheyShow(pending)}.
+          </>
+        )}{" "}
+        It is for the public, the press and researchers.
       </p>
 
       <h2>Why it exists</h2>
@@ -36,9 +46,26 @@ export default function About() {
 
       <h2>What it is not</h2>
       <p>
-        It is not a forecast, and it is not a flood model. It shows where satellites have seen
-        water. They pass every few days, so water that comes and goes between two passes is never
-        seen: a place with nothing on the map may still flood.
+        It is not a forecast, and it is not a flood model.{" "}
+        {isReady("flood-frequency") ? (
+          <>
+            It shows where satellites have seen water. They pass every few days, so water that comes
+            and goes between two passes is never seen: a place with nothing on the map may still
+            flood.
+          </>
+        ) : (
+          <>
+            Where satellites have seen water is not on it yet, and a place with nothing on the map
+            may still flood.
+          </>
+        )}
+        {isReady("terrain-susceptibility") && (
+          <>
+            {" "}
+            The layer of low ground does not say where water was seen, or where it will flood. Water
+            collects where it is low.
+          </>
+        )}
       </p>
       <p>
         And a place that looks empty on the map may well be lived in. The background is drawn by the
@@ -51,8 +78,10 @@ export default function About() {
           <h2>How far it has come</h2>
           <p>
             It is early. The districts, the place names and the downloads are there to use.{" "}
-            {pending.length === bundledManifest.layers.length ? "None" : "Not all"} of the layers
-            from satellites is published yet. These are being built:
+            {ready.length === 0
+              ? "None of the layers from satellites is published yet."
+              : "Not all of the layers from satellites are published yet."}{" "}
+            These are being built:
           </p>
           <ul>
             {pending.map((l) => (

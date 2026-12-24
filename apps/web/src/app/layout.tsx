@@ -2,7 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import ServiceWorker from "@/components/ServiceWorker";
 import { withBase } from "@/lib/base-path";
+import { bundledManifest, readyLayers } from "@/lib/manifest";
+import { whatTheyShow } from "@/lib/shows";
 import { SITE_URL } from "@/lib/site";
+
+/** What is on the map today, and not what will be. */
+const shown = whatTheyShow(readyLayers(bundledManifest)) || "its districts, towns and villages";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -11,8 +16,7 @@ export const metadata: Metadata = {
     default: "Salone Watch — open environmental evidence for Sierra Leone",
     template: "%s · Salone Watch",
   },
-  description:
-    "Where water has been observed, how vegetation is doing, and who lives in the flood zone. Open data for Sierra Leone, free to use and cite.",
+  description: `A map of Sierra Leone that shows ${shown}. Open data, free to use and cite.`,
   // Every other page sets its own, with pageMeta.
   openGraph: {
     type: "website",

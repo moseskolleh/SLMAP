@@ -10,7 +10,7 @@
 import { zxyToTileId } from "pmtiles";
 
 /** The square, as a tile: Bo and what is around it. */
-const SQUARE = { z: 9, x: 239, y: 244 };
+export const SQUARE = { z: 9, x: 239, y: 244 };
 const DEEPEST = 14;
 
 // --- vector tiles, which are Protocol Buffers ---------------------------------
@@ -43,27 +43,29 @@ function covered(layer, kind) {
 // --- the archive ----------------------------------------------------------------
 
 /** How many tiles there are at all the zooms before this one. @param {number} z */
-const before = (z) => (4 ** z - 1) / 3;
+export const before = (z) => (4 ** z - 1) / 3;
 
-/** @param {{about?: string}} [edition] Any other text in it makes another file
- *  of it, with every tile in another place. @returns {Buffer} */
-export function smallMap({ about: edition = "" } = {}) {
-  const sea = covered("water", "ocean");
-  const houses = covered("landuse", "residential");
-  // Tiles are numbered along a curve, on which those inside one square follow
-  // each other at every zoom. So one entry does for each zoom, and each has a
-  // copy of its own: a tile that was read says nothing about the next.
+/** Tiles are numbered along a curve, on which those inside one square follow
+ *  each other at every zoom. This is where they are, at zoom `z`.
+ *  @param {number} z */
+export function inSquare(z) {
+  const run = 4 ** (z - SQUARE.z);
   const place = zxyToTileId(SQUARE.z, SQUARE.x, SQUARE.y) - before(SQUARE.z);
-  const entries = [];
-  for (let z = 0; z <= DEEPEST; z++) {
-    const inside = 4 ** (z - SQUARE.z);
-    entries.push(
-      z < SQUARE.z
-        ? { id: before(z), run: 4 ** z, tile: sea }
-        : { id: before(z) + place * inside, run: inside, tile: houses },
-    );
-  }
+  return { id: before(z) + place * run, run };
+}
 
+/** What is in a tile, as PMTiles numbers it. */
+export const KIND = { vector: 1, png: 2 };
+
+/**
+ * A PMTiles file. Each entry is `run` tiles in a row from number `id`, all the
+ * same, and the entries are in the order of their numbers.
+ *
+ * @param {{ id: number, run: number, tile: ArrayLike<number> }[]} entries
+ * @param {{ kind: number, zooms: [number, number], about?: object }} what
+ * @returns {Buffer}
+ */
+export function archive(entries, { kind, zooms, about: said = {} }) {
   let offset = 0;
   const offsets = entries.map(({ tile }) => (offset += tile.length) - tile.length);
   const index = [
@@ -73,8 +75,8 @@ export function smallMap({ about: edition = "" } = {}) {
     ...entries.flatMap(({ tile }) => varint(tile.length)),
     ...offsets.flatMap((from) => varint(from + 1)),
   ];
-  const about = text(JSON.stringify({ edition }));
-  const tiles = entries.flatMap(({ tile }) => tile);
+  const about = text(JSON.stringify(said));
+  const tiles = entries.flatMap(({ tile }) => Array.from(tile));
 
   const header = Buffer.alloc(127);
   header.write("PMTiles", "latin1");
@@ -88,11 +90,29 @@ export function smallMap({ about: edition = "" } = {}) {
     ...[entries.reduce((sum, { run }) => sum + run, 0), entries.length, entries.length],
   ];
   numbers.forEach((n, i) => header.writeBigUInt64LE(BigInt(n), 8 + i * 8));
-  // In order; index and tiles not compressed; vector tiles; the zooms.
-  header.set([1, 1, 1, 1, 0, DEEPEST], 96);
+  // In order; index and tiles not compressed; what the tiles are; the zooms.
+  header.set([1, 1, 1, kind, ...zooms], 96);
   [-13.4, 6.85, -10.25, 10.05].forEach((v, i) => header.writeInt32LE(v * 1e7, 102 + i * 4));
   header[118] = 7;
   [-11.8, 8.45].forEach((v, i) => header.writeInt32LE(v * 1e7, 119 + i * 4));
 
   return Buffer.concat([header, Buffer.from([...index, ...about, ...tiles])]);
+}
+
+/** @param {{about?: string}} [edition] Any other text in it makes another file
+ *  of it, with every tile in another place. @returns {Buffer} */
+export function smallMap({ about: edition = "" } = {}) {
+  const sea = covered("water", "ocean");
+  const houses = covered("landuse", "residential");
+  // One entry does for each zoom, and each has a copy of its own: a tile that
+  // was read says nothing about the next.
+  const entries = [];
+  for (let z = 0; z <= DEEPEST; z++) {
+    entries.push(
+      z < SQUARE.z
+        ? { id: before(z), run: 4 ** z, tile: sea }
+        : { ...inSquare(z), tile: houses },
+    );
+  }
+  return archive(entries, { kind: KIND.vector, zooms: [0, DEEPEST], about: { edition } });
 }

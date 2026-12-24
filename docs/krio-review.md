@@ -12,7 +12,7 @@ any of them yet, and the site says so to whoever switches to Krio.
   to sign in first; an account is free.
 
 **If you are putting corrections in,** change the phrases in
-`apps/web/src/lib/i18n.ts` and, for the last 8, in `data/manifest.json`. Then run
+`apps/web/src/lib/i18n.ts` and, for the last 16, in `data/manifest.json`. Then run
 `npm run krio-sheet` in `apps/web`, which writes this page from them.
 
 | | English | Krio now |
@@ -44,63 +44,74 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 25 | Not built yet | Nɔ dɔn bil yet |
 | 26 | No observation | Wi nɔ si natin |
 | 27 | A satellite passes every few days. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding. | Di satɛlayt kin pas ɛvri fyu de. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de. |
-| 28 | This shows what satellites have observed. It is not a forecast and not a flood model. | Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel. |
-| 29 | Background | Wetin de biɛn |
-| 30 | Satellite | Satɛlayt |
-| 31 | Hybrid | Ɔl tu |
-| 32 | The clearest views of {year}, put together. Not a picture of today, and too coarse to show a house. | Na di klia pikchɔ dɛn fɔ {year}, we dɛn put togɛda. I nɔ to pikchɔ fɔ tide, ɛn i nɔ go sho wan os. |
-| 33 | Some of the satellite picture could not be loaded. | Sɔm pan di satɛlayt pikchɔ nɔ ebul fɔ kam. |
-| 34 | Boundaries | Di badas dɛn |
-| 35 | None | Nɔn |
-| 36 | Province | Provins |
-| 37 | District | Distrikt |
-| 38 | Chiefdom | Chifdɔm |
-| 39 | Go to a district | Go na wan distrikt |
-| 40 | Choose a district | Pik wan distrikt |
-| 41 | About this district | Bɔt dis distrikt |
-| 42 | No figure is published for this area yet. Every layer is still being built. | Wi nɔ pul no nɔmba yet fɔ dis ples. Wi de bil ɔl di map dɛn stil. |
-| 43 | These boundaries are the wrong vintage and are shown for orientation only. No figure may be reported against them. | Dɛn badas ya nɔ rayt igen. Dɛn de ya jɔs fɔ ɛp yu si usai yu de. Nɔ rɛpɔt no nɔmba pan dɛn. |
-| 44 | Close | Klos |
-| 45 | Map of Sierra Leone. Use the arrow keys to move it and plus and minus to zoom. | Map fɔ Salone. Yuz di aro ki dɛn fɔ muv am, ɛn plɔs ɛn maynɔs fɔ mek am big ɔ smɔl. |
-| 46 | Zoom in | Mek am big |
-| 47 | Zoom out | Mek am smɔl |
-| 48 | Show where I am | Sho usai a de |
-| 49 | Show the whole country | Sho di ol kɔntri |
-| 50 | This browser cannot draw the map. The district pages and the downloads work without it. | Dis brawza nɔ ebul fɔ drɔ di map. Di distrikt pej dɛn ɛn di data stil de wok. |
-| 51 | The map could not be loaded. | Di map nɔ ebul fɔ kam. |
-| 52 | The background map is not loading. Districts, towns and search still work. | Di map we de biɛn nɔ de kam. Di distrikt dɛn, di tɔŋ dɛn ɛn di sach stil de wok. |
-| 53 | This layer could not be loaded. | Dis map nɔ ebul fɔ kam. |
-| 54 | The boundaries could not be loaded. | Di badas dɛn nɔ ebul fɔ kam. |
-| 55 | Try again | Tray bak |
-| 56 | You are offline. This is what was saved on this device. | Yu nɔ de na intanɛt. Na dis bin sev na dis fon. |
-| 57 | The link you opened names “{what}”, which is not on this map. | Di link we yu opin kɔl “{what}”, bɔt i nɔ de na dis map. |
-| 58 | The place this link names could not be loaded. | Di ples we de na dis link nɔ ebul fɔ kam. |
-| 59 | Copy link | Kɔpi di link |
-| 60 | Share | Shia |
-| 61 | Link copied | Di link dɔn kɔpi |
-| 62 | This browser would not copy the link. Copy it from here: | Dis brawza nɔ gri kɔpi di link. Kɔpi am frɔm ya: |
-| 63 | Put this map on your own page | Put dis map na yu yon pej |
-| 64 | Paste this into your article. It opens on the view you have now. | Put dis insay yu atikul. I go opin na di sem ples we yu de luk naw. |
-| 65 | It has the map behind it, not the satellite picture, which we may not show on other people's pages. | Na di map go de biɛn am, nɔ to di satɛlayt pikchɔ. Wi nɔ gɛt rayt fɔ sho dat na ɔda pipul dɛn pej. |
-| 66 | Copy the code | Kɔpi di kod |
-| 67 | Code copied | Di kod dɔn kɔpi |
-| 68 | Open the full map | Opin di big map |
-| 69 | Use two fingers to move the map | Yuz tu finga fɔ muv di map |
-| 70 | Hold Ctrl and scroll to zoom the map | Ol Ctrl ɛn skrol fɔ mek di map big |
-| 71 | Hold ⌘ and scroll to zoom the map | Ol ⌘ ɛn skrol fɔ mek di map big |
-| 72 | More | Mɔ |
-| 73 | The sixteen districts | Di sikstin distrikt dɛn |
-| 74 | Download the data | Pul di data |
-| 75 | Sources & licence | Usai di data kɔmɔt |
-| 76 | How everything is made | Aw wi mek ɔltin |
-| 77 | About this site | Bɔt dis sayt |
-| 78 | Heads up | Tek tɛm |
-| 79 | Showing the version built into this page, not the latest one published. | Dis na di wan we bin de insay dis pej. I nɔ to di las wan we wi pul. |
-| 80 | Flood frequency | Aw fɔ wata kin flod |
-| 81 | How often surface water has been observed here since 2015. | Omɔs tɛm wata dɔn tinap na dis ples frɔm 2015. |
-| 82 | Low ground | Grɔn we lo |
-| 83 | Height above the nearest drainage channel. Low ground fills first. | Aw i lo pas di wata we de nia am. Lo grɔn kin fʊl fɔs. |
-| 84 | Vegetation health | Aw di bush de du |
-| 85 | This month's greenness compared with the five-year average for the same month. | Aw di grin tem tide vas di fɛv-ia avrej fɔ di sem mɔnt. |
-| 86 | People in the flood zone | Pipul we de na di flod ples |
-| 87 | Population living where surface water is observed in more than one year in five. | Pipul we de na ples usai wata kin flod pas wan ia pan fɛv. |
+| 28 | January February March April May June July August September October November December | Janwari Fɛbwari Mach Epril Me Jun Julay Ɔgɔst Sɛptɛmba Ɔktoba Novɛmba Disɛmba |
+| 29 | Where there is no colour | Usai nɔ gɛt kɔlɔ |
+| 30 | This shows what satellites have observed. It is not a forecast and not a flood model. | Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel. |
+| 31 | Background | Wetin de biɛn |
+| 32 | Satellite | Satɛlayt |
+| 33 | Hybrid | Ɔl tu |
+| 34 | The clearest views of {year}, put together. Not a picture of today, and too coarse to show a house. | Na di klia pikchɔ dɛn fɔ {year}, we dɛn put togɛda. I nɔ to pikchɔ fɔ tide, ɛn i nɔ go sho wan os. |
+| 35 | Some of the satellite picture could not be loaded. | Sɔm pan di satɛlayt pikchɔ nɔ ebul fɔ kam. |
+| 36 | Boundaries | Di badas dɛn |
+| 37 | None | Nɔn |
+| 38 | Province | Provins |
+| 39 | District | Distrikt |
+| 40 | Chiefdom | Chifdɔm |
+| 41 | Go to a district | Go na wan distrikt |
+| 42 | Choose a district | Pik wan distrikt |
+| 43 | About this district | Bɔt dis distrikt |
+| 44 | No figure is published for this area yet. | Wi nɔ pul no nɔmba yet fɔ dis ples. |
+| 45 | These boundaries are the wrong vintage and are shown for orientation only. No figure may be reported against them. | Dɛn badas ya nɔ rayt igen. Dɛn de ya jɔs fɔ ɛp yu si usai yu de. Nɔ rɛpɔt no nɔmba pan dɛn. |
+| 46 | Close | Klos |
+| 47 | Map of Sierra Leone. Use the arrow keys to move it and plus and minus to zoom. | Map fɔ Salone. Yuz di aro ki dɛn fɔ muv am, ɛn plɔs ɛn maynɔs fɔ mek am big ɔ smɔl. |
+| 48 | Zoom in | Mek am big |
+| 49 | Zoom out | Mek am smɔl |
+| 50 | Show where I am | Sho usai a de |
+| 51 | Show the whole country | Sho di ol kɔntri |
+| 52 | This browser cannot draw the map. The district pages and the downloads work without it. | Dis brawza nɔ ebul fɔ drɔ di map. Di distrikt pej dɛn ɛn di data stil de wok. |
+| 53 | The map could not be loaded. | Di map nɔ ebul fɔ kam. |
+| 54 | The background map is not loading. Districts, towns and search still work. | Di map we de biɛn nɔ de kam. Di distrikt dɛn, di tɔŋ dɛn ɛn di sach stil de wok. |
+| 55 | This layer could not be loaded. | Dis map nɔ ebul fɔ kam. |
+| 56 | The boundaries could not be loaded. | Di badas dɛn nɔ ebul fɔ kam. |
+| 57 | Try again | Tray bak |
+| 58 | You are offline. This is what was saved on this device. | Yu nɔ de na intanɛt. Na dis bin sev na dis fon. |
+| 59 | The link you opened names “{what}”, which is not on this map. | Di link we yu opin kɔl “{what}”, bɔt i nɔ de na dis map. |
+| 60 | The place this link names could not be loaded. | Di ples we de na dis link nɔ ebul fɔ kam. |
+| 61 | Copy link | Kɔpi di link |
+| 62 | Share | Shia |
+| 63 | Link copied | Di link dɔn kɔpi |
+| 64 | This browser would not copy the link. Copy it from here: | Dis brawza nɔ gri kɔpi di link. Kɔpi am frɔm ya: |
+| 65 | Put this map on your own page | Put dis map na yu yon pej |
+| 66 | Paste this into your article. It opens on the view you have now. | Put dis insay yu atikul. I go opin na di sem ples we yu de luk naw. |
+| 67 | It has the map behind it, not the satellite picture, which we may not show on other people's pages. | Na di map go de biɛn am, nɔ to di satɛlayt pikchɔ. Wi nɔ gɛt rayt fɔ sho dat na ɔda pipul dɛn pej. |
+| 68 | {name} is not in it. What that is made from may not be used by a business, and many pages are one. | {name} nɔ de insay. Di tin we dɛn yuz fɔ mek am, biznɛs nɔ gɛt rayt fɔ yuz am, ɛn bɔku pej na biznɛs. |
+| 69 | Copy the code | Kɔpi di kod |
+| 70 | Code copied | Di kod dɔn kɔpi |
+| 71 | Open the full map | Opin di big map |
+| 72 | Use two fingers to move the map | Yuz tu finga fɔ muv di map |
+| 73 | Hold Ctrl and scroll to zoom the map | Ol Ctrl ɛn skrol fɔ mek di map big |
+| 74 | Hold ⌘ and scroll to zoom the map | Ol ⌘ ɛn skrol fɔ mek di map big |
+| 75 | More | Mɔ |
+| 76 | The sixteen districts | Di sikstin distrikt dɛn |
+| 77 | Download the data | Pul di data |
+| 78 | Sources & licence | Usai di data kɔmɔt |
+| 79 | How everything is made | Aw wi mek ɔltin |
+| 80 | About this site | Bɔt dis sayt |
+| 81 | Heads up | Tek tɛm |
+| 82 | Showing the version built into this page, not the latest one published. | Dis na di wan we bin de insay dis pej. I nɔ to di las wan we wi pul. |
+| 83 | Flood frequency | Aw fɔ wata kin flod |
+| 84 | How often surface water has been observed here since 2015. | Omɔs tɛm wata dɔn tinap na dis ples frɔm 2015. |
+| 85 | Low ground | Grɔn we lo |
+| 86 | How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood. | Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod. |
+| 87 | Level with the stream | I lɛvɛl wit di wata |
+| 88 | 25 m above it | 25 m pas am |
+| 89 | Where there is no colour, most of the ground is more than 25 m above the stream that its water runs to. Zoom in to see narrow valleys. | Usai nɔ gɛt kɔlɔ, bɔku pan di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m. Mek di map big fɔ si di smɔl vali dɛn. |
+| 90 | Vegetation health | Aw di bush de du |
+| 91 | Greener or browner than in the same month of earlier years, since 2017. In the rains cloud hides the ground, and the last clear month stays up. | If di bush grin pas aw i bin de insay di sem mɔnt na di ɔda ia dɛn, frɔm 2017, ɔ i nɔ grin rich. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil. |
+| 92 | Browner than usual | I nɔ grin lɛk aw i kin de |
+| 93 | Much as usual | Lɛk aw i kin de |
+| 94 | Greener than usual | I grin pas aw i kin de |
+| 95 | Cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too. | Klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay. |
+| 96 | No clear view | Wi nɔ ebul si klia |
+| 97 | People in the flood zone | Pipul we de na di flod ples |
+| 98 | Population living where surface water is observed in more than one year in five. | Pipul we de na ples usai wata kin flod pas wan ia pan fɛv. |

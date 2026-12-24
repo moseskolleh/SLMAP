@@ -47,8 +47,10 @@ test("a page that has been read is there without a connection", async ({ page, c
   await page.goto("./districts/SL0402/");
   await expect(heading).toHaveText(/^Western Area Urban/);
   await expect.poll(kept).toBe(true);
-  // One that a link in the site leads to.
+  // One that a link in the site leads to. The map's own scripts are kept once
+  // the worker has been told of them, and on a busy machine that takes a while.
   await openMap(page);
+  await expect.poll(() => page.evaluate(allKept)).toBe(true);
   await page.getByRole("link", { name: "About this site" }).click();
   await expect(heading).toHaveText(/^About/);
   await expect.poll(kept).toBe(true);

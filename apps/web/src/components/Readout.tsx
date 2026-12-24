@@ -4,10 +4,12 @@
  * The card over the map: what is known about the area or the place the reader
  * chose. ROADMAP 2.4.
  *
- * For an area, today's honest answer is "nothing": all four layers are pending
- * and `manifest.stats.url` is null. That is worth showing rather than hiding.
- * A reader who taps a district and gets silence cannot tell whether the figure
- * is zero, missing, or still being built.
+ * For an area, today's honest answer is "nothing": no layer has figures by
+ * district yet, and `manifest.stats.url` is null. That is worth showing rather
+ * than hiding. A reader who taps a district and gets silence cannot tell whether
+ * the figure is zero, missing, or still being built. The names of the layers are
+ * not here for the same reason: with no number beside them they look like one
+ * that went missing.
  *
  * The shape is already right for when ROADMAP 5.4 writes stats.json: a figure
  * keyed by p-code, with its range and its threshold beside it, in the same
@@ -24,7 +26,6 @@ import type { Unit } from "@/lib/units";
 
 function AboutUnit({ unit, lang, newTab }: { unit: Unit; lang: Lang; newTab?: "_blank" }) {
   const manifest = useManifest();
-  const ready = manifest.layers.filter((l) => l.status === "ready");
   return (
     <>
       <h2>{unit.name}</h2>
@@ -39,17 +40,6 @@ function AboutUnit({ unit, lang, newTab }: { unit: Unit; lang: Lang; newTab?: "_
         <p className="unit-warning">{tr("boundaryWarning", lang)}</p>
       )}
       {!manifest.stats.url && <p className="unit-empty">{tr("noStats", lang)}</p>}
-
-      {ready.length > 0 && (
-        <ul className="unit-layers">
-          {ready.map((l) => (
-            <li key={l.id}>
-              <span>{l.title[lang] ?? l.title.en}</span>
-              <em>{l.unit}</em>
-            </li>
-          ))}
-        </ul>
-      )}
 
       {unit.level === "adm2" && (
         <Link href={`/districts/${unit.pcode}`} target={newTab}>

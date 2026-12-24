@@ -7,7 +7,7 @@
  * a read that fails is tried again before anyone hears of it, and when the
  * reader asks to try again, everything remembered is forgotten.
  */
-import type { AddProtocolAction } from "maplibre-gl";
+import type { AddProtocolAction, GetResourceResponse } from "maplibre-gl";
 import {
   EtagMismatch,
   FetchSource,
@@ -24,10 +24,22 @@ const WAITS_MS = [800, 2400];
 const mayPass = (e: unknown) =>
   e instanceof TypeError || (e instanceof Error && /code: (429|5\d\d)$/.test(e.message));
 
+/** What pmtiles says when it asked for a part and was sent the whole file. */
+const gotAllOfIt = (e: unknown) => e instanceof Error && /HTTP Byte Serving/.test(e.message);
+
 export class PatientSource extends FetchSource {
+  /** The ETag that the start of the file came with, the last time. */
+  private edition?: string;
+  private begun = false;
+
+  /**
+   * @param onStart Called when the start of the file has been read, for the
+   *   first time or from another file than before. `replaced` says which.
+   */
   constructor(
     url: string,
     private waits: number[] = WAITS_MS,
+    private onStart: (replaced: boolean) => void = () => {},
   ) {
     super(url);
   }
@@ -38,9 +50,56 @@ export class PatientSource extends FetchSource {
     signal?: AbortSignal,
     etag?: string,
   ): Promise<RangeResponse> {
+    const read = await this.patiently(offset, length, signal, etag);
+    if (offset === 0 && !(this.begun && read.etag === this.edition)) {
+      const replaced = this.begun;
+      this.begun = true;
+      this.edition = read.etag;
+      this.onStart(replaced);
+    }
+    return read;
+  }
+
+  /**
+   * One read, and a second one if the file was replaced since the last visit.
+   *
+   * The browser may still have parts of the old file. It then asks for this
+   * part on the condition that the file is the same, and where it is not the
+   * server sends all of the new one, tens of megabytes. pmtiles will not have
+   * that. Asked again, past what the browser has, the server sends the part.
+   */
+  private async once(
+    offset: number,
+    length: number,
+    signal?: AbortSignal,
+    etag?: string,
+  ): Promise<RangeResponse> {
+    const mine = new AbortController();
+    const stop = () => mine.abort(signal?.reason);
+    if (signal?.aborted) stop();
+    signal?.addEventListener("abort", stop);
+    try {
+      return await super.getBytes(offset, length, mine.signal, etag);
+    } catch (e) {
+      // Whatever is still coming in, nobody is going to read it.
+      mine.abort();
+      if (this.mustReload || !gotAllOfIt(e)) throw e;
+      this.mustReload = true;
+      return this.once(offset, length, signal, etag);
+    } finally {
+      signal?.removeEventListener("abort", stop);
+    }
+  }
+
+  private async patiently(
+    offset: number,
+    length: number,
+    signal?: AbortSignal,
+    etag?: string,
+  ): Promise<RangeResponse> {
     for (const wait of this.waits) {
       try {
-        return await super.getBytes(offset, length, signal, etag);
+        return await this.once(offset, length, signal, etag);
       } catch (e) {
         // With no network at all, waiting only puts off saying so.
         if (signal?.aborted || !mayPass(e) || navigator.onLine === false) throw e;
@@ -49,7 +108,7 @@ export class PatientSource extends FetchSource {
         signal?.throwIfAborted();
       }
     }
-    return super.getBytes(offset, length, signal, etag);
+    return this.once(offset, length, signal, etag);
   }
 }
 
@@ -198,26 +257,51 @@ export const PAST_THE_EDGE = "past the edge of the background map";
  *  map starts. tests/tiles.test.ts holds them to that. */
 export const COUNTRY_TILES = ["6/29/30", "6/30/30"];
 
+/** How many pictures of a layer are held for whoever else wants them. A screen
+ *  has ten to thirty. */
+const HELD = 48;
+
 export class Tiles {
   private protocol = new Protocol();
+  /** The pictures that were read last. Each is wanted twice: for the map, and
+   *  by lib/gaps.ts, for where there is nothing on it. */
+  private held = new Map<
+    string,
+    { answer: Promise<GetResourceResponse<unknown>>; stop: AbortController; readers: number }
+  >();
 
   /**
    * @param background The address of the background map, if there is one.
    * @param keep Whether what is read of it stays on the device.
+   * @param onLayer Called when the start of any other file has been read, for
+   *   the first time or because the file was replaced.
    */
   constructor(
     private background: string | null = null,
     private keep = false,
+    private onLayer: (replaced: boolean) => void = () => {},
   ) {}
+
+  private open(url: string): PMTiles {
+    const known = this.protocol.get(url);
+    if (known) return known;
+    const isBackground = url === this.background;
+    const source = new PatientSource(url, WAITS_MS, (replaced) => {
+      if (isBackground) return;
+      if (replaced) this.held.clear();
+      this.onLayer(replaced);
+    });
+    const file = new PMTiles(isBackground && this.keep ? new KeptSource(source) : source);
+    this.protocol.add(file);
+    return file;
+  }
 
   /** For `maplibregl.addProtocol("pmtiles", …)`. */
   load: AddProtocolAction = async (params, abort) => {
     const url = FILE.exec(params.url)?.[1];
     const isBackground = Boolean(url) && url === this.background;
-    if (url && !this.protocol.get(url)) {
-      const source = new PatientSource(url);
-      this.protocol.add(new PMTiles(isBackground && this.keep ? new KeptSource(source) : source));
-    }
+    if (url) this.open(url);
+    if (params.type === "image") return this.share(params, abort);
     const answer = await this.protocol.tile(params, abort);
     if (!isBackground) return answer;
 
@@ -233,6 +317,60 @@ export class Tiles {
     if (!(answer.data as Uint8Array).byteLength) throw new Error(PAST_THE_EDGE);
     return answer;
   };
+
+  /** One read for all who want the same picture. It is given up when the last
+   *  of them has gone. */
+  private async share(...[params, abort]: Parameters<AddProtocolAction>) {
+    abort.signal.throwIfAborted();
+    const { url } = params;
+    let read = this.held.get(url);
+    if (!read) {
+      const stop = new AbortController();
+      read = { answer: this.protocol.tile(params, stop), stop, readers: 0 };
+      this.held.set(url, read);
+      if (this.held.size > HELD) this.held.delete(this.held.keys().next().value!);
+    }
+    const mine = read;
+    const drop = () => {
+      if (this.held.get(url) === mine) this.held.delete(url);
+    };
+    const leave = () => {
+      if (--mine.readers > 0) return;
+      mine.stop.abort();
+      drop();
+    };
+    mine.readers++;
+    abort.signal.addEventListener("abort", leave);
+    try {
+      return await mine.answer;
+    } catch (e) {
+      // The next one to ask is to have a new try.
+      drop();
+      throw e;
+    } finally {
+      abort.signal.removeEventListener("abort", leave);
+    }
+  }
+
+  /**
+   * What the map shows of a layer on one of its tiles. Closer than the file
+   * goes, that is a part of its deepest one.
+   */
+  async drawnAt(url: string, z: number, x: number, y: number, abort: AbortController) {
+    const { minZoom, maxZoom } = await this.open(url).getHeader();
+    // When a tile is lost MapLibre asks for a coarser one, and in the end for
+    // coarser ones than there are. That is not a tile with nothing on it.
+    if (z < minZoom) throw new Error("the layer begins closer than this");
+    const n = 2 ** Math.max(0, z - maxZoom);
+    const tile = [Math.min(z, maxZoom), Math.floor(x / n), Math.floor(y / n)].join("/");
+    const { data } = await this.share({ url: `pmtiles://${url}/${tile}`, type: "image" }, abort);
+    return {
+      data: data as Uint8Array<ArrayBuffer> | null | undefined,
+      left: (x % n) / n,
+      top: (y % n) / n,
+      side: 1 / n,
+    };
+  }
 
   /**
    * Reads the tiles with the whole country on them, so that they are kept.
@@ -250,5 +388,6 @@ export class Tiles {
   /** Drops everything read so far, failures with it. */
   forget() {
     this.protocol.tiles.clear();
+    this.held.clear();
   }
 }

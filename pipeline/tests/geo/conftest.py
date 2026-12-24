@@ -27,10 +27,14 @@ Test modules here are imported by basename (no __init__.py, pytest's default
 import mode), so each basename must be unique across pipeline/tests.
 """
 import importlib
+import json
 import os
 
+import pytest
+
 #: What the geo tier needs, by import name. Each is in requirements-flood.txt.
-GEO_MODULES = ("rasterio", "rio_cogeo", "pmtiles", "mercantile", "numpy", "google.cloud.storage")
+GEO_MODULES = ("rasterio", "rio_cogeo", "pmtiles", "mercantile", "numpy", "numba",
+               "google.cloud.storage")
 
 REQUIRE = os.environ.get("SLMAP_REQUIRE_GEO") == "1"
 _PRETEND = {m.strip() for m in os.environ.get("SLMAP_PRETEND_MISSING", "").split(",") if m.strip()}
@@ -100,3 +104,22 @@ def pytest_terminal_summary(terminalreporter):
         terminalreporter.section("SLMAP_REQUIRE_GEO=1: these skips fail the run", red=True)
         for line in _SKIPPED:
             terminalreporter.write_line(line)
+
+
+# --- shared by the tests of what cuts a layer to the country ------------------
+
+
+@pytest.fixture
+def only_the_west(tmp_path, monkeypatch):
+    """Call it, and from then on the country is the Western Area alone."""
+    import fields  # here, because test_geo_guard.py loads this file by itself
+
+    def cut():
+        outline = json.loads(fields.OUTLINE.read_text())
+        outline["features"] = [f for f in outline["features"] if f["properties"]["pcode"] == "SL04"]
+        assert len(outline["features"]) == 1
+        path = tmp_path / "outline.geojson"
+        path.write_text(json.dumps(outline))
+        monkeypatch.setattr(fields, "OUTLINE", path)
+
+    return cut

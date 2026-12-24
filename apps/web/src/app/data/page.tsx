@@ -5,8 +5,9 @@ import TextPage from "@/components/TextPage";
 import { withBase } from "@/lib/base-path";
 import { CITATION } from "@/lib/citation";
 import { CC_BY_IGO, downloads, ODBL, size, sizeOf } from "@/lib/downloads";
+import { periodName } from "@/lib/i18n";
 import { IMAGERY_HOME, IMAGERY_LICENCE, IMAGERY_YEAR } from "@/lib/imagery";
-import { bundledManifest, cdnUrl } from "@/lib/manifest";
+import { bundledManifest, cdnUrl, getLayer, readyLayers, type Layer } from "@/lib/manifest";
 import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
 
@@ -27,8 +28,31 @@ interface Source {
 }
 
 const link = (l: { name: string; url: string }) => <a href={l.url}>{l.name}</a>;
+const CC_BY_NC_SA = {
+  name: "CC BY-NC-SA 4.0",
+  url: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+};
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
 
+/** Copernicus asks for the years of its data: from 2017, the first of the years
+ *  that a month is compared with, to the year of the month on the map. */
+function VegetationCredit() {
+  const year = getLayer(bundledManifest, "vegetation-anomaly")?.period?.slice(0, 4);
+  const landsat = "Landsat data courtesy of the U.S. Geological Survey";
+  return year ? (
+    <>
+      “Contains modified Copernicus Sentinel data 2017-{year}, and {landsat}”
+    </>
+  ) : (
+    <>
+      “Contains modified Copernicus Sentinel data”, with the years from 2017 to the one shown, and
+      “{landsat}”
+    </>
+  );
+}
+
+// Once a source is in use, its row moves from PLANNED to IN_USE, with the
+// credit it asks for.
 const IN_USE: Source[] = [
   {
     name: "OCHA COD-AB",
@@ -53,8 +77,25 @@ const IN_USE: Source[] = [
     url: IMAGERY_HOME,
     use: `The satellite pictures behind the map, by EOX from Copernicus Sentinel-2 data of ${IMAGERY_YEAR}. They come from EOX when you choose them, and are not among the files here.`,
     licence: (
-      <>{link({ name: "CC BY-NC-SA 4.0", url: IMAGERY_LICENCE })}. Not for commercial use</>
+      <>{link({ ...CC_BY_NC_SA, url: IMAGERY_LICENCE })}. Not for commercial use</>
     ),
+  },
+  {
+    name: "Digital Earth Africa, NDVI Anomaly",
+    url: "https://docs.digitalearthafrica.org/en/latest/data_specs/NDVI_Anomaly_specs.html",
+    use: (
+      <>
+        Vegetation health. Rivers are left out of it with the Water Observations from Space of the
+        same source. Credit Digital Earth Africa, and add <VegetationCredit />.
+      </>
+    ),
+    licence: link(CC_BY),
+  },
+  {
+    name: "FABDEM V1-2",
+    url: "https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn",
+    use: "Low ground. Credit Hawker et al. (2022) and the University of Bristol, and add “Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved”.",
+    licence: <>{link(CC_BY_NC_SA)}. Not for commercial use, and nor is the layer made from it</>,
   },
 ];
 
@@ -66,9 +107,9 @@ const PLANNED: Source[] = [
     licence: link(CC_BY),
   },
   {
-    name: "Copernicus Sentinel-1 and Sentinel-2",
+    name: "Copernicus Sentinel-1",
     url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
-    use: "Flood frequency in the rains, and vegetation health",
+    use: "Flood frequency in the rains",
     licence: "Free and open. Credit “Contains modified Copernicus Sentinel data” with the year",
   },
   {
@@ -76,12 +117,6 @@ const PLANNED: Source[] = [
     url: "https://www.worldpop.org/faq/",
     use: "People in the flood zone",
     licence: <>{link(CC_BY)}, but ODbL for its files that are made from OpenStreetMap</>,
-  },
-  {
-    name: "FABDEM",
-    url: "https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn",
-    use: "Low ground",
-    licence: "Not for commercial use, so the layer made from it cannot be CC BY either",
   },
 ];
 
@@ -111,6 +146,49 @@ function Sources({ of, label }: { of: Source[]; label: string }) {
     </div>
   );
 }
+
+/** A layer that is on the map. Not every one has a file here, and one that has
+ *  none has to say where its numbers are. */
+function OnTheMap({ layer: l }: { layer: Layer }) {
+  const methods = `/methods/${l.methods}`;
+  return (
+    <section>
+      <h3>{l.title.en}</h3>
+      <p>
+        {l.blurb.en}
+        {l.period && <> The map shows {periodName(l.period, "en")}.</>}
+        {l.commercialUse === false && (
+          <> It is {link(CC_BY_NC_SA)}: not for commercial use, and not in maps on other sites.</>
+        )}
+      </p>
+      {l.downloads?.length ? (
+        <>
+          <ul>
+            {l.downloads.map((f) => (
+              <li key={f.url}>
+                <a href={cdnUrl(bundledManifest, f.url)!}>{f.format}</a>, {size(f.bytes)},{" "}
+                {f.licence}. SHA-256 <code>{f.sha256}</code>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <Link href={methods}>How it was made</Link>.
+          </p>
+        </>
+      ) : (
+        <p>
+          There is no file of it here: what the map has is a picture. The numbers it was made from
+          can be had from the source that is named on{" "}
+          <Link href={methods}>the page about how it was made</Link>.
+        </p>
+      )}
+      {l.citation && <p>Cite as: {l.citation}</p>}
+    </section>
+  );
+}
+
+const listed = (layers: Layer[]) =>
+  new Intl.ListFormat("en-GB").format(layers.map((l) => l.title.en));
 
 /** What Google's Dataset Search reads. */
 function structuredData(): string {
@@ -144,7 +222,8 @@ function structuredData(): string {
 }
 
 export default function Data() {
-  const published = bundledManifest.layers.filter((l) => l.status === "ready" && l.downloads?.length);
+  const ready = readyLayers(bundledManifest);
+  const pending = bundledManifest.layers.filter((l) => l.status === "pending");
   return (
     <TextPage section="/data">
       <script
@@ -153,8 +232,8 @@ export default function Data() {
       />
       <h1>Download the data</h1>
       <p className="lede">
-        What the map is drawn from, as files. CSV opens in a spreadsheet and GeoJSON in QGIS. All of
-        it is free to use, for business as well, if you give the credit it asks for.
+        What the map is drawn from, as files. CSV opens in a spreadsheet and GeoJSON in QGIS. Every
+        file here is free to use, for business as well, if you give the credit it asks for.
       </p>
 
       <h2>Files</h2>
@@ -176,28 +255,18 @@ export default function Data() {
       </ul>
 
       <h2>The layers from satellites</h2>
-      {published.length > 0 ? (
-        published.map((l) => (
-          <section key={l.id}>
-            <h3>{l.title.en}</h3>
-            <ul>
-              {l.downloads!.map((f) => (
-                <li key={f.url}>
-                  <a href={cdnUrl(bundledManifest, f.url)!}>{f.format}</a>, {size(f.bytes)},{" "}
-                  {f.licence}. SHA-256 <code>{f.sha256}</code>
-                </li>
-              ))}
-            </ul>
-            <p>
-              <Link href={`/methods/${l.methods}`}>How it was made</Link>
-              {l.citation && <>. Cite as: {l.citation}</>}
-            </p>
-          </section>
-        ))
-      ) : (
+      {ready.length === 0 && (
         <p>
-          None is published yet, so there is nothing to download. Each will have its files here,
-          with its licence and its citation. <Link href="/methods">How they are being made</Link>.
+          None is published yet. Each will be here once it is, with how to cite it and where to get
+          its numbers.
+        </p>
+      )}
+      {ready.map((l) => (
+        <OnTheMap key={l.id} layer={l} />
+      ))}
+      {pending.length > 0 && (
+        <p>
+          Not built yet: {listed(pending)}. <Link href="/methods">How they are being made</Link>.
         </p>
       )}
 
@@ -217,8 +286,9 @@ export default function Data() {
       <h3>For the layers that are not built yet</h3>
       <Sources of={PLANNED} label="Sources for the layers that are not built yet" />
       <p>
-        Data this project makes itself will be {link(CC_BY)}, except where a source does not allow
-        it. The code is <a href={`${REPO}/blob/main/LICENSE`}>MIT</a>. The full text is in{" "}
+        Data this project makes itself is {link(CC_BY)}, except where a source does not allow it, as
+        with low ground.
+        The code is <a href={`${REPO}/blob/main/LICENSE`}>MIT</a>. The full text is in{" "}
         <a href={`${REPO}/blob/main/LICENSE-DATA`}>LICENSE-DATA</a>.
       </p>
 

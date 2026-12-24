@@ -50,11 +50,28 @@ export interface Layer {
   unit: string;
   domain?: [number, number];
   palette?: string;
+  /** The legend in words: what each end of the ramp means, and what it means
+   *  where the layer has no colour. `middle` is there when the ramp has two
+   *  arms, for the pale colour between them. `unknown` is there when no colour
+   *  is "nobody can say": a few words for the lines that the map then has in
+   *  the gaps. */
+  legend?: {
+    low: Localised;
+    middle?: Localised;
+    high: Localised;
+    blank: Localised;
+    unknown?: Localised;
+  };
+  /** The month, the year or the years the layer shows: "2026-11", "2021" or
+   *  "2010-2014". Not the day it was made, which is `updated`. */
+  period?: string;
   updated: string | null;
   /** `pending` layers are marked as not built yet, with a live methods link.
    *  The site is honest about what isn't built instead of hiding it. */
   status: "ready" | "pending" | "retired";
   citation: string | null;
+  /** False when what it is made from may not be used commercially. */
+  commercialUse?: false;
   downloads?: LayerDownload[];
 }
 
@@ -113,6 +130,26 @@ export interface ResolvedManifest {
 /** The copy committed to the repo. Always present, so a fresh clone with no
  *  cloud account still renders, and a CDN outage degrades instead of blanking. */
 export const bundledManifest = manifestJson as unknown as Manifest;
+
+/**
+ * Which of two manifests to go by: the one in use, or the one that was fetched.
+ *
+ * The page comes with the manifest of its own build. What /api/manifest answers
+ * can be from an earlier one: out of the browser's cache, or from a service
+ * worker that hands out what it saved at the last visit. The files of the layers
+ * keep their names from one build to the next, so an older manifest puts the
+ * name of an old month over the tiles of a new one. It is therefore refused, and
+ * so is one with no date against one with a date: that is from before there were
+ * any layers. With no date on the one in use, there is nothing to go by.
+ *
+ * When the two are the same, this is the one in use, the object itself. The map
+ * takes any other to be news, and draws its layers again.
+ */
+export function newerOf(inUse: ResolvedManifest, fetched: ResolvedManifest): ResolvedManifest {
+  const [mine, theirs] = [inUse.manifest.generated, fetched.manifest.generated];
+  if (mine && !(theirs && Date.parse(theirs) >= Date.parse(mine))) return inUse;
+  return JSON.stringify(fetched) === JSON.stringify(inUse) ? inUse : fetched;
+}
 
 /**
  * The checks the *interface* needs in order to render safely. Deliberately

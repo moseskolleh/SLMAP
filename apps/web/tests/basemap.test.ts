@@ -15,6 +15,7 @@ import {
   IMAGERY,
   INK,
   inkOn,
+  LAST_OF_LAND,
   MAIN_TOWNS,
 } from "@/lib/basemap";
 import { bundledManifest, type Manifest } from "@/lib/manifest";
@@ -45,10 +46,21 @@ describe.each(["light", "dark"] as const)("the %s colours", (theme) => {
     expect(contrast(ink.land, ink.water)).toBeGreaterThan(1.3);
   });
 
-  it("are the page's too, where there is nothing to show", () => {
+  it("are the page's too, where there is nothing to show, and in the legend", () => {
     const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
-    const grounds = [...css.matchAll(/--ground:\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
-    expect(grounds[theme === "light" ? 0 : 1]).toBe(ink.ground);
+    const inCss = (name: string) =>
+      [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
+    expect(inCss("ground")[theme === "light" ? 0 : 1]).toBe(ink.ground);
+    expect(inCss("land")[theme === "light" ? 0 : 1]).toBe(ink.land);
+    expect(inCss("unknown")[theme === "light" ? 0 : 1]).toBe(GROUND[theme].unknown);
+  });
+
+  it("have lines that can be seen where a layer cannot say", () => {
+    // By their lightness, as they are all that tells a gap from a usual month,
+    // on a grey print and to a reader who is colour-blind too.
+    const { unknown, homes } = GROUND[theme];
+    expect(contrast(unknown, ink.land)).toBeGreaterThan(3);
+    expect(contrast(unknown, homes)).toBeGreaterThan(2.8);
   });
 });
 
@@ -61,6 +73,13 @@ describe.each(styles)("the %s style", (_, style) => {
     expect(style.glyphs).toBeUndefined();
     expect(style.sprite).toBeUndefined();
     expect(Object.keys(style.sources)).toEqual([BASEMAP]);
+  });
+
+  it("has the water, the roads and the names after the last of the land", () => {
+    // MapView puts the grey for "nobody can say" between the two.
+    const end = ids.indexOf(LAST_OF_LAND) + 1;
+    expect(ids.slice(0, end)).toEqual(["background", "earth", "reserves", "wetland", "homes", "grounds"]);
+    expect(ids.slice(end)).toEqual(expect.arrayContaining(["water", "roads_highway", "towns"]));
   });
 
   it("gives the main towns their room first", () => {

@@ -22,6 +22,28 @@ FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
 
 # --- Flood frequency (see docs/methods/flood-frequency.md) ----------------
 FLOOD_START = "2015-01-01"
+# The four WOFS_ numbers are for flood/frequency.py, which counts Digital Earth
+# Africa's water record, from Landsat. The S1_ ones further down are for the
+# radar path, flood/wofs.py.
+#
+# Clear views since FLOOD_START below which a pixel has no value, NOT zero. One
+# mistaken view, a cloud's shadow taken for water, is then worth 2% at most.
+# It costs next to nothing: 11.9% of the country has no clear view at all,
+# because Digital Earth Africa leaves out steep ground, 0.4% has one to 49, and
+# the middle one of the rest has 168.
+WOFS_MIN_CLEAR_VIEWS = 50
+# A pixel that was water in this share of its clear views or more is a river, a
+# lake or the estuary, and is masked. A fraction, like EXPOSURE_THRESHOLD; the
+# layer's own numbers are percent. Between ground that is mostly dry and ground
+# that is mostly water, shares of about 48% to 65% are the rarest, so the line is
+# drawn there. Masking from 60% instead would add 57 square kilometres to the 940
+# that were wet in 5% of the views or more.
+WOFS_PERMANENT_WATER = 0.50
+# Pixels of the layer, metres: the size of the source's.
+WOFS_PIXEL_M = 30
+# Bump by hand when flood/frequency.py comes to give other numbers for the same
+# data and the same settings.
+WOFS_ALGORITHM_VERSION = 1
 # Below this many valid observations a pixel is no-data, NOT zero. A valid
 # observation is one Sentinel-1 pass that has data over the pixel, is off the
 # swath's noisy edges (S1_EDGE_*), AND sees the ground from its viewing
@@ -39,26 +61,59 @@ S1_WATER_THRESHOLD_DB = -16.0
 # Sentinel-1 ARD framework, Mullissa et al. (2021), Remote Sensing 13(10):1954.
 S1_EDGE_MIN_ANGLE = 30.63993
 S1_EDGE_MAX_ANGLE = 45.23993
-# Frequency above which a pixel counts as "flood zone" for exposure.
+# Frequency above which a pixel counts as "flood zone" for exposure. A fraction,
+# as flood/wofs.py writes it. The band of flood/frequency.py is percent.
 EXPOSURE_THRESHOLD = 0.20
 # Publish sensitivity at these alternates so readers can weigh the headline.
 EXPOSURE_SENSITIVITY = (0.10, 0.30)
 
 # --- Terrain (see docs/methods/terrain-susceptibility.md) -----------------
 # Flow-accumulation cells required to call a cell a drainage channel.
-# HAND output is highly sensitive to this. Do not change it silently.
+# HAND output is highly sensitive to this. Do not change it silently: the
+# methods page has a table of what other values give, HAND_SENSITIVITY, and
+# `terrain/hand.py --sensitivity` prints it.
 HAND_ACCUMULATION_THRESHOLD = 1000
+HAND_SENSITIVITY = (100, 300, 3000, 10_000)
+# Something that crosses a stream and is no longer than this along it, in cells
+# of 30 m, is a bridge, a road or trees that FABDEM left in, and is cut
+# through. Anything longer is taken for ground.
+HAND_BRIDGE_CELLS = 15
+# Ground that is higher than this above its stream, metres, has no colour. It
+# is also the top of the layer's legend in data/manifest.json, and hand.py
+# stops when the two are not the same.
+HAND_MAX_M = 25
+# Heights are rounded to this, metres. FABDEM is off by more than that nearly
+# everywhere, so nothing is lost, and the tiles are an eighth smaller.
+HAND_STEP_M = 0.5
+# Bump by hand when terrain/ comes to give other numbers for the same settings.
+HAND_ALGORITHM_VERSION = 1
 
 # --- Vegetation (see docs/methods/vegetation-anomaly.md) ------------------
-NDVI_BASELINE_YEARS = (2019, 2024)
-NDVI_MIN_BASELINE_OBS = 3
-# Cloud Score+ cs_cdf at or above this is a clear Sentinel-2 pixel.
-NDVI_CLOUD_SCORE_MIN = 0.6
-# Floor on the baseline standard deviation used as the z-score divisor, so a
-# zero spread does not divide by zero. It does not stop a thin baseline from
-# producing a large z-score — that is what n_baseline is published for.
-NDVI_SD_FLOOR = 0.01
-DEKADS_PER_YEAR = 36
+# The month shown is set against the same month in the years from this one on.
+# It is the first that Digital Earth Africa has.
+NDVI_FIRST_YEAR = 2017
+# Earlier years that a pixel needs with NDVI_MIN_CLEAR_VIEWS in that month. One
+# bad year, or one missed cloud, moves the middle of five by much less than it
+# would their average. It is a compromise: with six, 80% of the country could be
+# judged in November 2026 and not 89%.
+NDVI_MIN_EARLIER_YEARS = 5
+# Clear views of a pixel within the month, in the year shown and in every year
+# that it is set against. With one, a single thin cloud that was missed is the
+# whole month.
+NDVI_MIN_CLEAR_VIEWS = 2
+# A pixel that Landsat has found under water in this share of its clear views
+# or more is a river or the estuary, and has no greenness to compare.
+NDVI_MAX_WATER_FREQUENCY = 0.50
+# The share of the country that must have a value for a month to be shown. In
+# the rains hardly any of it does, and the last month that did stays up. That
+# can be for half a year, so it should not be one with a third of it blank.
+NDVI_MIN_MONTH_COVER = 0.75
+# Pixels of the layer, metres: three of the source's by three. At 30 m the
+# tiles would be ten times as many bytes, and what they add is speckle.
+NDVI_PIXEL_M = 90
+# Bump by hand when vegetation/anomaly.py comes to give other numbers for the
+# same data and the same settings. The site then makes the layer again.
+NDVI_ALGORITHM_VERSION = 2
 
 # --- Output ---------------------------------------------------------------
 SCHEMA_VERSION = 1
@@ -137,6 +192,10 @@ STAGING_LIFECYCLE_DAYS = 14
 # The watchdog alerts when the live flood layer was last updated longer ago
 # than this. ROADMAP 10.1.
 STALE_AFTER_DAYS = 45
+# For a layer whose source has a new month every month: site_layers.py says so
+# in a warning when the newest one ended longer ago than this. A month that is
+# only late is not meant: August 2026 came 42 days after it ended.
+NEWEST_MONTH_MAX_AGE_DAYS = 60
 # Lowest zoom raster tiles are rendered at: MapView's minZoom, below which the
 # map never asks. test_config_contract.py holds the two together.
 TILE_MIN_ZOOM = 6

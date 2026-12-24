@@ -44,17 +44,13 @@ What a static site gives up, against the server deployment:
 | | Server (Vercel) | Static (GitHub Pages) |
 |---|---|---|
 | `/api/manifest` | re-fetches the published manifest hourly | fetched once, at build time |
-| New data from the pipeline | reaches readers within the hour | needs a rebuild: run the Pages workflow |
+| New data from the pipeline | reaches readers within the hour | needs a rebuild, which the Pages workflow does by itself twice a month |
 | Link cards | one for the front page and one for each district, made at build time; `/api/og` draws one for any place on request | the same ones made at build time; no `/api/og` |
 | Cache headers | set by `next.config.mjs` and the routes | whatever GitHub Pages sends |
 | Everything else: the map, district and methods pages, downloads, embed, offline use | the same | the same |
 
-The background map is served with the site: see [below](#the-background-map).
-
-None of that costs anything today: no data layer has shipped, and the CDN in
-`data/manifest.json` is still the placeholder. It starts to matter when the
-pipeline publishes on a schedule (ROADMAP 6.3): the publishing job must then
-dispatch the Pages workflow, or readers keep the manifest from the last build.
+The [background map](#the-background-map) and the [data layers](#the-data-layers)
+are served with the site.
 
 Two things the static build does that the server one does not need to:
 
@@ -89,6 +85,66 @@ zoom 15. The Pages workflow makes it before every build, with
   without an ETag it works, and is not kept for offline use.
 - **Once there is a bucket** (ROADMAP 2.2), `cut_basemap.py` without `--out` writes
   the file where `publish.py` looks for it.
+
+## The data layers
+
+There is no bucket yet (ROADMAP 2.2). Until there is, the layers are made by the
+Pages workflow and go out with the site, under `/layers/`.
+`pipeline/site_layers.py` does it, before every build:
+
+- **When nothing has changed, nothing is made.** The site keeps a list,
+  `/layers/index.json`, with a digest of all that each layer was made from. If
+  that is still what it would be made from today, the copy on the site is taken
+  along. A push that has nothing to do with a layer costs a download.
+- **A new month.** The workflow runs by itself on the 8th and on the 22nd. Digital
+  Earth Africa usually has the last month out on the 5th, and now and then some
+  weeks later. A month that comes late, or is made again, counts as a change too:
+  the vegetation is then worked out anew, which takes six minutes or more, and shows
+  the newest month that can be shown.
+- **A changed setting**, in `config.py` or in the layer's legend, makes the layer
+  again at the next push. So does a new outline of the country, in
+  `data/sle-adm1.geojson`. Low ground takes eight minutes or more.
+- **When the source cannot be reached**, the copy on the site stays up, if it was
+  made with the settings of today. If not, it goes: the methods page that goes out
+  with it would give another number than the one it was made with. With no copy the
+  layer is marked "Not built yet", and the run says so in a warning. The site goes
+  out either way.
+- **When the whole step breaks off**, because its ninety minutes ran out for one, the
+  workflow runs `site_layers.py --keep`. That makes nothing. It takes along the
+  layers that were finished by then, and for the others what the site has.
+- **An older copy does not pass for a newer one.** The legend names the month. The
+  manifest has the time of the run that made the site, `generated`, and a page
+  that finds an older one in the reader's browser does not take it. A page that
+  is open while the tiles are replaced asks for the manifest again.
+- **When there is no new month for long**, the run says so in a warning, sixty
+  days after the newest one ended. The source may have stopped, or moved to
+  another folder, and the map would otherwise stay where it is without a word.
+- **The checks come first.** The workflow runs the tests that hold every threshold
+  to its methods page, and those of `site_layers.py`, before it makes a layer. If
+  one fails nothing is published, and the site stays as it is.
+- **The repository does not know.** In `data/manifest.json` as committed, every
+  layer is `pending`. The workflow fills in what it has made, for that build. So
+  `npm run dev` on a laptop shows no layers, unless you make them:
+  `python pipeline/site_layers.py --site http://localhost:3000`, and do not commit
+  the change to the manifest.
+
+| | Size | From |
+|---|---|---|
+| Vegetation health, 90 m | 34 MB | 6 to 8 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. Less than 2 GB of it is on the disk at once |
+| Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
+
+With the background map that is about 350 MB of the 1 GB a Pages site may have. A
+tile is some 30 KB, and a phone's screen shows four to eight.
+
+**Low ground is not in frames.** FABDEM may not be used commercially, and `/embed`
+is meant for newspapers, whose pages are commercial. The layer says so in the
+manifest, `"commercialUse": false`, and a frame that asks for it gets the map
+without it. The code for a frame says why.
+
+**GitHub stops the schedule** after sixty days without a commit in the repository,
+and sends a mail first (ROADMAP 10.1). The site stays up, with the month it had.
+Running the workflow by hand from the Actions tab brings it up to date, and the
+button to start the schedule again is there too.
 
 ## The satellite pictures
 

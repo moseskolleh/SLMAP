@@ -9,9 +9,15 @@ import { t } from "@/lib/i18n";
 import { bundledManifest } from "@/lib/manifest";
 import { KRIO_ISSUES } from "@/lib/site";
 
+const ofLayers = bundledManifest.layers.flatMap((l) => [
+  l.title,
+  l.blurb,
+  ...Object.values(l.legend ?? {}),
+]);
+
 const phrases = [
   ...Object.values(t),
-  ...bundledManifest.layers.flatMap((l) => [l.title, l.blurb]),
+  ...ofLayers,
 ].filter((p) => p.en !== p.kri);
 
 const cell = (s: string) => s.replace(/\|/g, "\\|");
@@ -30,7 +36,7 @@ any of them yet, and the site says so to whoever switches to Krio.
   to sign in first; an account is free.
 
 **If you are putting corrections in,** change the phrases in
-\`apps/web/src/lib/i18n.ts\` and, for the last ${bundledManifest.layers.length * 2}, in \`data/manifest.json\`. Then run
+\`apps/web/src/lib/i18n.ts\` and, for the last ${ofLayers.length}, in \`data/manifest.json\`. Then run
 \`npm run krio-sheet\` in \`apps/web\`, which writes this page from them.
 
 | | English | Krio now |
