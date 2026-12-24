@@ -105,7 +105,7 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 86 | Wet in half or more | Wata de insay af ɔ mɔ |
 | 87 | In Freetown floods are reported that the satellites did not see, so the city is left blank. Other ground is too steep to judge, or was hardly ever seen. | Na Fritɔŋ, pipul dɔn tɔk bɔt flod we di satɛlayt nɔ si, so wi lɛf di siti blank. Ɔda grɔn tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm. |
 | 88 | Not known | Wi nɔ sabi |
-| 89 | “Never seen wet” does not mean that it stays dry. | “Wi nɔ ɛva si wata” nɔ min se i de dray ɔltɛm. |
+| 89 | “Never seen wet” does not mean it stays dry. | “Wi nɔ ɛva si wata” nɔ min se i de dray ɔltɛm. |
 | 90 | Low ground | Grɔn we lo |
 | 91 | How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood. | Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod. |
 | 92 | Level with the stream | I lɛvɛl wit di wata |

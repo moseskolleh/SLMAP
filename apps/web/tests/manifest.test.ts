@@ -415,7 +415,7 @@ describe("what a gap in a layer is", () => {
     expect(blank.en).toMatch(/^In Freetown floods are reported that the satellites did not see/);
     // Always in sight, so that a picture of the map has it as well.
     expect(note).toEqual({
-      en: "“Never seen wet” does not mean that it stays dry.",
+      en: "“Never seen wet” does not mean it stays dry.",
       kri: expect.any(String),
     });
   });
