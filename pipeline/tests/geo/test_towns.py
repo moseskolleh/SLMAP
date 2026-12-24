@@ -1,5 +1,7 @@
 """Which ground belongs to a town. The map of built-up ground is DLR's. What can go wrong
 here is where it is laid, what "around" means, and a file that is missing without a word."""
+import math
+
 import config as C
 import deafrica as D
 import numpy as np
@@ -149,6 +151,25 @@ def test_small_patches_go_and_small_gaps_are_filled():
     assert got.sum() == 225 + 120 * 160 - 225
 
 
+def test_a_town_is_found_by_the_ground_and_tidied():
+    """What the map uses. The ground around the hamlet passes too, but its patch is smaller
+    than the circle, and that of the village is a little larger. The edge of the town is
+    where a tenth is built on in metres of the ground here, where a pixel is not a square."""
+    built = np.zeros((200, 200), np.uint8)
+    town, village, hamlet = np.s_[90:130, 90:130], np.s_[20:27, 100:107], np.s_[20:26, 20:25]
+    for houses in (town, village, hamlet):
+        built[houses] = towns.BUILT
+    wide, tall = D.ground_size(C.CENTER[1])
+    around = towns.built_around(built, 250, wide, tall, 0.1 * towns.BUILT)
+    circle = math.pi * 250**2 / (wide * tall)
+    assert 0 < around[:60, :60].sum() < circle < around[:60, 60:].sum() < 1.05 * circle
+    got = towns.town(built, 0.1, 250)
+    assert not got[:60, :60].any()
+    assert (got[60:] == around[60:]).all() and got[60:].any()
+    assert (got[:60, 60:] == around[:60, 60:]).all()
+    assert towns.town(built, 0.1, 250, smallest=60)[23, 22]
+
+
 def test_a_town_and_a_farm(around_the_middle, tmp_path):
     """Houses on every third pixel over a kilometre are a town, with the ground between
     them. One farm is not, however solid."""
@@ -242,5 +263,7 @@ def test_every_town_has_a_name_and_a_place():
     frame = D.Frame.of(D.tiles_over())
     big = towns.named(frame, "city", "town")
     assert {"Bo", "Kenema", "Makeni"} <= {name for name, *_ in big}
-    assert "Freetown" not in {name for name, *_ in big}
+    # The city is left out by its limit. OpenStreetMap has a village inside that, Oku Town.
+    villages = {name for name, *_ in towns.named(frame, "village")}
+    assert "Oku Town" not in villages and "Regent" in villages
     assert all(0 <= row < frame.shape[0] and 0 <= column < frame.shape[1] for _, row, column in big)

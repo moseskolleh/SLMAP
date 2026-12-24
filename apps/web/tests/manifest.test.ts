@@ -413,7 +413,7 @@ describe("what a gap in a layer is", () => {
     const { blank, note, unknown } = getLayer(bundledManifest, "water-seen")!.legend!;
     expect(unknown).toEqual({ en: "Not known", kri: expect.any(String) });
     expect(blank.en).toMatch(
-      /^The satellites did not see the floods that we checked in towns, so towns and larger villages are left blank/,
+      /^The satellites did not see the floods that we checked in towns, so towns and larger villages, as they were in 2019, are left blank/,
     );
     // Always in sight, so that a picture of the map has it as well.
     expect(note).toEqual({

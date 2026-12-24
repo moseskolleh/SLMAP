@@ -12,8 +12,8 @@ public and the press, versioned and citable for research.
 > **three of the five data layers are on the map**: where water has been seen,
 > low ground, and vegetation health, month by month. None has been checked on the
 > ground in Sierra Leone, and their methods pages say so. The flood layer is not
-> built: the first record we tried
-> [does not show Freetown's floods](docs/flood-check.md). Under
+> built: [the first record we tried](docs/flood-check.md) does not show Freetown's
+> floods, and [neither does radar](docs/radar-check.md). Under
 > them is a map of the country down to its houses, the sixteen districts, a
 > search over 8,000 towns and villages, a page for each district, and the files
 > behind them to download. Provinces and districts
@@ -208,7 +208,7 @@ Verified by running it, not by reading it:
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
-| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against floods in Freetown and in six other towns and does not show them ([`docs/flood-check.md`](docs/flood-check.md)), the radar one is not built, and exposure waits for it (ROADMAP **3.7**) |
+| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against floods in Freetown and in six other towns and does not show them ([`docs/flood-check.md`](docs/flood-check.md)). Radar does not either, but does show those of open river plains, except in standing rice ([`docs/radar-check.md`](docs/radar-check.md)). What is built from it is not decided. Exposure stays blocked whatever is chosen, because neither record shows the floods of towns (ROADMAP **3.7**) |
 | Scheduled runs | ✅ the site is made again on the 8th and the 22nd of each month, with the newest vegetation that can be shown · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
 
 ### Two blockers you must not work around
@@ -223,10 +223,11 @@ computes, and the map looks completely fine. See
 [`docs/methods/admin-boundaries.md`](docs/methods/admin-boundaries.md).
 
 **`exposure/zonal.py` raises `NotImplementedError` deliberately.** It produces
-the number most likely to be quoted in a headline, and it sits on top of a flood
-layer nobody has validated. Wiring it up now would put a quotable figure behind
-an unchecked one. Do not implement it until flood frequency has been validated
-against known inundation in Kroo Bay, Susan's Bay, Culvert and Lumley.
+the number most likely to be quoted in a headline, and neither of the flood
+records that it could count from shows the floods of towns. Wiring it up now
+would put a quotable figure behind one that failed its check. Do not implement
+it until a flood layer shows the known inundation in Kroo Bay, Susan's Bay,
+Culvert and Lumley.
 
 ## A warning about the Krio
 

@@ -43,8 +43,11 @@ SQUARE = 2
 #: What a pixel of 10 m holds: built-up or not.
 BUILT = 255
 
-#: Other numbers for WOFS_TOWN_BUILT and WOFS_TOWN_REACH_M, to see what hangs on them.
-OTHERS = ((0.05, 250), (0.20, 250), (0.30, 250), (0.10, 150), (0.10, 400))
+#: Other numbers for WOFS_TOWN_BUILT and WOFS_TOWN_REACH_M, to see what hangs on them: one
+#: changed at a time. The third is the circle, in metres, that a patch may not be smaller
+#: than. On the map it is the same circle.
+OTHERS = ((0.05, 250, 250), (0.20, 250, 250), (0.30, 250, 250), (0.10, 150, 250),
+          (0.10, 400, 250), (0.10, 250, 150), (0.10, 250, 400))
 #: Metres from the point that OpenStreetMap has for a town within which it is found.
 #: Some of those points are beside the town.
 CLOSE = 1000
@@ -117,10 +120,11 @@ class Footprint:
         return town(self.built(frame, work), C.WOFS_TOWN_BUILT, C.WOFS_TOWN_REACH_M)
 
 
-def town(built, share: float, metres: float):
-    """True where `share` of the ground within `metres` is built on, in one piece."""
+def town(built, share: float, metres: float, smallest: float | None = None):
+    """True where `share` of the ground within `metres` is built on, in patches no smaller
+    than a circle of `smallest` metres, or else of `metres`."""
     wide, tall = D.ground_size(C.CENTER[1])
-    return whole(built_around(built, metres, wide, tall, share * BUILT), metres)
+    return whole(built_around(built, metres, wide, tall, share * BUILT), smallest or metres)
 
 
 def built_around(built, metres: float, wide: float, tall: float, least: float):
@@ -179,20 +183,21 @@ def km2(mask) -> float:
     return float(mask.sum()) * D.PIXEL_M**2 / 1e6
 
 
-def show_others(built, ground, frame: D.Frame, country: int) -> None:
+def show_others(built, ground, frame: D.Frame) -> None:
     """The numbers of config.py, and what else they might have been."""
     big, villages = named(frame, "city", "town"), named(frame, "village")
     houses = built[ground].sum()
-    print(f"| Built on | Within | Ground, km² | Share of the country | Of all that is built on, "
-          f"in it | Patches | Cities and towns with some of it within {CLOSE / 1000:g} km of their "
-          f"point, of {len(big)} | Villages with their point in it, of {len(villages):,} |")
+    print(f"| Built on | Within | Smallest patch, hectares | Ground, km² | Of all that is built "
+          f"on, in it | Patches | Cities and towns with some of it within {CLOSE / 1000:g} km of "
+          f"their point, of {len(big)} | Villages with their point in it, of {len(villages):,} |")
     print("|---|---|---|---|---|---|---|---|")
-    for share, metres in ((C.WOFS_TOWN_BUILT, C.WOFS_TOWN_REACH_M), *OTHERS):
-        found = town(built, share, metres) & ground
+    ours = C.WOFS_TOWN_BUILT, C.WOFS_TOWN_REACH_M, C.WOFS_TOWN_REACH_M
+    for share, metres, smallest in (ours, *OTHERS):
+        found = town(built, share, metres, smallest) & ground
         near = sum(nearest(found, row, column) <= CLOSE for _, row, column in big)
-        print(f"| {share:.0%} | {metres} m | {km2(found):,.0f} | {found.sum() / country:.1%} | "
-              f"{built[found].sum() / houses:.0%} | {len(pieces(found)):,} | {near} | "
-              f"{sum(found[r, c] for _, r, c in villages)} |")
+        print(f"| {share:.0%} | {metres} m | {math.pi * smallest**2 / 1e4:.0f} | "
+              f"{km2(found):,.0f} | {built[found].sum() / houses:.0%} | {len(pieces(found)):,} | "
+              f"{near} | {sum(found[r, c] for _, r, c in villages)} |")
 
 
 def show_found(built, found, ground, frame: D.Frame) -> None:
@@ -262,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     built = footprint.built(frame, work / footprint.fingerprint())
     land = D.land(frame)
     ground = land & ~D.inside(fields.districts(C.WOFS_LEFT_OUT), frame, all_touched=True)
-    show_others(built, ground, frame, land.sum())
+    show_others(built, ground, frame)
     found = town(built, C.WOFS_TOWN_BUILT, C.WOFS_TOWN_REACH_M) & ground
     print(f"\nWith {C.WOFS_TOWN_BUILT:.0%} and {C.WOFS_TOWN_REACH_M} m, as on the map:", end="")
     show_found(built, found, ground, frame)

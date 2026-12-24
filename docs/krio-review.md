@@ -43,7 +43,7 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 24 | How it will be made | Aw wi go mek am |
 | 25 | Not built yet | Nɔ dɔn bil yet |
 | 26 | No observation | Wi nɔ si natin |
-| 27 | A satellite passes every few days. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding. | Di satɛlayt kin pas ɛvri fyu de. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de. |
+| 27 | A satellite passes every week or two. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding. | Di satɛlayt kin pas ɛvri wan ɔ tu wik. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de. |
 | 28 | January February March April May June July August September October November December | Janwari Fɛbwari Mach Epril Me Jun Julay Ɔgɔst Sɛptɛmba Ɔktoba Novɛmba Disɛmba |
 | 29 | Where there is no colour | Usai nɔ gɛt kɔlɔ |
 | 30 | This shows what satellites have observed. It is not a forecast and not a flood model. | Dis de sho wetin satɛlayt dɔn si. I nɔ to fɔkas, ɛn i nɔ to flod mɔdel. |
@@ -103,7 +103,7 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 84 | How often this ground was water in a clear satellite picture. Floods that last hours, and floods in towns, are mostly missing. Towns are left blank. | Aw bɔku tɛm wata bin de na dis grɔn insay klia satɛlayt pikchɔ. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf di tɔŋ dɛn blank. |
 | 85 | Never seen wet | Wi nɔ ɛva si wata |
 | 86 | Wet in half or more | Wata de insay af ɔ mɔ |
-| 87 | The satellites did not see the floods that we checked in towns, so towns and larger villages are left blank. Other ground is too steep to judge, or was hardly ever seen. | Di satɛlayt nɔ si di flod dɛn we wi chɛk na tɔŋ, so wi lɛf di tɔŋ dɛn ɛn di big vilej dɛn blank. Ɔda grɔn tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm. |
+| 87 | The satellites did not see the floods that we checked in towns, so towns and larger villages, as they were in 2019, are left blank. Other blank ground is too steep to judge, or was hardly ever seen. | Di satɛlayt nɔ si di flod dɛn we wi chɛk na tɔŋ, so wi lɛf di tɔŋ dɛn ɛn di big vilej dɛn blank, lɛk aw dɛn bin de na 2019. Di ɔda grɔn we blank, i tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm. |
 | 88 | Not known | Wi nɔ sabi |
 | 89 | “Never seen wet” does not mean it stays dry. | “Wi nɔ ɛva si wata” nɔ min se i de dray ɔltɛm. |
 | 90 | Low ground | Grɔn we lo |

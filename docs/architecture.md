@@ -152,7 +152,8 @@ from day one.
 1. Basemap + admin boundaries + search. Proves the shell.
 2. Flood frequency from DE Africa WOfS. The headline layer, and mostly precomputed upstream.
    It turned out not to show floods in towns, and is on the map as "Where water has been
-   seen". Radar comes next ([`flood-check.md`](flood-check.md)).
+   seen" ([`flood-check.md`](flood-check.md)). Radar does not show them either, but does show
+   those of open river plains, except in standing rice ([`radar-check.md`](radar-check.md)).
 3. Before/after slider. The single most journalist-usable feature here.
 4. Population exposure. Turns a pretty map into a number someone can quote.
 5. Vegetation anomaly. Built before its turn: Digital Earth Africa has the greenness of every month.

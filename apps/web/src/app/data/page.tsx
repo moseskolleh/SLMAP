@@ -274,7 +274,7 @@ export default function Data() {
       ))}
       {pending.length > 0 && (
         <p>
-          Not built yet: {listed(pending)}. <Link href="/methods">How they are being made</Link>.
+          Not built yet: {listed(pending)}. <Link href="/methods">How they would be made</Link>.
         </p>
       )}
 

@@ -231,9 +231,13 @@ def test_where_water_has_been_seen_does_not_call_itself_a_flood_map():
     shown = [layer["id"], layer["title"], layer["unit"],
              *(layer["legend"][k] for k in ("low", "high", "note", "unknown"))]
     assert "flood" not in json.dumps(shown).lower()
-    # And both say that the towns are blank, in each language.
-    for words in (layer["blurb"], layer["legend"]["blank"]):
-        assert "towns" in words["en"] and "tɔŋ" in words["kri"]
+    # And both say that the towns are blank, in each language. The word alone would prove
+    # nothing: they also name the towns whose floods are missing.
+    blurb, blank = layer["blurb"], layer["legend"]["blank"]
+    assert "Towns are left blank" in blurb["en"]
+    assert re.search(r"\btowns and larger villages\b[^.]*\bare left blank", blank["en"])
+    for words in (blurb, blank):
+        assert "lɛf di tɔŋ dɛn" in words["kri"]
 
 
 def test_the_top_of_its_legend_is_the_line_for_permanent_water():

@@ -84,7 +84,7 @@ export default function About() {
             {ready.length === 0
               ? "None of the layers from satellites is published yet."
               : "Not all of the layers from satellites are published yet."}{" "}
-            These are being built:
+            These are not built yet:
           </p>
           <ul>
             {pending.map((l) => (

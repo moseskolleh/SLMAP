@@ -185,6 +185,21 @@ def test_the_layer_does_not_use_an_old_copy_of_a_year(store, tmp_path, monkeypat
     assert folders[0] == folders[1] != folders[2]
 
 
+def test_the_layer_does_not_use_an_old_copy_of_the_towns(store, tmp_path):
+    """The same goes for the map of the towns, if DLR makes that again."""
+    year(store, 2015)
+    folders = []
+
+    class Noted(FakeFootprint):
+        def over(self, frame, work):
+            folders.append(work)
+            return super().over(frame, work)
+
+    for name in ("2019", "2019", "made again"):
+        F.plan(store, Noted(name=name)).build(tmp_path)
+    assert folders[0] == folders[1] != folders[2]
+
+
 def test_the_legend_has_to_end_where_the_layer_does(store, tmp_path, monkeypatch):
     year(store, 2015)
     monkeypatch.setattr(C, "WOFS_PERMANENT_WATER", 0.6)

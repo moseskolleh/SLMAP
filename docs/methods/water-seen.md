@@ -56,7 +56,7 @@ and its infrared. We add up and divide, and change none of it.
 | A pixel has no value with | **fewer than 50 clear views** | `WOFS_MIN_CLEAR_VIEWS` |
 | It is a river, a lake or the estuary when it was water in | **50% of its clear views** or more | `WOFS_PERMANENT_WATER` |
 | Left blank whatever the record says | **Western Area Urban** | `WOFS_LEFT_OUT` |
-| Elsewhere a pixel is in a town, and blank unless it is a river, when houses stand on | **10% of the ground** around it | `WOFS_TOWN_BUILT` |
+| Elsewhere a pixel is in a town, and blank unless it is a river, when the footprint of 2019 has as built on | **10% of the ground** around it | `WOFS_TOWN_BUILT` |
 | and around it means | **within 250 m of it** | `WOFS_TOWN_REACH_M` |
 | Size of a pixel on the map | **30 m** | `WOFS_PIXEL_M` |
 | A pixel, at any zoom, has a colour when what is under it has values for | **50% of its footprint** | `OVERVIEW_MIN_VALID_FRACTION` |
@@ -94,7 +94,7 @@ The pictures do not have their floods either. We looked for 16 that were reporte
 2026, in Makeni, Waterloo, Regent, Bo, Kailahun and Koidu. For 15 of them no picture shows the
 flooded ground on that day or the four days after: there was no picture, or there was cloud
 over the place. For the last one, in Makeni, the picture of that day is clear over the middle
-of the town and has no water. The dates and the sources are in
+of the town and has next to no water, 2 pixels of 821. The dates and the sources are in
 [docs/flood-check.md](../flood-check.md). Water between houses can also be narrower than a
 pixel.
 
@@ -104,36 +104,42 @@ of Bo it was 96%, in Kenema 93%, and in Makeni 81%. (`pipeline/flood/check_place
 these, in the source's own pixels.)
 
 A town is more than its roofs. The swamp between two quarters is not built on, and is the
-first to flood. So a pixel counts as town when houses stand on a tenth of the ground within
-250 m of it. A patch smaller than that circle, which is 20 hectares, does not count, and a gap
-smaller than it is filled. That makes 726 patches, of 669 km² in all.
+first to flood. So a pixel counts as town when the footprint has a tenth of the ground within
+250 m of it as built on. It takes in yards and lanes: by Google's Open Buildings, the roofs
+cover less than a third of that. A patch smaller than the circle, which is 20 hectares, does not
+count, and a gap smaller than it is filled. That makes 726 patches, of 669 km² in all.
 
 OpenStreetMap has 68 cities and towns outside Freetown. All of them have some of this ground
 within a kilometre of their point on the map. For 65 the point itself is in it, and at
 Kailahun, Yengema and Bo Waterside it is up to 450 m away. Of the 1,534 villages, 333 have
-their point in it. Half of the patches have no city, town or village in OpenStreetMap: 279 have
-only a hamlet, and 85 have no name.
+their point in it. In half of the patches there is no point of a city, town or village: 279 have
+only a hamlet's, and 85 have none.
 
-How much hangs on the two numbers can be seen from others. `python3 pipeline/towns.py` prints
-this table, and the counts above:
+How much hangs on the numbers can be seen from others. Each row changes one of them.
+`python3 pipeline/towns.py` prints this table, and the counts above:
 
-| Built on | Within | Ground, km² | Share of the country | Of all that is built on, in it | Patches | Cities and towns with some of it within 1 km, of 68 | Villages with their point in it, of 1,534 |
+| Built on | Within | Smallest patch, hectares | Ground, km² | Of all that is built on, in it | Patches | Cities and towns with some of it within 1 km, of 68 | Villages with their point in it, of 1,534 |
 |---|---|---|---|---|---|---|---|
-| **10%** | **250 m** | 669 | 0.9% | 63% | 726 | 68 | 333 |
-| 5% | 250 m | 1,205 | 1.7% | 75% | 2,028 | 68 | 634 |
-| 20% | 250 m | 389 | 0.5% | 50% | 253 | 65 | 145 |
-| 30% | 250 m | 274 | 0.4% | 42% | 151 | 59 | 74 |
-| 10% | 150 m | 819 | 1.1% | 76% | 2,846 | 68 | 716 |
-| 10% | 400 m | 584 | 0.8% | 54% | 231 | 66 | 142 |
+| **10%** | **250 m** | **20** | 669 | 63% | 726 | 68 | 333 |
+| 5% | 250 m | 20 | 1,205 | 75% | 2,028 | 68 | 634 |
+| 20% | 250 m | 20 | 389 | 50% | 253 | 65 | 145 |
+| 30% | 250 m | 20 | 274 | 42% | 151 | 59 | 74 |
+| 10% | 150 m | 20 | 576 | 61% | 567 | 68 | 286 |
+| 10% | 400 m | 20 | 677 | 59% | 516 | 68 | 257 |
+| 10% | 250 m | 7 | 812 | 71% | 1,859 | 68 | 548 |
+| 10% | 250 m | 50 | 521 | 53% | 196 | 64 | 125 |
 
 We drew the edge for 10%, 15% and 20% on satellite pictures of twelve towns. At 15% and 20%
 streets at the edges were left outside, and at 10% most of them were in. A lower share takes in
 more houses still, but at 5% the blank ground is nearly twice as large, and nine tenths of what
-is added are not built on. A second map of built-up ground, ESA WorldCover of 2021, gives
+is added are not built on. How far round a pixel we look matters less. The smallest patch
+matters as much for the villages as the share does: with 7 hectares 548 of them would be
+blank, and with 50 only 125. A second map of built-up ground, ESA WorldCover of 2021, gives
 nearly the same towns by the same rule: 677 km², of which 613 are in ours too.
 
 **What it costs.** Blank ground hides what was seen there too. Of what was taken out, 4.8 km²
-had been water in 5% of its clear views or more. Half of that is at Waterloo, by the creek.
+had been water in 5% of its clear views or more. Half of that is in the one strip of houses
+that runs from Jui and Hastings past Waterloo to Newton, most of it along the creeks.
 
 **Most villages still have a colour.** They are too small for this. 1,201 of the 1,534 are not
 in it, nor are 19 in 20 of the hamlets, nor is 37% of the ground that was built on in 2019
@@ -148,7 +154,7 @@ outside Freetown. "Never seen wet" means no more there than it did in the towns.
   nine floods counted once for each place. For none of them can the record say whether there
   was water.
 - **Against floods in six other towns.** It is the same there, for 16 reported floods. The one
-  time that the middle of a town was in clear view, the record has no water.
+  time that the middle of a town was in clear view, the record has 2 wet pixels of 821.
 - **Against a place where water is known to come and go.** At Gbondapi, on the plain of the
   lower Waanje, the pixels that come and go were wet in 45 to 64% of the clear views from
   August to November, and in 1 or 2% from January to June. That is how such a plain should
@@ -180,7 +186,7 @@ water more often than it makes it up.
 - **A percent or two is nothing.** It can be one or two pictures in which a cloud's shadow
   was taken for water.
 - **The towns are those of 2019.** Houses built since then can stand on ground that still has
-  a colour.
+  a colour, and round Waterloo and inland of Tokeh whole quarters do.
 - **It is not a depth, and not a forecast.** It says nothing about how deep the water was,
   or where it will be next year.
 - **It mixes eleven years.** New land made in a bay, or a new dam, reads as ground that is

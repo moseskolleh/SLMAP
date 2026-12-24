@@ -12,8 +12,9 @@ pip install -r pipeline/requirements.txt
 | `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
 | `flood/water_seen.py` | how often each spot was water in a clear picture, from Digital Earth Africa | **works**, needs numpy and rasterio. It is not the flood layer: see [`docs/flood-check.md`](../docs/flood-check.md) |
 | `flood/check_places.py` | what that record shows at four places in Freetown that are known to flood, and after floods in six other towns | **works**, needs matplotlib too |
-| `towns.py` | where the towns and larger villages are, from DLR's World Settlement Footprint. That record is left blank there | **works**, needs numpy and rasterio |
-| `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
+| `flood/check_radar.py` | what radar shows at those places and on four river plains, by the rule of `wofs.py` on Digital Earth Africa's pictures: see [`docs/radar-check.md`](../docs/radar-check.md) | **works**, needs matplotlib too |
+| `towns.py` | where the towns and larger villages are, from DLR's World Settlement Footprint. The water record is left blank there | **works**, needs numpy and rasterio |
+| `flood/wofs.py` | Sentinel-1 water frequency | drafted, never run. Its rule has been checked, and what is done with it is not decided |
 | `vegetation/anomaly.py` | is it greener or browner than in the same month of recent years, from Digital Earth Africa | **works**, needs numpy and rasterio |
 | `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |
 | `site_layers.py` | makes those three and puts them on the site, in the Pages workflow | **works** |
@@ -24,9 +25,9 @@ pip install -r pipeline/requirements.txt
 | `publish.py` | uploads pipeline/out/ to R2, writes + publishes the manifest | **works** |
 
 `exposure/zonal.py` raises `NotImplementedError` on purpose. It produces the
-number most likely to be quoted in a headline, and it sits on top of a flood
-layer that has not been validated yet. Wiring it now would put a quotable figure
-behind an unchecked one.
+number most likely to be quoted in a headline, and neither of the flood records
+that it could count from shows the floods of towns. Wiring it now would put a
+quotable figure behind one that failed its check.
 
 ## Earth Engine
 

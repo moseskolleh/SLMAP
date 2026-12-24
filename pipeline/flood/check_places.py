@@ -32,7 +32,7 @@ zero than the tables do. The table "drawn" says by how much.
 
 The first run downloads about 1.5 GB into pipeline/work and then reads some
 three thousand pictures, a corner of each, which takes about half an hour.
-After that it is about six minutes. It needs 3 GB of memory. --figures needs
+After that it is about seven minutes. It needs 3 GB of memory. --figures needs
 matplotlib, which the pipeline itself does not: pip install matplotlib.
 """
 from __future__ import annotations
@@ -143,6 +143,8 @@ class Town:
     #: is left out.
     landsat: tuple[str, ...]
     floods: tuple[str, ...]
+    #: Those whose report does not say on which day it flooded. This is the day of the report.
+    posted: tuple[str, ...] = ()
 
 
 #: The towns outside Freetown for which we found a flood with a day, since 2018.
@@ -153,7 +155,7 @@ TOWNS = (
                                            "2026-09-01")),
     # Waterloo
     Town("n2132436578", 3000, ("202/054",), ("2022-08-17", "2023-07-29", "2024-07-17",
-                                          "2026-06-23")),
+                                          "2026-06-23"), posted=("2022-08-17",)),
     # Regent
     Town("n384359233", 1000, ("202/054",), ("2022-08-28", "2023-07-14", "2024-07-01",
                                          "2025-07-31")),
