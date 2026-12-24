@@ -33,7 +33,7 @@ built yet instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
-| Data layers | GitHub Actions, when their source or their settings have changed | Six minutes or more for the vegetation, eight or more for low ground. Their sources are open files, read without an account |
+| Data layers | GitHub Actions, when their source or their settings have changed | Six minutes or more for the vegetation, seven for the water record, eight for low ground. Their sources are open files, read without an account |
 | Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |
@@ -104,7 +104,7 @@ a reader's ten megabytes a layer may take from the map itself.
 
 In two halves, which know nothing of each other.
 
-1. **The numbers.** Each layer has a module, `vegetation/anomaly.py` or
+1. **The numbers.** Each layer has a module, such as `vegetation/anomaly.py` or
    `terrain/hand.py`, that knows the subject. Its `plan()` says what the layer
    would be made from today, its `settings()` what part of that is decided here
    and not by the source, and its `build()` makes one GeoTIFF: a number for each
@@ -129,7 +129,7 @@ Every view is addressable:
 
 ```
 /?unit=SL0206
-/?place=kroo-bay&layer=flood-frequency&lang=kri
+/?place=kroo-bay&bg=hybrid&lang=kri
 /?adm=adm1&lng=-12.21&lat=8.37&z=9
 ```
 
@@ -151,6 +151,8 @@ from day one.
 
 1. Basemap + admin boundaries + search. Proves the shell.
 2. Flood frequency from DE Africa WOfS. The headline layer, and mostly precomputed upstream.
+   It turned out not to show floods in towns, and is on the map as "Where water has been
+   seen". Radar comes next ([`flood-check.md`](flood-check.md)).
 3. Before/after slider. The single most journalist-usable feature here.
 4. Population exposure. Turns a pretty map into a number someone can quote.
 5. Vegetation anomaly. Built before its turn: Digital Earth Africa has the greenness of every month.

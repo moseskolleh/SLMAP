@@ -1,6 +1,9 @@
 # Can the flood layer go live?
 
-**Status:** waiting for a decision by the project's owner. Checked on 23 December 2026.
+**Status:** decided. Checked on 23 December 2026. On 24 December the project's owner chose
+C of [the choices](#the-choices): the record is on the map as
+[Where water has been seen](methods/water-seen.md), with Freetown left blank.
+"Flood frequency" is still not built.
 
 ## The answer
 
@@ -11,16 +14,16 @@ every 100 clear views. For none of the floods that we found is there a usable pi
 the ground from the days after. As a flood map it would tell people there, wrongly, that
 they hardly ever flood.
 
-**We recommend publishing it under another name**, as a map of where water has been seen
-standing, with Freetown left blank (choice C [below](#the-choices)). If a warning is not
-enough for the other towns, do not publish it.
+**We recommended publishing it under another name**, as a map of where water has been seen
+standing, with Freetown left blank (choice C [below](#the-choices)), and that was done. If
+a warning had not been enough for the other towns, the advice was not to publish it.
 
 What it does show is open ground that is under water for part of the time: river plains
 after the rains, but also shores that the tide covers and rice swamps. Most of that is in
 the districts by the coast.
 
 The record is Digital Earth Africa's
-[Water Observations from Space](methods/flood-frequency.md): pictures of the Landsat
+[Water Observations from Space](methods/water-seen.md): pictures of the Landsat
 satellites, with each spot sorted into water, dry ground or could not tell. The layer
 says in what share of the *clear views* since 2015 a spot was water. A clear view is one
 without cloud, haze or shadow over the spot.
@@ -163,9 +166,9 @@ Its limits outside Freetown:
 | **C. The same, with Freetown left blank** | The same, and in the city: "Not known. Floods are reported here that the satellite did not see" | Every other town still reads as dry, and nobody has checked one. A screenshot leaves that warning behind too |
 | **D. Wait for the radar layer** (Sentinel-1, [ROADMAP](../ROADMAP.md) 3.2 to 3.7) | "Not built yet", for as long as it takes | It needs an Earth Engine account, and its program has never been run there. Radar sees through cloud, but it [often misses water between buildings](methods/flood-frequency.md) and also passes only every few days, so it may not show these four places either |
 
-**We recommend C.** It takes away the zero that we know to be false, over the city
-(Western Area Urban). **It leaves the same zero over towns that nobody checked**: Bo,
-Kenema, and Regent and Goderich just outside the city. Those are likely to be false too,
+**We recommended C, and C was chosen.** It takes away the zero that we know to be false,
+over the city (Western Area Urban). **It leaves the same zero over towns that nobody
+checked**: Bo, Kenema, and Regent and Goderich just outside the city. Those are likely to be false too,
 for the same reasons. If a warning beside the map is not enough for that, choose A.
 
 Leaving out all built-up ground, in every town, would be better than C. It needs another
@@ -180,13 +183,16 @@ beside it:
 > picture, so floods that last hours, and floods in towns, are mostly missing. "Never
 > seen wet" does not mean that it does not flood.
 
-Still to do for C: leave the city out in `pipeline/flood/frequency.py`, change the
-name and the words in `data/manifest.json`, have a Krio speaker write the Krio, and
-finish [the methods page](methods/flood-frequency.md).
+**What was done for C.** `pipeline/flood/water_seen.py` leaves the city out. The layer has
+an entry and [a methods page](methods/water-seen.md) of its own, and did not take over those
+of "Flood frequency": that name stays on the list as not built, and its unfinished page
+goes on holding back the radar layer until that has been checked too. Rivers and lakes,
+which this check leaves out as permanent water, are on the map in the darkest blue. **Not
+done:** no Krio speaker has read the Krio.
 
-**"People in the flood zone" is built on this layer and stays blocked, whatever is
-chosen:** it counts people where water was seen in more than 20% of views, and at our
-four points a single pixel of land passes that, on the shore of Susan's Bay.
+**"People in the flood zone" was to be built on this record and stays blocked:** it counts
+people where water was seen in more than 20% of views, and at our four points a single pixel
+of land passes that, on the shore of Susan's Bay.
 
 ## How to repeat the check
 
@@ -198,11 +204,11 @@ That prints the counts on this page and draws the pictures again. It needs what 
 pipeline needs, matplotlib, about 3 GB of memory and 1.5 GB of downloads. The first run
 takes about half an hour, later ones about six minutes.
 
-- The counts are of the pixels of Digital Earth Africa's yearly summaries. A pixel of the map is the mean of up to
-  four of them, so less of the map reads exactly zero: 59% around our point for Lumley
-  where the pixels say 79%. For the country it is 87.5%, which `frequency.py` prints when
-  it makes the map, against 92.3%.
-- Counting the single pictures ourselves gives the same number of clear views as the
+- The counts are of the pixels of Digital Earth Africa's yearly summaries. A pixel of
+  the map is the mean of up to four of them, so less reads exactly zero on its grid. Around our
+  point for Lumley, which the map now leaves blank, it would be 59% where the pixels say 79%. For the country it was 87.5%, against 92.3%. The map that
+  is up has 86.9%, because the rivers count in it and Freetown does not.
+- Counting the single pictures ourselves, within 3.5 km of the middle of the four places, gives the same number of clear views as the
   yearly summaries for 88 to 97% of the pixels, but in 2022 for 48%. We do not know why.
 
 **What would settle more:** a list of floods with dates and places from the National

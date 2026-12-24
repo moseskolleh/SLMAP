@@ -33,6 +33,7 @@ import site_layers as S
 from jsonschema import Draft202012Validator, FormatChecker
 
 VEGETATION = "vegetation-anomaly"
+WATER = "water-seen"
 TERRAIN = "terrain-susceptibility"
 FLOOD = "flood-frequency"
 EXPOSURE = "population-exposure"
@@ -742,6 +743,31 @@ def test_every_number_of_the_vegetation_layer_is_one_of_its_settings(monkeypatch
         with monkeypatch.context() as patch:
             patch.setattr(C, name, 77)
             assert module.settings() != before, name
+
+
+def test_every_number_of_the_water_layer_is_one_of_its_settings(monkeypatch):
+    """Most of all what is left out: with that missing here, the site would keep a
+    copy with Freetown on it."""
+    module = importlib.import_module(S.LAYERS[WATER])
+    before = module.settings()
+    names = [n for n in dir(C) if n.startswith("WOFS_")]
+    names += ["FLOOD_START", "OVERVIEW_MIN_VALID_FRACTION"]
+    assert len(names) > 6
+    other = {"WOFS_LEFT_OUT": ("SL0301",), "FLOOD_START": "2016-01-01"}
+    for name in names:
+        with monkeypatch.context() as patch:
+            patch.setattr(C, name, other.get(name, 77))
+            assert module.settings() != before, name
+
+
+def test_flood_frequency_is_still_held_back(manifest):
+    """Where water has been seen went on the map without Freetown and under
+    another name, because its record does not show floods. That is no check of
+    the radar layer, which is to be published under this name. ROADMAP 3.7."""
+    reasons = " ".join(publish.blocking_reasons(manifest, layer_of(manifest, FLOOD)))
+    assert "TO BE WRITTEN" in reasons
+    assert "citation" in reasons
+    assert publish.blocking_reasons(manifest, layer_of(manifest, WATER)) == []
 
 
 def test_in_the_repository_no_layer_has_been_made(manifest):

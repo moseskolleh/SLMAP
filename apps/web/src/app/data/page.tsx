@@ -34,19 +34,21 @@ const CC_BY_NC_SA = {
 };
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
 
+/** What the U.S. Geological Survey asks for, where Landsat is behind it. */
+const LANDSAT = "Landsat data courtesy of the U.S. Geological Survey";
+
 /** Copernicus asks for the years of its data: from 2017, the first of the years
  *  that a month is compared with, to the year of the month on the map. */
 function VegetationCredit() {
   const year = getLayer(bundledManifest, "vegetation-anomaly")?.period?.slice(0, 4);
-  const landsat = "Landsat data courtesy of the U.S. Geological Survey";
   return year ? (
     <>
-      “Contains modified Copernicus Sentinel data 2017-{year}, and {landsat}”
+      “Contains modified Copernicus Sentinel data 2017-{year}, and {LANDSAT}”
     </>
   ) : (
     <>
       “Contains modified Copernicus Sentinel data”, with the years from 2017 to the one shown, and
-      “{landsat}”
+      “{LANDSAT}”
     </>
   );
 }
@@ -81,6 +83,12 @@ const IN_USE: Source[] = [
     ),
   },
   {
+    name: "Digital Earth Africa, Water Observations from Space",
+    url: "https://docs.digitalearthafrica.org/en/latest/data_specs/Landsat_WOfS_specs.html",
+    use: `Where water has been seen. Credit Digital Earth Africa, and add “${LANDSAT}”.`,
+    licence: link(CC_BY),
+  },
+  {
     name: "Digital Earth Africa, NDVI Anomaly",
     url: "https://docs.digitalearthafrica.org/en/latest/data_specs/NDVI_Anomaly_specs.html",
     use: (
@@ -101,15 +109,9 @@ const IN_USE: Source[] = [
 
 const PLANNED: Source[] = [
   {
-    name: "Digital Earth Africa, Water Observations from Space",
-    url: "https://docs.digitalearthafrica.org/en/latest/data_specs/Landsat_WOfS_specs.html",
-    use: "Flood frequency",
-    licence: link(CC_BY),
-  },
-  {
     name: "Copernicus Sentinel-1",
     url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
-    use: "Flood frequency in the rains",
+    use: "Flood frequency",
     licence: "Free and open. Credit “Contains modified Copernicus Sentinel data” with the year",
   },
   {

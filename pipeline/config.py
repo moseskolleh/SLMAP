@@ -20,11 +20,12 @@ EPSG = 4326
 # Freetown / Western Area, for the deep-dive tier
 FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
 
-# --- Flood frequency (see docs/methods/flood-frequency.md) ----------------
+# --- Water (see docs/methods/water-seen.md and flood-frequency.md) --------
+# Where both of these begin to count.
 FLOOD_START = "2015-01-01"
-# The four WOFS_ numbers are for flood/frequency.py, which counts Digital Earth
+# The WOFS_ settings are for flood/water_seen.py, which counts Digital Earth
 # Africa's water record, from Landsat. The S1_ ones further down are for the
-# radar path, flood/wofs.py.
+# radar path, flood/wofs.py, which is not on the map.
 #
 # Clear views since FLOOD_START below which a pixel has no value, NOT zero. One
 # mistaken view, a cloud's shadow taken for water, is then worth 2% at most.
@@ -33,15 +34,19 @@ FLOOD_START = "2015-01-01"
 # the middle one of the rest has 168.
 WOFS_MIN_CLEAR_VIEWS = 50
 # A pixel that was water in this share of its clear views or more is a river, a
-# lake or the estuary, and is masked. A fraction, like EXPOSURE_THRESHOLD; the
-# layer's own numbers are percent. Between ground that is mostly dry and ground
-# that is mostly water, shares of about 48% to 65% are the rarest, so the line is
-# drawn there. Masking from 60% instead would add 57 square kilometres to the 940
-# that were wet in 5% of the views or more.
+# lake or the estuary, and is drawn like one that always is: this is the top of the
+# legend in data/manifest.json, and water_seen.py stops when the two are not the
+# same. A fraction, like EXPOSURE_THRESHOLD; the layer's own numbers are percent.
+# Between ground that is mostly dry and ground that is mostly water, shares of about
+# 48% to 65% are the rarest, so the line is drawn there.
 WOFS_PERMANENT_WATER = 0.50
 # Pixels of the layer, metres: the size of the source's.
 WOFS_PIXEL_M = 30
-# Bump by hand when flood/frequency.py comes to give other numbers for the same
+# The districts that have no value whatever the record says, by their pcode:
+# Western Area Urban, which is Freetown. Its floods are not in the record.
+# docs/flood-check.md, choice C.
+WOFS_LEFT_OUT = ("SL0402",)
+# Bump by hand when flood/water_seen.py comes to give other numbers for the same
 # data and the same settings.
 WOFS_ALGORITHM_VERSION = 1
 # Below this many valid observations a pixel is no-data, NOT zero. A valid
@@ -62,7 +67,7 @@ S1_WATER_THRESHOLD_DB = -16.0
 S1_EDGE_MIN_ANGLE = 30.63993
 S1_EDGE_MAX_ANGLE = 45.23993
 # Frequency above which a pixel counts as "flood zone" for exposure. A fraction,
-# as flood/wofs.py writes it. The band of flood/frequency.py is percent.
+# as flood/wofs.py writes it. The band of flood/water_seen.py is percent.
 EXPOSURE_THRESHOLD = 0.20
 # Publish sensitivity at these alternates so readers can weigh the headline.
 EXPOSURE_SENSITIVITY = (0.10, 0.30)

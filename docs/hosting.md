@@ -38,11 +38,12 @@ is gone for some minutes after every push. GitHub makes a page of its own from t
 README, and within about a minute that takes the place of the whole site. It stays
 until the Pages workflow has succeeded.
 
-The [data layers](#the-data-layers) make this worse. The workflow copies them from
-the site when they have not changed, and by then they are gone. So it makes them
-again, which takes some ten minutes, and when a source cannot be reached there is
-no copy to fall back on. As long as a push starts a run called "pages build and
-deployment" in the Actions tab, this choice is still set.
+The [data layers](#the-data-layers) make this worse. The workflow copies them
+from the site when they have not changed, and by then they are gone. So it makes
+them again, which takes a quarter of an hour or more, and when a source cannot
+be reached there is no copy to fall back on. As long as a push starts a run
+called "pages build and deployment" in the Actions tab, this choice is still
+set.
 
 What a static site gives up, against the server deployment:
 
@@ -106,9 +107,12 @@ Pages workflow and go out with the site, under `/layers/`.
   weeks later. A month that comes late, or is made again, counts as a change too:
   the vegetation is then worked out anew, which takes six minutes or more, and shows
   the newest month that can be shown.
+- **A new year.** The water record gets one each year: 2025 was made on 3 February 2026. The
+  layer is then made again, which takes seven minutes or more.
 - **A changed setting**, in `config.py` or in the layer's legend, makes the layer
   again at the next push. So does a new outline of the country, in
-  `data/sle-adm1.geojson`. Low ground takes eight minutes or more.
+  `data/sle-adm1.geojson`, and for the water record a new one of Freetown, in
+  `data/sle-adm2.geojson`. Low ground takes eight minutes or more.
 - **When the source cannot be reached**, the copy on the site stays up, if it was
   made with the settings of today. If not, it goes: the methods page that goes out
   with it would give another number than the one it was made with. With no copy the
@@ -136,9 +140,10 @@ Pages workflow and go out with the site, under `/layers/`.
 | | Size | From |
 |---|---|---|
 | Vegetation health, 90 m | 34 MB | 6 to 8 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. Less than 2 GB of it is on the disk at once |
+| Where water has been seen, 30 m | 42 MB | 0.9 GB from the same bucket: two counts for every year since 2015 |
 | Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
 
-With the background map that is about 350 MB of the 1 GB a Pages site may have. A
+With the background map that is about 390 MB of the 1 GB a Pages site may have. A
 tile is some 30 KB, and a phone's screen shows four to eight.
 
 **Low ground is not in frames.** FABDEM may not be used commercially, and `/embed`

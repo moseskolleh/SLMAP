@@ -107,7 +107,7 @@ test("the map can be moved from the keyboard", async ({ page }) => {
 test("a layer that is not ready is described, and not offered as a button", async ({ page }) => {
   await openMap(page);
   const layers = page.getByRole("region", { name: "Layers" });
-  await expect(layers.getByRole("listitem")).toHaveCount(4);
+  await expect(layers.getByRole("listitem")).toHaveCount(5);
   await expect(layers.getByRole("button")).toHaveCount(0);
   await expect(layers.getByRole("link", { name: /Flood frequency/ })).toBeVisible();
 });

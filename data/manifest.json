@@ -55,27 +55,49 @@
   },
   "layers": [
     {
-      "id": "flood-frequency",
+      "id": "water-seen",
       "title": {
-        "en": "Flood frequency",
-        "kri": "Aw fɔ wata kin flod"
+        "en": "Where water has been seen",
+        "kri": "Usai wi dɔn si wata"
       },
       "blurb": {
-        "en": "How often surface water has been observed here since 2015.",
-        "kri": "Omɔs tɛm wata dɔn tinap na dis ples frɔm 2015."
+        "en": "How often this ground was water in a clear satellite picture. Floods that last hours, and floods in towns, are mostly missing. Freetown is left blank.",
+        "kri": "Aw bɔku tɛm wata bin de na dis grɔn insay klia satɛlayt pikchɔ. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf Fritɔŋ blank."
       },
       "kind": "raster",
       "url": null,
-      "methods": "flood-frequency",
-      "unit": "% of observations",
+      "methods": "water-seen",
+      "unit": "% of clear pictures",
       "domain": [
         0,
-        100
+        50
       ],
       "palette": "water",
+      "legend": {
+        "low": {
+          "en": "Never seen wet",
+          "kri": "Wi nɔ ɛva si wata"
+        },
+        "high": {
+          "en": "Wet in half or more",
+          "kri": "Wata de insay af ɔ mɔ"
+        },
+        "blank": {
+          "en": "In Freetown floods are reported that the satellites did not see, so the city is left blank. Other ground is too steep to judge, or was hardly ever seen.",
+          "kri": "Na Fritɔŋ, pipul dɔn tɔk bɔt flod we di satɛlayt nɔ si, so wi lɛf di siti blank. Ɔda grɔn tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm."
+        },
+        "unknown": {
+          "en": "Not known",
+          "kri": "Wi nɔ sabi"
+        },
+        "note": {
+          "en": "“Never seen wet” does not mean that it stays dry.",
+          "kri": "“Wi nɔ ɛva si wata” nɔ min se i de dray ɔltɛm."
+        }
+      },
       "updated": null,
       "status": "pending",
-      "citation": null
+      "citation": "Salone Watch, from Digital Earth Africa, Water Observations from Space (CC BY 4.0)"
     },
     {
       "id": "terrain-susceptibility",
@@ -161,14 +183,37 @@
       "citation": "Salone Watch, from Digital Earth Africa, NDVI Anomaly (CC BY 4.0)"
     },
     {
+      "id": "flood-frequency",
+      "title": {
+        "en": "Flood frequency",
+        "kri": "Aw fɔ wata kin flod"
+      },
+      "blurb": {
+        "en": "How often a flood has been seen here. Not known yet: the satellite pictures do not show the floods of Freetown.",
+        "kri": "Aw bɔku tɛm wi dɔn si flod na dis ples. Wi nɔ sabi yet: di satɛlayt pikchɔ dɛn nɔ de sho di flod dɛn na Fritɔŋ."
+      },
+      "kind": "raster",
+      "url": null,
+      "methods": "flood-frequency",
+      "unit": "% of observations",
+      "domain": [
+        0,
+        100
+      ],
+      "palette": "water",
+      "updated": null,
+      "status": "pending",
+      "citation": null
+    },
+    {
       "id": "population-exposure",
       "title": {
         "en": "People in the flood zone",
         "kri": "Pipul we de na di flod ples"
       },
       "blurb": {
-        "en": "Population living where surface water is observed in more than one year in five.",
-        "kri": "Pipul we de na ples usai wata kin flod pas wan ia pan fɛv."
+        "en": "Population living where water was seen in more than one in five of the satellite's views.",
+        "kri": "Pipul we de na ples usai di satɛlayt si wata pas wan tɛm pan fɛv."
       },
       "kind": "vector",
       "url": null,

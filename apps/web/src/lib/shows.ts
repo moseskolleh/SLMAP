@@ -7,9 +7,10 @@ import type { Layer } from "./manifest";
 
 /** For the middle of a sentence that begins with "It shows". */
 const SHOWS: Record<string, string> = {
-  "flood-frequency": "where satellites have seen water",
+  "water-seen": "where satellites have seen water",
   "terrain-susceptibility": "which ground lies low beside a stream",
   "vegetation-anomaly": "how green the land is against earlier years",
+  "flood-frequency": "how often a flood has been seen",
   "population-exposure": "who lives in the flood zone",
 };
 

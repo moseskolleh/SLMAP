@@ -74,9 +74,11 @@ import publish  # noqa: E402
 import web  # noqa: E402
 
 #: The layers that can be made without an account anywhere, and the module that
-#: makes each. Flood frequency is not one of them: it is to be checked against
-#: Freetown first (ROADMAP 3.7).
+#: makes each. Flood frequency is not one of them. The record that water-seen is
+#: made from was checked against Freetown and does not show its floods, which is why
+#: that layer has its own name (docs/flood-check.md).
 LAYERS = {
+    "water-seen": "flood.water_seen",
     "terrain-susceptibility": "terrain.hand",
     "vegetation-anomaly": "vegetation.anomaly",
 }

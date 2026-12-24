@@ -130,9 +130,9 @@ jobs:
         # yet".
         id: layers
         continue-on-error: true
-        # Both from nothing took 14 minutes where this was written. How fast the
-        # nine gigabytes come here, from Cape Town for the most part, is not
-        # known until it has run.
+        # All three from nothing take about 21 minutes where this was written.
+        # GitHub's machine made the first two, low ground and the vegetation, in
+        # ten and a half. The rest of the time is for a source that is slow.
         timeout-minutes: 90
         working-directory: .
         env:

@@ -9,7 +9,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { GROUND } from "../src/lib/basemap";
-import { bundledManifest, getLayer } from "../src/lib/manifest";
+import { bundledManifest, getLayer, type Layer } from "../src/lib/manifest";
 import {
   card,
   expect,
@@ -27,6 +27,12 @@ const LAYER = getLayer(bundledManifest, "vegetation-anomaly")!;
 const WORDS = LAYER.legend!;
 
 const ON = `layer=${LAYER.id}`;
+
+/** The one with the tallest legend: it says something below the colours too. */
+const SEEN = getLayer(bundledManifest, "water-seen")!;
+/** What a legend says without being asked. */
+const inSight = ({ low, middle, high, note, unknown }: NonNullable<Layer["legend"]>) =>
+  [low, middle, high, note, unknown].filter((words) => words !== undefined);
 /** The middle of Bo District, where the tests' layer has a colour close by. */
 const BO = "lng=-11.74&lat=7.96&z=13";
 /** Makali, where it has none. */
@@ -205,16 +211,16 @@ test("the other layers still say that they are not built", async ({ page }) => {
   await openMap(page, `?${ON}`);
   await expect(button(page)).toBeVisible();
   await expect(panel(page).getByRole("button")).toHaveCount(1);
-  await expect(panel(page).getByRole("listitem")).toHaveCount(4);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(5);
   const others = panel(page).getByRole("listitem").filter({ hasText: "Not built yet" });
-  await expect(others).toHaveCount(3);
+  await expect(others).toHaveCount(4);
   await expect(others.filter({ hasText: LAYER.title.en })).toHaveCount(0);
   await expect(panel(page)).not.toContainText("None of these is published yet");
 });
 
 test("a link to a layer that is not built opens on the map without it", async ({ page }) => {
   await openMap(page, `?${ON}`);
-  await expect(panel(page).getByRole("listitem")).toHaveCount(4);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(5);
   await expect(legend(page)).toHaveCount(0);
   await expect(page.locator(".notices")).toBeEmpty();
 });
@@ -244,48 +250,53 @@ type Box = Awaited<ReturnType<typeof places>>["map"];
 const touch = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-test("the legend covers no credit, and on a phone none of the map", async ({ page, isMobile }) => {
-  await readyLayer(page);
-  await openMap(page, `?${ON}`);
-  // It folds itself away after a while, but not while somebody is reading it.
-  await credit(page).getByRole("link").first().focus();
-  await expect(credit(page)).toContainText(LAYER.citation!);
+for (const layer of [LAYER, SEEN]) {
+  test(`${layer.id}: the legend covers no credit, and on a phone none of the map`, async ({ page, isMobile }) => {
+    await readyLayer(page, layer.id);
+    await openMap(page, `?layer=${layer.id}`);
+    // It folds itself away after a while, but not while somebody is reading it.
+    await credit(page).getByRole("link").first().focus();
+    await expect(credit(page)).toContainText(layer.citation!);
 
-  for (const opened of [false, true]) {
-    if (opened) {
-      await legend(page).getByText(WORDS.unknown!.en, { exact: true }).click();
-      await expect(legend(page).getByText(WORDS.blank.en)).toBeVisible();
+    for (const opened of [false, true]) {
+      if (opened) {
+        await legend(page).getByText(layer.legend!.unknown!.en, { exact: true }).click();
+        await expect(legend(page).getByText(layer.legend!.blank.en)).toBeVisible();
+      }
+      await expect(credit(page).getByRole("link").first()).toBeVisible();
+      const at = await places(page);
+      for (const part of ["credit", "scale", "buttons"] as const) {
+        expect(touch(at.legend, at[part]), `the legend over the ${part}`).toBe(false);
+      }
+      expect(touch(at.credit, at.scale), "the credit over the scale").toBe(false);
+      if (isMobile) expect(touch(at.legend, at.map), "the legend over the map").toBe(false);
+      // All of it is on the screen, with room left for the map.
+      const { width, height } = page.viewportSize()!;
+      expect(at.legend.left).toBeGreaterThanOrEqual(0);
+      expect(at.legend.right).toBeLessThanOrEqual(width);
+      expect(at.legend.bottom).toBeLessThanOrEqual(height);
+      expect(at.map.bottom - at.map.top).toBeGreaterThan(height / 4);
     }
-    await expect(credit(page).getByRole("link").first()).toBeVisible();
+  });
+}
+
+for (const layer of [LAYER, SEEN]) {
+  test(`${layer.id}: the map in a frame has the legend and the credit too`, async ({ page, isMobile }) => {
+    await readyLayer(page, layer.id);
+    // As it is in a column of a newspaper, on whatever screen.
+    if (!isMobile) await page.setViewportSize({ width: 360, height: 480 });
+    await openMap(page, `embed/?layer=${layer.id}&lang=kri`);
+    await expect(legend(page)).toContainText(layer.title.kri);
+    await expect(legend(page)).toContainText(layer === SEEN ? "2015–2025" : "Novɛmba 2026");
+    for (const words of inSight(layer.legend!)) {
+      await expect(legend(page)).toContainText(words.kri!);
+    }
+    await expect(credit(page)).toContainText(layer.citation!);
     const at = await places(page);
-    for (const part of ["credit", "scale", "buttons"] as const) {
-      expect(touch(at.legend, at[part]), `the legend over the ${part}`).toBe(false);
-    }
-    expect(touch(at.credit, at.scale), "the credit over the scale").toBe(false);
-    if (isMobile) expect(touch(at.legend, at.map), "the legend over the map").toBe(false);
-    // All of it is on the screen, with room left for the map.
-    const { width, height } = page.viewportSize()!;
-    expect(at.legend.left).toBeGreaterThanOrEqual(0);
-    expect(at.legend.right).toBeLessThanOrEqual(width);
-    expect(at.legend.bottom).toBeLessThanOrEqual(height);
-    expect(at.map.bottom - at.map.top).toBeGreaterThan(height / 4);
-  }
-});
-
-test("the map in a frame has the legend and the credit too", async ({ page, isMobile }) => {
-  await readyLayer(page);
-  // As it is in a column of a newspaper, on whatever screen.
-  if (!isMobile) await page.setViewportSize({ width: 360, height: 480 });
-  await openMap(page, `embed/?${ON}&lang=kri`);
-  await expect(legend(page)).toContainText(LAYER.title.kri);
-  await expect(legend(page)).toContainText("Novɛmba 2026");
-  await expect(legend(page)).toContainText(WORDS.low.kri);
-  await expect(legend(page)).toContainText(WORDS.high.kri);
-  await expect(credit(page)).toContainText(LAYER.citation!);
-  const at = await places(page);
-  expect(touch(at.legend, at.credit), "the legend over the credit").toBe(false);
-  expect(touch(at.legend, at.map), "the legend over the map").toBe(false);
-});
+    expect(touch(at.legend, at.credit), "the legend over the credit").toBe(false);
+    expect(touch(at.legend, at.map), "the legend over the map").toBe(false);
+  });
+}
 
 // A connection that drops is tried again for some seconds before a reader hears
 // of it. A file that is not there is not.
@@ -343,27 +354,30 @@ test("a layer that is not for business stays out of other people's pages", async
   expect(await code.locator("textarea").inputValue()).not.toContain("layer=");
 });
 
-test("in a low window the district's card and the legend are both to be read", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "the window is made low here, whatever the device");
-  await readyLayer(page);
-  for (const [width, height] of [[839, 380], [1024, 500]]) {
-    await page.setViewportSize({ width, height });
-    await openMap(page, `?unit=SL0206&${ON}`);
-    await expect(legend(page)).toBeVisible();
-    const [card, key] = await page.evaluate(() =>
-      [".unit-readout", ".legend"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON()),
-    );
-    expect(card.bottom, `${width} by ${height}`).toBeLessThanOrEqual(key.top);
-    expect(card.height).toBeGreaterThan(60);
-    // What the colours mean is there with the card open, and what the lines mean.
-    for (const words of [WORDS.low, WORDS.high, WORDS.unknown!]) {
-      await expectInSight(legend(page).getByText(words.en, { exact: true }));
+for (const layer of [LAYER, SEEN]) {
+  test(`${layer.id}: in a low window the district's card and the legend are both to be read`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the window is made low here, whatever the device");
+    await readyLayer(page, layer.id);
+    for (const [width, height] of [[839, 380], [1024, 500]]) {
+      await page.setViewportSize({ width, height });
+      await openMap(page, `?unit=SL0206&layer=${layer.id}`);
+      await expect(legend(page)).toBeVisible();
+      const [card, key] = await page.evaluate(() =>
+        [".unit-readout", ".legend"].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON()),
+      );
+      expect(card.bottom, `${width} by ${height}`).toBeLessThanOrEqual(key.top);
+      expect(card.height).toBeGreaterThan(60);
+      // What the colours mean is there with the card open, and what the lines mean.
+      for (const words of inSight(layer.legend!)) {
+        if (words === layer.legend!.middle) continue;
+        await expectInSight(legend(page).getByText(words.en, { exact: true }));
+      }
     }
-  }
-});
+  });
+}
 
 /** That a reader sees it, and a finger finds it: nothing lies over its middle,
  *  and it is not scrolled away. */
@@ -378,30 +392,32 @@ const expectInSight = (what: Locator) =>
     )
     .toBe(true);
 
-test("the legend keeps its words beside a card, in a frame and in a low window", async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "the window is made low here, whatever the device");
-  await readyLayer(page);
-  for (const lang of ["en", "kri"] as const) {
-    // The frame is the size that the site's own code gives it.
-    for (const [path, width, height] of [["embed/", 680, 480], ["", 1280, 600]] as const) {
-      await page.setViewportSize({ width, height });
-      await openMap(page, `${path}?unit=SL0206&lang=${lang}&${ON}`);
-      await expect(page.locator(".unit-readout")).toBeVisible();
-      for (const words of [WORDS.low, WORDS.middle!, WORDS.high, WORDS.unknown!]) {
-        await expectInSight(legend(page).getByText(words[lang]!, { exact: true }));
+for (const layer of [LAYER, SEEN]) {
+  test(`${layer.id}: the legend keeps its words beside a card, in a frame and in a low window`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the window is made low here, whatever the device");
+    await readyLayer(page, layer.id);
+    for (const lang of ["en", "kri"] as const) {
+      // The frame is the size that the site's own code gives it.
+      for (const [path, width, height] of [["embed/", 680, 480], ["", 1280, 600]] as const) {
+        await page.setViewportSize({ width, height });
+        await openMap(page, `${path}?unit=SL0206&lang=${lang}&layer=${layer.id}`);
+        await expect(page.locator(".unit-readout")).toBeVisible();
+        for (const words of inSight(layer.legend!)) {
+          await expectInSight(legend(page).getByText(words[lang]!, { exact: true }));
+        }
+        const [card, key] = await page.evaluate(() =>
+          [".unit-readout", ".legend"].map((s) =>
+            document.querySelector(s)!.getBoundingClientRect().toJSON(),
+          ),
+        );
+        expect(card.bottom, `${width} by ${height}, ${lang}`).toBeLessThanOrEqual(key.top);
       }
-      const [card, key] = await page.evaluate(() =>
-        [".unit-readout", ".legend"].map((s) =>
-          document.querySelector(s)!.getBoundingClientRect().toJSON(),
-        ),
-      );
-      expect(card.bottom, `${width} by ${height}, ${lang}`).toBeLessThanOrEqual(key.top);
     }
-  }
-});
+  });
+}
 
 test("in a frame the card gives way, and not the way to the full map", async ({ page, isMobile }) => {
   test.skip(isMobile, "the frame has its size, whatever the device");
@@ -478,21 +494,29 @@ for (const [held, sizes] of [
   });
 }
 
-test("on a small phone every button of the map is in sight with a layer on", async ({ page }) => {
-  await readyLayer(page);
-  for (const [width, height, lang] of [[360, 560, "en"], [360, 560, "kri"], [320, 568, "en"]] as const) {
-    await page.setViewportSize({ width, height });
-    await openMap(page, `?unit=SL0206&lang=${lang}&${ON}`);
-    await expect(legend(page)).toBeVisible();
-    const [buttons, map, key] = await page.evaluate(() =>
-      [".maplibregl-ctrl-top-right", ".map", ".legend"].map((s) =>
-        document.querySelector(s)!.getBoundingClientRect().toJSON(),
-      ),
-    );
-    expect(buttons.bottom).toBeLessThanOrEqual(map.bottom);
-    expect(key.top).toBeGreaterThanOrEqual(map.bottom);
-    expect(key.height).toBeGreaterThan(60);
-    // And the last line of the legend, which says what the lines mean, without scrolling.
-    await expectInSight(legend(page).getByText(WORDS.unknown![lang]!, { exact: true }));
-  }
-});
+for (const layer of [LAYER, SEEN]) {
+  test(`${layer.id}: on a small phone every button of the map is in sight`, async ({ page }) => {
+    await readyLayer(page, layer.id);
+    const { note, unknown } = layer.legend!;
+    for (const [width, height, lang] of [[360, 560, "en"], [360, 560, "kri"], [320, 568, "en"]] as const) {
+      await page.setViewportSize({ width, height });
+      await openMap(page, `?unit=SL0206&lang=${lang}&layer=${layer.id}`);
+      await expect(legend(page)).toBeVisible();
+      const [buttons, map, key, sheet] = await page.evaluate(() =>
+        [".maplibregl-ctrl-top-right", ".map", ".legend", ".sidebar"].map((s) =>
+          document.querySelector(s)!.getBoundingClientRect().toJSON(),
+        ),
+      );
+      expect(buttons.bottom).toBeLessThanOrEqual(map.bottom);
+      expect(key.top).toBeGreaterThanOrEqual(map.bottom);
+      expect(key.height).toBeGreaterThan(60);
+      // There is still a sheet under them to get at the rest with.
+      expect(Math.min(sheet.bottom, height) - sheet.top).toBeGreaterThan(80);
+      // And, without scrolling, the last lines of the legend: what the colours do not
+      // mean, and what the lines do.
+      for (const words of [note, unknown]) {
+        if (words) await expectInSight(legend(page).getByText(words[lang]!, { exact: true }));
+      }
+    }
+  });
+}

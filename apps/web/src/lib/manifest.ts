@@ -54,13 +54,15 @@ export interface Layer {
    *  where the layer has no colour. `middle` is there when the ramp has two
    *  arms, for the pale colour between them. `unknown` is there when no colour
    *  is "nobody can say": a few words for the lines that the map then has in
-   *  the gaps. */
+   *  the gaps. `note` is one sentence against a likely mistake, and is not folded
+   *  away, so that a picture of the map has it too. */
   legend?: {
     low: Localised;
     middle?: Localised;
     high: Localised;
     blank: Localised;
     unknown?: Localised;
+    note?: Localised;
   };
   /** The month, the year or the years the layer shows: "2026-11", "2021" or
    *  "2010-2014". Not the day it was made, which is `updated`. */

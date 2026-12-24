@@ -387,12 +387,37 @@ describe("the middle of a ramp with two arms", () => {
   });
 });
 
+describe("what the water layer is called", () => {
+  it("is not a flood map, in its name, its address or its legend", () => {
+    const { id, title, unit, legend } = getLayer(bundledManifest, "water-seen")!;
+    const { low, high, note, unknown } = legend!;
+    const words = JSON.stringify([id, title, unit, low, high, note, unknown]);
+    expect(words).not.toMatch(/flo+d/i);
+  });
+
+  it("quotes the words of its own legend in the note", () => {
+    const { low, note } = getLayer(bundledManifest, "water-seen")!.legend!;
+    for (const lang of ["en", "kri"] as const) expect(note![lang]).toContain(`“${low[lang]}”`);
+  });
+});
+
 describe("what a gap in a layer is", () => {
   const unknown = (id: string) => getLayer(bundledManifest, id)!.legend?.unknown;
 
   it("is grey where nobody could see, and the map where the gap is an answer", () => {
     expect(unknown("vegetation-anomaly")).toEqual({ en: "No clear view", kri: expect.any(String) });
     expect(unknown("terrain-susceptibility")).toBeUndefined();
+  });
+
+  it("is not known, where water could not be seen or is known to be missing", () => {
+    const { blank, note, unknown } = getLayer(bundledManifest, "water-seen")!.legend!;
+    expect(unknown).toEqual({ en: "Not known", kri: expect.any(String) });
+    expect(blank.en).toMatch(/^In Freetown floods are reported that the satellites did not see/);
+    // Always in sight, so that a picture of the map has it as well.
+    expect(note).toEqual({
+      en: "“Never seen wet” does not mean that it stays dry.",
+      kri: expect.any(String),
+    });
   });
 
   it("is told in both languages with how high low ground goes", () => {

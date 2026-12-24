@@ -61,6 +61,7 @@ export default function Legend({
             <span>{words.high[lang] ?? words.high.en}</span>
           </div>
         )}
+        {words?.note && <p className="legend-note">{words.note[lang] ?? words.note.en}</p>}
         {/* Absence of observation is not absence of flooding. Say so where a
             user can actually see it, not only in the methods doc. What a gap
             means is not the same for every layer, so a layer can say it itself.
