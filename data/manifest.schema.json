@@ -184,6 +184,10 @@
             "unknown": {
               "description": "Only for a layer in which no colour means that nobody can say, such as cloud all month. A few words for that. The map then has thin lines over the gaps, so that they cannot be taken for the pale middle of the ramp, and the legend shows the lines with these words beside them. Left out where a gap is an answer, such as ground that is too high to be in the layer: there the map shows through.",
               "$ref": "#/$defs/localised"
+            },
+            "note": {
+              "description": "Only for a layer whose colours are easily taken for more than they say. One short sentence against that. It is not folded away as `blank` is, so that a picture of the map has it too. Keep it to one line on a phone. Only on the smallest phones, held sideways, does the legend have to be scrolled to read it.",
+              "$ref": "#/$defs/localised"
             }
           }
         },

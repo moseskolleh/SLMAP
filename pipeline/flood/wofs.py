@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Flood frequency for Sierra Leone.
+"""Flood frequency for Sierra Leone, from Sentinel-1 radar.
 
-Two paths, and the first one is the one to use:
+For the July-August peak, when cloud blinds optical sensors over Freetown. This is
+where the local contribution lives.
 
-  1. Digital Earth Africa WOfS — continental, Landsat-derived, already computed
-     and validated by an institution you can cite. Months of work you don't do.
-  2. Sentinel-1 SAR — for the July-August peak, when cloud blinds optical
-     sensors over Freetown. This is where the local contribution lives.
-
-Only the second is implemented so far (ROADMAP 3.1).
+The other path, Digital Earth Africa's WOfS, gave this file its name. It is in
+water_seen.py, and is not a flood layer: docs/flood-check.md (ROADMAP 3.1).
 
 Read docs/methods/flood-frequency.md before changing any threshold here.
 """

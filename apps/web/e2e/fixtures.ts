@@ -123,7 +123,7 @@ export async function readyLayer(page: Page, id = "vegetation-anomaly", { gap = 
     Object.assign(resolved.manifest.layers.find((l) => l.id === id)!, {
       status: "ready",
       url: new URL("../layers/of-the-tests.pmtiles", route.request().url()).href,
-      period: "2026-11",
+      period: id === "water-seen" ? "2015-2025" : "2026-11",
       updated: "2026-12-05T00:20:39Z",
     });
     await route.fulfill({ json: resolved });

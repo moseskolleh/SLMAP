@@ -47,11 +47,13 @@ export default function About() {
       <h2>What it is not</h2>
       <p>
         It is not a forecast, and it is not a flood model.{" "}
-        {isReady("flood-frequency") ? (
+        {isReady("water-seen") ? (
           <>
-            It shows where satellites have seen water. They pass every few days, so water that comes
-            and goes between two passes is never seen: a place with nothing on the map may still
-            flood.
+            It shows where satellites have seen water. They pass about once a week and cannot
+            see through cloud, so floods in towns, and floods that last hours, are mostly missing.
+            Freetown is left blank, because its floods are not in the pictures. Ground that was
+            never seen wet, and a place with nothing on the map, may still flood.{" "}
+            <a href={`${REPO}/blob/main/docs/flood-check.md`}>How that was checked</a>.
           </>
         ) : (
           <>

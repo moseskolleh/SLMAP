@@ -32,6 +32,8 @@ NODATA = -9999.0
 
 #: The country, as its five provinces: what every layer is cut to.
 OUTLINE = C.DATA / "sle-adm1.geojson"
+#: The sixteen districts, for a layer that leaves one out.
+DISTRICTS = C.DATA / "sle-adm2.geojson"
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,24 @@ def outline_digest() -> str:
     """Names what is in OUTLINE. It belongs in the settings of every layer:
     without it, a layer would stay cut to the old border when a new one comes."""
     return hashlib.sha256(OUTLINE.read_bytes()).hexdigest()[:16]
+
+
+def districts(pcodes) -> list[dict]:
+    """The shapes of these districts, in degrees. One that is not in DISTRICTS is an
+    error: left out is what the methods page says of it, and nothing would show that
+    it was not."""
+    shapes = {f["properties"]["pcode"]: f["geometry"]
+              for f in json.loads(DISTRICTS.read_text())["features"]}
+    if lost := sorted(set(pcodes) - set(shapes)):
+        raise ValueError(f"{DISTRICTS.name} has no district {', '.join(lost)}")
+    return [shapes[p] for p in pcodes]
+
+
+def districts_digest(pcodes) -> str:
+    """Names the shapes of these districts, for the settings of a layer that leaves
+    them out."""
+    named = dict(zip(pcodes, districts(pcodes), strict=True))
+    return hashlib.sha256(json.dumps(named, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def ended(month: str) -> dt.date:

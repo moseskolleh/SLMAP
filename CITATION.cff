@@ -6,9 +6,10 @@ authors:
   - family-names: Sesay
     given-names: Moses Kolleh
 abstract: >-
-  An open, versioned dataset and public interface describing observed flooding,
-  vegetation condition and population exposure in Sierra Leone, derived from
-  Copernicus Sentinel, Digital Earth Africa and WorldPop inputs.
+  An open, versioned dataset and public interface describing where satellites
+  have seen water, which ground lies low beside a stream, and how green the land
+  is against earlier years in Sierra Leone, derived from Digital Earth Africa and
+  FABDEM inputs. It is not a flood map.
 keywords:
   - Sierra Leone
   - flood

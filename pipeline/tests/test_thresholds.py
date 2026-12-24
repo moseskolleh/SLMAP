@@ -51,7 +51,22 @@ class Threshold:
         return [out] if isinstance(out, str) else list(out)
 
 
+def names(pcodes: tuple[str, ...]) -> list[str]:
+    """The districts, as a reader knows them."""
+    features = json.loads((C.DATA / "sle-adm2.geojson").read_text())["features"]
+    of = {f["properties"]["pcode"]: f["properties"]["name"] for f in features}
+    return [of[p] for p in pcodes]
+
+
 THRESHOLDS: list[Threshold] = [
+    # --- where water has been seen -----------------------------------------
+    Threshold("FLOOD_START", "water-seen", lambda v: f"since {v[:4]}"),
+    Threshold("WOFS_MIN_CLEAR_VIEWS", "water-seen", lambda v: f"fewer than {v} clear views"),
+    Threshold("WOFS_PERMANENT_WATER", "water-seen", lambda v: f"{v:.0%} of its clear views"),
+    Threshold("WOFS_PIXEL_M", "water-seen", lambda v: f"one of {v} m"),
+    Threshold("WOFS_LEFT_OUT", "water-seen", names),
+    Threshold("OVERVIEW_MIN_VALID_FRACTION", "water-seen",
+              lambda v: f"{v:.0%} of its footprint"),
     # --- flood frequency ---------------------------------------------------
     Threshold("FLOOD_START", "flood-frequency", lambda v: v[:4]),
     Threshold(
@@ -69,8 +84,8 @@ THRESHOLDS: list[Threshold] = [
     # repr, not :g — six significant figures would let 30.6399 pass for 30.63993.
     Threshold("S1_EDGE_MIN_ANGLE", "flood-frequency", repr, pending=True),
     Threshold("S1_EDGE_MAX_ANGLE", "flood-frequency", repr, pending=True),
-    # A phrase, not a bare "30m": the Source table's "30m (WOfS)" would
-    # satisfy that while the S1 resolution beside it still read 10m.
+    # A phrase, not a bare "30m", which any other figure could satisfy while
+    # the S1 resolution in the Source table still read 10m.
     Threshold(
         "EXPORT_SCALE_M",
         "flood-frequency",
@@ -92,12 +107,6 @@ THRESHOLDS: list[Threshold] = [
         pending=True,
         note="How much of a zoomed-out tile pixel must be observed for it to be drawn.",
     ),
-    # The water record from Landsat. It is not on the map (docs/flood-check.md).
-    Threshold("WOFS_MIN_CLEAR_VIEWS", "flood-frequency",
-              lambda v: f"fewer than {v} clear views"),
-    Threshold("WOFS_PERMANENT_WATER", "flood-frequency",
-              lambda v: f"{v:.0%} of its clear views"),
-    Threshold("WOFS_PIXEL_M", "flood-frequency", lambda v: f"a drawn pixel is {v} m"),
     # --- population exposure -----------------------------------------------
     Threshold("EXPOSURE_THRESHOLD", "population-exposure", lambda v: f"{v:.0%}"),
     Threshold(
@@ -205,10 +214,36 @@ def test_the_words_beside_low_grounds_legend_have_its_limit(language: str):
         assert set(re.findall(r"\b(\d+) m\b", words)) == {str(C.HAND_MAX_M)}, (end, words)
 
 
+def test_what_is_left_out_is_freetown():
+    """Said here in words. The table above only looks for the districts that are in
+    the setting, so with none in it there would be nothing to look for, and the city
+    would be back on the map. The Pages workflow runs this before it makes a layer."""
+    assert names(C.WOFS_LEFT_OUT) == ["Western Area Urban"]
+
+
+def test_where_water_has_been_seen_does_not_call_itself_a_flood_map():
+    """docs/flood-check.md, choice C: the word is in neither the name nor the
+    legend. The blurb and the words about the gaps may say what is missing."""
+    manifest = json.loads((C.DATA / "manifest.json").read_text())
+    [layer] = [l for l in manifest["layers"] if l["id"] == "water-seen"]
+    shown = [layer["id"], layer["title"], layer["unit"],
+             *(layer["legend"][k] for k in ("low", "high", "note", "unknown"))]
+    assert "flood" not in json.dumps(shown).lower()
+    assert "Freetown" in layer["blurb"]["en"] and "Freetown" in layer["legend"]["blank"]["en"]
+    assert "Fritɔŋ" in layer["blurb"]["kri"] or "Freetown" in layer["blurb"]["kri"]
+
+
+def test_the_top_of_its_legend_is_the_line_for_permanent_water():
+    manifest = json.loads((C.DATA / "manifest.json").read_text())
+    [layer] = [l for l in manifest["layers"] if l["id"] == "water-seen"]
+    assert layer["domain"] == [0, 100 * C.WOFS_PERMANENT_WATER]
+    assert C.WOFS_PERMANENT_WATER == 0.5, "the legend says in words: wet in half or more"
+
+
 @pytest.mark.parametrize("slug", sorted({t.doc for t in THRESHOLDS}))
 def test_methods_page_has_the_required_sections(slug: str):
-    """docs/methods/README.md lists six sections every page must have. Three of
-    the five pages are still incomplete (ROADMAP 8.4), so this checks the two
+    """docs/methods/README.md lists six sections every page must have. Two of
+    the five pages are still incomplete (ROADMAP 8.4), so this checks the ones
     that are structural rather than editorial."""
     doc = read_doc(slug)
     assert doc.startswith("# "), f"{slug}.md has no title"

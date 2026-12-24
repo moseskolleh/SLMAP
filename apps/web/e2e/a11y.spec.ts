@@ -22,6 +22,7 @@ const PAGES = [
   "districts/SL0402/",
   "methods/",
   "methods/places/",
+  "methods/water-seen/",
   "methods/flood-frequency/",
   "data/",
   "about/",

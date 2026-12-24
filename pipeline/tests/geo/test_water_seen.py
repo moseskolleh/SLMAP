@@ -3,24 +3,29 @@
 The counts are Digital Earth Africa's. What can go wrong here is the adding up,
 and saying "never" where the truth is "nobody could see". The second half is about
 check_places.py, whose numbers are what docs/flood-check.md is written from."""
+import json
 import re
 import urllib.parse
 from types import SimpleNamespace
 
 import config as C
 import deafrica as D
+import fields
 import numpy as np
 import pytest
 import rasterio
+import rasterio.features
 from dea_store import FakeStore
 from flood import check_places as K
-from flood import frequency as F
+from flood import water_seen as F
 from rasterio.warp import transform
 
 #: All of it is land, in the middle of the country.
 TILE = D.Tile(168, 88)
 #: All sea, and one with the coast across it.
 SEA, COAST = D.Tile(167, 86), D.Tile(168, 86)
+#: The one with Freetown in it, and the sea in front of it.
+FREETOWN = D.Tile(167, 88)
 ENOUGH = C.WOFS_MIN_CLEAR_VIEWS
 SHAPE = (D.TILE_PX, D.TILE_PX)
 
@@ -118,11 +123,11 @@ def test_what_it_says_of_the_map_when_it_makes_it(store, tmp_path, capsys):
     year(store, 2015, wet=np.broadcast_to(wet, SHAPE), clear=100)
     F.plan(store).build(tmp_path)
     out = capsys.readouterr().out
-    assert "2015 to 2015: 90.0% of the country has a value, 0.0% was not seen often enough, " \
-           "10.0% is permanent water" in out
+    assert "2015 to 2015: 100.0% of the country has a value, 0.0% was not seen often enough, " \
+           "0.0% is left out. 10.0% is permanent water" in out
     [never, often] = re.findall(r"never seen wet: ([\d.]+)% .* or more: ([\d.]+)%", out)[0]
-    assert float(never) == pytest.approx(50 / 0.9, abs=0.3)
-    assert float(often) == pytest.approx(10 / 0.9, abs=0.3)
+    assert float(never) == pytest.approx(50, abs=0.3)
+    assert float(often) == pytest.approx(20, abs=0.3)
 
 
 # --- what has no value ---------------------------------------------------------------------------
@@ -143,12 +148,84 @@ def test_steep_ground_that_is_never_counted_is_no_value(store, tmp_path):
     assert share_drawn(values, 0.75) == pytest.approx(1, abs=0.03)
 
 
-def test_rivers_are_left_out(store, tmp_path):
-    river = round(200 * C.WOFS_PERMANENT_WATER)
-    year(store, 2015, wet=left(0.25, river, river - 2), clear=200)
+@pytest.mark.parametrize("wet", [100, 150, 200])
+def test_rivers_have_the_top_of_the_legend(store, tmp_path, wet):
+    """However often they were water. Left empty, they would have the lines on the map
+    that stand for "not known"."""
+    top = 100 * C.WOFS_PERMANENT_WATER
+    year(store, 2015, wet=left(0.25, wet, 20), clear=200)
     values = made(store, tmp_path)
-    assert values == pytest.approx((river - 2) / 2)
-    assert share_drawn(values, 0.75) == pytest.approx(1, abs=0.03)
+    assert share_drawn(values) == pytest.approx(1, abs=0.03)
+    assert values.max() == top
+    assert (values == top).mean() == pytest.approx(0.25, abs=0.01)
+    assert (values == 10).mean() == pytest.approx(0.75, abs=0.01)
+
+
+def test_a_river_is_held_at_the_top_before_the_mean_is_taken(store, tmp_path):
+    """docs/methods/water-seen.md, steps 4 and 5. The other way about, a pixel of the
+    map with a sliver of river in it would be as dark as the river itself."""
+    river = np.arange(D.TILE_PX) % 4 == 0  # one pixel wide, and always water
+    year(store, 2015, wet=np.broadcast_to(np.where(river, 100, 0), SHAPE), clear=100)
+    values = made(store, tmp_path)
+    assert values.mean() == pytest.approx(F.top() / 4, rel=0.01)
+
+
+def test_the_layer_does_not_use_an_old_copy_of_a_year(store, tmp_path, monkeypatch):
+    """A year that is made again has the name it had, and a file that is there already
+    is not downloaded. So other files have a folder of their own."""
+    year(store, 2015)
+    folders = []
+    monkeypatch.setattr(F, "build", lambda store, tiles, made, work: folders.append(work))
+    F.plan(store).build(tmp_path)
+    F.plan(store).build(tmp_path)
+    store.made[F.ANNUAL.name, "2015--P1Y"] = "2027-02-01T00:00:00Z"
+    F.plan(store).build(tmp_path)
+    assert folders[0] == folders[1] != folders[2]
+
+
+def test_the_legend_has_to_end_where_the_layer_does(store, tmp_path, monkeypatch):
+    year(store, 2015)
+    monkeypatch.setattr(C, "WOFS_PERMANENT_WATER", 0.6)
+    with pytest.raises(ValueError, match="legend of water-seen"):
+        F.plan(store).build(tmp_path)
+
+
+# --- Freetown ------------------------------------------------------------------------------------
+
+
+def places_in_freetown():
+    """Every spot that docs/flood-check.md is about: the four, and the other positions."""
+    doc = json.loads((C.DATA / "places-freetown.json").read_text())
+    ours = [dict(zip(doc["columns"], row, strict=False)) for row in doc["places"]]
+    return [(p["id"], p["lng"], p["lat"]) for p in ours if p["id"] in K.FREETOWN] + \
+           [(p.id, p.lng, p.lat) for p in K.SECOND]
+
+
+def test_freetown_has_no_value_whatever_the_record_says(store, tmp_path, monkeypatch, capsys):
+    """Wet or dry, seen often or not: its zeros are known to be false. Around it the
+    layer goes on."""
+    monkeypatch.setattr(D, "tiles_over", lambda bbox=C.BBOX: [FREETOWN])
+    monkeypatch.setattr(C, "WOFS_PIXEL_M", 30)
+    year(store, 2015, wet=left(0.7, 0, 100), clear=200, tile=FREETOWN)
+    field = F.plan(store).build(tmp_path)
+    assert not re.search(r" 0\.0% is left out", capsys.readouterr().out)
+    with rasterio.open(field.path) as src:
+        band = src.read(1)
+
+        def at(lng, lat):
+            return band[src.index(lng, lat)]
+
+        assert len(places_in_freetown()) == len(K.FREETOWN) + len(K.SECOND)
+        for name, lng, lat in places_in_freetown():
+            assert at(lng, lat) == src.nodata, name
+        # Regent, Waterloo and Lungi, which are not in the city.
+        for lng, lat in ((-13.2185, 8.4355), (-13.0696, 8.339), (-13.2266, 8.6402)):
+            assert at(lng, lat) != src.nodata, (lng, lat)
+        # And no pixel whose middle is in the city.
+        inside = rasterio.features.rasterize(fields.districts(["SL0402"]), band.shape,
+                                             transform=src.transform).astype(bool)
+    assert inside.sum() > 50_000
+    assert not (band[inside] != src.nodata).any()
 
 
 def test_judging_a_pixel():
@@ -276,6 +353,28 @@ def test_a_new_outline_is_another_recipe(store, only_the_west):
     only_the_west()
     assert F.plan(store).recipe != before
     assert F.settings() != settings
+
+
+def test_another_city_limit_is_another_recipe(store, tmp_path, monkeypatch):
+    """What is left out belongs to the settings: a copy that was made with another
+    limit may not stay up."""
+    store.held[F.ANNUAL.name, TILE] = {"2015--P1Y"}
+    before, settings = F.plan(store).recipe, F.settings()
+    districts = json.loads(fields.DISTRICTS.read_text())
+    [city] = [f for f in districts["features"] if f["properties"]["pcode"] == "SL0402"]
+    city["geometry"]["coordinates"].pop()
+    (tmp_path / "districts.geojson").write_text(json.dumps(districts))
+    monkeypatch.setattr(fields, "DISTRICTS", tmp_path / "districts.geojson")
+    assert F.settings() != settings
+    assert F.plan(store).recipe != before
+
+
+def test_a_district_that_is_not_there_is_an_error(monkeypatch):
+    """A new release could number them otherwise. The city would then be back on the
+    map, and nothing would say so."""
+    monkeypatch.setattr(C, "WOFS_LEFT_OUT", ("SL0499",))
+    with pytest.raises(ValueError, match="SL0499"):
+        F.settings()
 
 
 def test_a_new_year_is_another_recipe(store):
@@ -502,7 +601,7 @@ def test_the_country_and_its_sea(one_tile, capsys):
     km2 = 2000 * 10 * 900 / 1e6
     kinds = rows_of(out, "The country, 2015 to 2015")
     assert kinds["wet in 5% to 50%"][0] == f"{3 * km2:.0f}"
-    assert kinds["no value: permanent water, 50% or more"][0] == f"{(3200 * 100) * 9e-4 + km2:.0f}"
+    assert kinds["permanent water, 50% or more"][0] == f"{(3200 * 100) * 9e-4 + km2:.0f}"
     # A pixel is 34 m wide, so two of the ten columns are within 100 m.
     assert rows_of(out, "Where the") == {
         "within 100 m of the sea or water joined to it": [f"{km2 / 5:.0f}", "7%"],
@@ -540,7 +639,7 @@ def test_the_map_s_pixels_are_the_layer_s(store, near, tmp_path, monkeypatch):
     wet = np.random.default_rng(3).integers(0, 40, SHAPE)
     year(store, 2015, wet=wet, clear=left(0.499, 100, 40))
     percent, enough, permanent = F.judge(*near.counts(store, ["2015--P1Y"]))
-    out, valid, away = K.as_drawn(near, percent, near.land & enough & ~permanent)
+    out, valid, away = K.as_drawn(near, np.minimum(percent, F.top()), near.land & enough)
     with rasterio.open(F.plan(store).build(tmp_path).path) as src:
         row, column = src.index(near.place.lng, near.place.lat)
         band = src.read(1, window=((row - 30, row + 30), (column - 30, column + 30)))

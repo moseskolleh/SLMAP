@@ -12,7 +12,7 @@ any of them yet, and the site says so to whoever switches to Krio.
   to sign in first; an account is free.
 
 **If you are putting corrections in,** change the phrases in
-`apps/web/src/lib/i18n.ts` and, for the last 16, in `data/manifest.json`. Then run
+`apps/web/src/lib/i18n.ts` and, for the last 23, in `data/manifest.json`. Then run
 `npm run krio-sheet` in `apps/web`, which writes this page from them.
 
 | | English | Krio now |
@@ -99,19 +99,26 @@ any of them yet, and the site says so to whoever switches to Krio.
 | 80 | About this site | Bɔt dis sayt |
 | 81 | Heads up | Tek tɛm |
 | 82 | Showing the version built into this page, not the latest one published. | Dis na di wan we bin de insay dis pej. I nɔ to di las wan we wi pul. |
-| 83 | Flood frequency | Aw fɔ wata kin flod |
-| 84 | How often surface water has been observed here since 2015. | Omɔs tɛm wata dɔn tinap na dis ples frɔm 2015. |
-| 85 | Low ground | Grɔn we lo |
-| 86 | How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood. | Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod. |
-| 87 | Level with the stream | I lɛvɛl wit di wata |
-| 88 | 25 m above it | 25 m pas am |
-| 89 | Where there is no colour, most of the ground is more than 25 m above the stream that its water runs to. Zoom in to see narrow valleys. | Usai nɔ gɛt kɔlɔ, bɔku pan di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m. Mek di map big fɔ si di smɔl vali dɛn. |
-| 90 | Vegetation health | Aw di bush de du |
-| 91 | Greener or browner than in the same month of earlier years, since 2017. In the rains cloud hides the ground, and the last clear month stays up. | If di bush grin pas aw i bin de insay di sem mɔnt na di ɔda ia dɛn, frɔm 2017, ɔ i nɔ grin rich. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil. |
-| 92 | Browner than usual | I nɔ grin lɛk aw i kin de |
-| 93 | Much as usual | Lɛk aw i kin de |
-| 94 | Greener than usual | I grin pas aw i kin de |
-| 95 | Cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too. | Klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay. |
-| 96 | No clear view | Wi nɔ ebul si klia |
-| 97 | People in the flood zone | Pipul we de na di flod ples |
-| 98 | Population living where surface water is observed in more than one year in five. | Pipul we de na ples usai wata kin flod pas wan ia pan fɛv. |
+| 83 | Where water has been seen | Usai wi dɔn si wata |
+| 84 | How often this ground was water in a clear satellite picture. Floods that last hours, and floods in towns, are mostly missing. Freetown is left blank. | Aw bɔku tɛm wata bin de na dis grɔn insay klia satɛlayt pikchɔ. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf Fritɔŋ blank. |
+| 85 | Never seen wet | Wi nɔ ɛva si wata |
+| 86 | Wet in half or more | Wata de insay af ɔ mɔ |
+| 87 | In Freetown floods are reported that the satellites did not see, so the city is left blank. Other ground is too steep to judge, or was hardly ever seen. | Na Fritɔŋ, pipul dɔn tɔk bɔt flod we di satɛlayt nɔ si, so wi lɛf di siti blank. Ɔda grɔn tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm. |
+| 88 | Not known | Wi nɔ sabi |
+| 89 | “Never seen wet” does not mean it stays dry. | “Wi nɔ ɛva si wata” nɔ min se i de dray ɔltɛm. |
+| 90 | Low ground | Grɔn we lo |
+| 91 | How high the ground is above the stream or the sea that its water runs to. Water collects where it is low. This does not say where it will flood. | Aw di grɔn ay pas di wata ɔ di si we in wata de rɔn go. Wata kin gɛda usai di grɔn lo. Dis nɔ de tɛl yu usai go flod. |
+| 92 | Level with the stream | I lɛvɛl wit di wata |
+| 93 | 25 m above it | 25 m pas am |
+| 94 | Where there is no colour, most of the ground is more than 25 m above the stream that its water runs to. Zoom in to see narrow valleys. | Usai nɔ gɛt kɔlɔ, bɔku pan di grɔn ay pas di wata we i de rɔn go bay mɔ dan 25 m. Mek di map big fɔ si di smɔl vali dɛn. |
+| 95 | Vegetation health | Aw di bush de du |
+| 96 | Greener or browner than in the same month of earlier years, since 2017. In the rains cloud hides the ground, and the last clear month stays up. | If di bush grin pas aw i bin de insay di sem mɔnt na di ɔda ia dɛn, frɔm 2017, ɔ i nɔ grin rich. We ren de, klawd de kɔba di grɔn, so di las klia mɔnt de de stil. |
+| 97 | Browner than usual | I nɔ grin lɛk aw i kin de |
+| 98 | Much as usual | Lɛk aw i kin de |
+| 99 | Greener than usual | I grin pas aw i kin de |
+| 100 | Cloud hid the ground this month, or hides it so often that nobody can say what is usual. Rivers are left out too. | Klawd kɔba di grɔn dis mɔnt, ɔ i kin kɔba am so te nɔbɔdi nɔ sabi aw i kin de. Wi nɔ put riva dɛn insay. |
+| 101 | No clear view | Wi nɔ ebul si klia |
+| 102 | Flood frequency | Aw fɔ wata kin flod |
+| 103 | How often a flood has been seen here. Not known yet: the satellite pictures do not show the floods of Freetown. | Aw bɔku tɛm wi dɔn si flod na dis ples. Wi nɔ sabi yet: di satɛlayt pikchɔ dɛn nɔ de sho di flod dɛn na Fritɔŋ. |
+| 104 | People in the flood zone | Pipul we de na di flod ples |
+| 105 | Population living where water was seen in more than one in five of the satellite's views. | Pipul we de na ples usai di satɛlayt si wata pas wan tɛm pan fɛv. |

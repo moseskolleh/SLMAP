@@ -1,6 +1,6 @@
 /**
  * Every view is addressable:
- *   /?place=kroo-bay&layer=flood-frequency&lang=kri
+ *   /?place=kroo-bay&layer=vegetation-anomaly&lang=kri
  *   /?lng=-13.2417&lat=8.4878&z=15&unit=SL0402&bg=satellite
  *
  * This is the distribution mechanism, not a nicety. A reporter shares a link to

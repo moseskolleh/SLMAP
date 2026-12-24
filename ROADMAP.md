@@ -30,13 +30,13 @@ are written: CI prints today's.
 | `ruff check .` | ✅ clean |
 | `pytest` | ✅ 138 passing, 5 expected failures |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ provinces and districts current; chiefdoms blocked, and correctly declared |
-| `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 4 pending |
+| `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 5 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
 | `.gitignore` | ✅ exists |
-| Data layers on the site | **2 of 4**: vegetation health and low ground. In the repository all four are `pending`; see 2.2 |
+| Data layers on the site | **3 of 5**: where water has been seen, low ground and vegetation health. In the repository all five are `pending`; see 2.2 |
 
 Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
-built and the *documentation* is unusually good. Two layers now go all the way
+built and the *documentation* is unusually good. Three layers now go all the way
 from their source to the reader's screen, by way of GitHub Pages; the
 architecture still has not been tested by a single end-to-end run against real
 object storage, and no layer has been checked on the ground. Phase 1 is
@@ -613,8 +613,16 @@ No service worker exists. Either build it or drop the claim.
 
 The layer the project is for. Nothing here ships without validation.
 
-### 3.1 🔧 Start from DE Africa WOfS, not Sentinel-1
-`docs/methods/flood-frequency.md` names **Digital Earth Africa WOfS** as the
+### 3.1 🔧 Start from DE Africa WOfS, not Sentinel-1 ✅
+
+> **Done, and it is not the flood layer.** `pipeline/flood/water_seen.py` adds up Digital
+> Earth Africa's yearly counts since 2015. The check of 3.7 found that they do not show the
+> floods of Freetown. So the layer is on the map as **Where water has been seen**
+> (`water-seen`), Freetown is left blank, and `flood-frequency` stays `pending` for the
+> radar work below, which has to pass the same check. **Known gap:** every other town
+> still reads as dry, and nobody has checked one.
+
+`docs/methods/flood-frequency.md` named **Digital Earth Africa WOfS** as the
 primary source — continental, Landsat-derived, already computed and validated
 by an institution you can cite. `pipeline/flood/wofs.py` is named for it but
 implements only the Sentinel-1 path. Build the WOfS ingest first: it is faster,
@@ -718,7 +726,7 @@ data. Derive the end date from the run date.
 
 > **Partly done.** `pipeline/rastertiles.py` draws PMTiles from a GeoTIFF of
 > numbers, in the colours of the legend, and works a sample of the pixels out
-> again afterwards. Vegetation and low ground go through it. **Not done:** the
+> again afterwards. All three layers on the map go through it. **Not done:** the
 > run that takes an export out of Earth Engine and through it, and the COG to
 > download.
 
@@ -732,9 +740,10 @@ CLI in the workflow (`requirements.txt` notes they are not pip-installable).
 > satellite record of 2015 to 2025 does not show the floods of any of the four places.
 > In the days after each one that we found, the ground was under cloud or no picture was
 > taken. The record does show open ground that is under water for part of the time: river
-> plains, but also tidal shore and rice swamps. **Waiting for the owner:** whether that
-> much goes on the map, and under what name. Until then the layer stays `pending`. **Not
-> done:** NDMA's own list of floods.
+> plains, but also tidal shore and rice swamps. The owner decided on 24 December 2026 that
+> this much goes on the map under another name, without Freetown (3.1). `flood-frequency`
+> stays `pending`, and so does exposure (Phase 5), which counts from it. **Not done:** the
+> same check of the radar layer, and NDMA's own list of floods.
 
 The bar set by the methods doc: compare against known August inundation in
 **Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017
@@ -745,11 +754,19 @@ products against local ground truth in a high-rainfall West African coastal
 city is a real and unfilled gap, and Freetown is badly under-studied for its
 rainfall and its exposure.
 
-### 3.8 📄 Complete the methods page
+### 3.8 📄 Complete the methods page ◐
+
+> **Done for the water record**, which has [a page of its own](docs/methods/water-seen.md).
+> That of flood frequency is for the radar layer now, and stays unfinished. `publish.py` and
+> `site_layers.py` hold a layer back for as long as its page says so.
+
 `## Processing` and `## Validation` both read "TO BE WRITTEN". Every threshold,
 every mask, the minimum-observation rule, and the validation results.
 
-### 3.9 🔧 Flip the manifest to `ready`
+### 3.9 🔧 Flip the manifest to `ready` ◐
+
+> **Done for the water record**, in the build of the site and not in the repository (2.2).
+
 Set `url`, `updated`, `citation`; `status: "ready"`. The panel, legend and map
 already handle a ready raster layer — no component changes, which is the
 architecture working as designed.
@@ -965,13 +982,20 @@ outlives the project's funding.
 Makes the data discoverable to the wider EO community at low cost, and is
 increasingly expected of a published EO dataset.
 
-### 8.4 📄 Finish every methods page
-Three of five have "TO BE WRITTEN" sections. `docs/methods/README.md` is
+### 8.4 📄 Finish every methods page ◐
+
+> **Partly done.** The three layers on the map have complete pages. Flood frequency and
+> population exposure still have "TO BE WRITTEN" sections, and are not on it.
+
+Three of five had "TO BE WRITTEN" sections. `docs/methods/README.md` is
 unambiguous: *"Every layer needs a page here before it ships. No exceptions, no
 'we'll write it later.'"*
 
-### 8.5 📄 Per-layer citations in the manifest
-Every layer's `citation` is `null`. `MapView.tsx` already passes it to MapLibre
+### 8.5 📄 Per-layer citations in the manifest ◐
+
+> **Done for the three layers on the map.** It is `null` for the two that are not built.
+
+Every layer's `citation` was `null`. `MapView.tsx` already passes it to MapLibre
 as source attribution, so filling it in propagates to the map automatically.
 
 ### 8.6 📄 A sources and licence page ✅

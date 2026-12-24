@@ -3,8 +3,8 @@
 Digital Earth Africa puts its products in a public bucket, as GeoTIFFs on one
 grid: EPSG:6933, 30 m pixels, tiles of 96 km. Sierra Leone is twenty of them.
 This lists what is there, downloads it, and joins the tiles into one array.
-No account and no key. The vegetation layer reads it, and the water record that
-the flood layer is to be made from is in the same place.
+No account and no key. The vegetation layer and the one of where water has been
+seen both read it.
 
   tiles_over    which tiles a bounding box needs
   Store         the bucket: which periods a tile has, and its files
@@ -235,11 +235,18 @@ def mosaic(store: Store, product: Product, period: str, band: str, tiles: Iterab
 
 def land(frame: Frame):
     """True where the country is: a pixel whose centre is inside a province."""
+    return inside(fields.outline(), frame)
+
+
+def inside(shapes: list[dict], frame: Frame, *, all_touched: bool = False):
+    """True where these shapes are, which are in degrees: a pixel whose centre is
+    inside one of them, or with `all_touched` any that one of them touches."""
     from rasterio.features import rasterize
     from rasterio.warp import transform_geom
 
-    shapes = [transform_geom("EPSG:4326", CRS, shape) for shape in fields.outline()]
-    return rasterize(shapes, frame.shape, transform=frame.transform).astype(bool)
+    there = [transform_geom("EPSG:4326", CRS, shape) for shape in shapes]
+    return rasterize(there, frame.shape, transform=frame.transform,
+                     all_touched=all_touched).astype(bool)
 
 
 def to_degrees(values, valid, frame: Frame, pixel_m: float, *, bbox=C.BBOX,

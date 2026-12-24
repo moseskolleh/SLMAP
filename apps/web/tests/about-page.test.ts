@@ -26,7 +26,8 @@ function read(...ready: string[]): string {
 
 const ALL = bundledManifest.layers.map((l) => l.id);
 const FIRST = ["terrain-susceptibility", "vegetation-anomaly"];
-const WATER = "It shows where satellites have seen water. They pass every few days";
+const SEEN = ["water-seen", ...FIRST];
+const WATER = "It shows where satellites have seen water. They pass about once a week";
 
 beforeEach(() => {
   for (const l of bundledManifest.layers) l.status = "pending";
@@ -36,7 +37,7 @@ describe("the About page", () => {
   it("promises everything while nothing is ready, and claims nothing", () => {
     const text = read();
     expect(text).toContain(
-      "Once its layers are built, it will show where satellites have seen water, which ground lies low beside a stream, how green the land is against earlier years and who lives in the flood zone.",
+      "Once its layers are built, it will show where satellites have seen water, which ground lies low beside a stream, how green the land is against earlier years, how often a flood has been seen and who lives in the flood zone.",
     );
     expect(text).not.toContain("It shows");
     expect(text).toContain("None of the layers from satellites is published yet.");
@@ -45,7 +46,7 @@ describe("the About page", () => {
   it("says what is on the map, and that water is not", () => {
     const text = read(...FIRST);
     expect(text).toContain(
-      "It shows which ground lies low beside a stream and how green the land is against earlier years. Once the other layers are built, it will show where satellites have seen water and who lives in the flood zone.",
+      "It shows which ground lies low beside a stream and how green the land is against earlier years. Once the other layers are built, it will show where satellites have seen water, how often a flood has been seen and who lives in the flood zone.",
     );
     expect(text).not.toContain(WATER);
     expect(text).toContain("Where satellites have seen water is not on it yet");
@@ -56,7 +57,19 @@ describe("the About page", () => {
     expect(text).toContain("Not all of the layers from satellites are published yet.");
   });
 
-  it("says that it shows water once it does", () => {
+  it("says that it shows water once it does, and what is missing from it", () => {
+    const text = read(...SEEN);
+    expect(text).toContain(WATER);
+    expect(text).toContain("floods in towns, and floods that last hours, are mostly missing");
+    expect(text).toContain("Freetown is left blank");
+    // How often a flood has been seen is something else, and still to come.
+    expect(text).toContain(
+      "Once the other layers are built, it will show how often a flood has been seen and who lives in the flood zone.",
+    );
+    expect(text).not.toContain("is not on it yet");
+  });
+
+  it("promises nothing once everything is there", () => {
     const text = read(...ALL);
     expect(text).toContain(WATER);
     expect(text).not.toContain("Once");
@@ -64,8 +77,8 @@ describe("the About page", () => {
   });
 
   it("warns on every day that a place with nothing on it may still flood", () => {
-    for (const ready of [[], FIRST, ["flood-frequency"], ALL]) {
-      expect(read(...ready)).toContain("a place with nothing on the map may still flood");
+    for (const ready of [[], FIRST, SEEN, ["flood-frequency"], ALL]) {
+      expect(read(...ready)).toMatch(/a place with nothing on the map,? may still flood/);
     }
   });
 });

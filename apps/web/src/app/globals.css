@@ -339,6 +339,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .ramp-words span { max-width: 50%; line-height: 1.3; }
 .ramp-words span:last-child { text-align: right; }
 .ramp-words .middle { text-align: center; }
+.legend-note { margin: 7px 0 0; font-size: 12px; line-height: 1.35; }
 .nodata { margin-top: 9px; border-top: 1px solid var(--line); padding-top: 7px; }
 .nodata summary { cursor: pointer; color: var(--warn); font-size: 11.5px; }
 .nodata p { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; }
@@ -539,6 +540,8 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
     /* The strip's height comes off the sheet, so that the country still fits. */
     flex-grow: 104; align-items: stretch; gap: 0; padding: 0;
   }
+  /* A legend with a note is a line taller. That comes off the sheet too. */
+  .map-wrap:has(.legend-note) { flex-grow: 150; }
   .map-wrap:has(.legend) .map-top { position: absolute; inset: 8px auto 12px 8px; }
   /* As tall as its column of buttons, or the last of them is cut off. */
   .map-wrap:has(.legend) .map { position: relative; inset: auto; flex: 1 0 200px; min-height: 0; }

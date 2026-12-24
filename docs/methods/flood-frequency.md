@@ -4,54 +4,46 @@
 
 ## The question
 
-*How often has water actually been seen sitting on this spot?*
+*How often has a flood actually been seen on this spot?*
 
-Not "will it flood" — how often satellites have observed water here since 2015.
+Not "will it flood" — how often satellites have observed one here since 2015.
 That distinction is the whole integrity of this layer.
+
+**There is no answer yet.** The water record that was to be it, Digital Earth Africa's
+Water Observations from Space, was [checked in December 2026](../flood-check.md) and does
+not show the floods of Kroo Bay, Susan's Bay, Culvert and Lumley. What it does show is on
+the map under another name, [Where water has been seen](water-seen.md). This page is for
+what comes after it: radar.
 
 ## Source
 
-Primary: **Digital Earth Africa — Water Observations from Space (WOfS)**.
-Continental, Landsat-derived, per-pixel water observation frequency, already
-computed and validated by an institution you can cite. Starting here rather than
-processing Sentinel-1 from scratch saves months and buys credibility.
-
-Supplement for the rainy season: **Sentinel-1 GRD** SAR, which sees through the
-July–August cloud deck that blinds optical sensors over Freetown. This matters
-more here than in most places — Freetown receives roughly 3,000mm/year and the
-peak flood months are precisely the months Sentinel-2 cannot see the ground.
+**Sentinel-1 GRD** SAR, which sees through the July–August cloud deck that blinds
+optical sensors over Freetown. This matters more here than in most places —
+Freetown receives roughly 3,000mm/year and the peak flood months are precisely the
+months in which Landsat and Sentinel-2 cannot see the ground.
 
 | Property | Value |
 |---|---|
-| Resolution | 30m (WOfS) / 10m (S1) |
+| Resolution | 10m (S1) |
 | Period | 2015 – present |
-| Licence | CC BY 4.0 / Copernicus open |
+| Licence | Copernicus open |
 
 ## Processing
 
-TO BE WRITTEN if the layer goes on the map. `pipeline/flood/frequency.py` makes one from
-Digital Earth Africa's yearly counts, and nothing publishes it. As it stands:
-
-- a pixel with fewer than 50 clear views (`WOFS_MIN_CLEAR_VIEWS`) has no value;
-- one that was water in 50% of its clear views or more (`WOFS_PERMANENT_WATER`) is a river,
-  a lake or the estuary, and has none either;
-- a drawn pixel is 30 m (`WOFS_PIXEL_M`) and the mean of up to four of the source's, and
-  its number is a percentage, while `wofs.py` writes a fraction.
-
-The page must record: the water/non-water threshold, the
-terrain-shadow and permanent-water masks, the cloud-and-shadow screening, and the
-minimum clear-observation count below which a pixel is returned as no-data
-rather than as a low frequency. That last one matters — a pixel observed twice
+TO BE WRITTEN. `pipeline/flood/wofs.py` has the steps, and has never been run against
+Earth Engine. The page must record: the water/non-water threshold, the
+terrain-shadow and permanent-water masks, the edges of the swath that are cut off,
+and the minimum number of valid observations below which a pixel is returned as
+no-data rather than as a low frequency. That last one matters — a pixel observed twice
 is not evidence of anything, and rendering it as "0% flooded" is a lie of omission.
 
 ## Validation
 
-TO BE WRITTEN, from [the check of December 2026](../flood-check.md). It found that the
-record of Digital Earth Africa does not show the floods of these four places.
-
-The honest bar: compare against known August inundation in Kroo
+TO BE WRITTEN. The honest bar: compare against known August inundation in Kroo
 Bay, Susan's Bay, Culvert and Lumley, plus whatever NDMA holds on the 2017 and
-subsequent events. Report agreement and disagreement.
+subsequent events. Report agreement and disagreement. [The check of the Landsat
+record](../flood-check.md) has dates and sources for nine floods there, and is the one to
+repeat. Radar passes every few days too, so it may not show them either.
 
 **This is also the publishable contribution.** Validating global flood products
 against local ground truth in a high-rainfall West African coastal city is a real
@@ -63,7 +55,7 @@ its exposure.
 - **Dense urban.** SAR backscatter in built-up areas is unreliable; flooded streets
   between buildings are routinely missed. Under-detection in exactly the
   informal settlements that matter most is the central weakness of this layer.
-- **Under canopy.** Water beneath forest is invisible to both sensors.
+- **Under canopy.** Water beneath forest is invisible to the radar.
 - **Radar shadow and layover** on the Freetown Peninsula's steep slopes. Active
   layover and shadow are masked per pass, from each pass's viewing geometry, and
   backscatter is corrected for slope before the water threshold. *Passive*

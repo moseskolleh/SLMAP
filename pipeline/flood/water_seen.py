@@ -1,37 +1,44 @@
-"""Flood frequency: in what share of the clear views since 2015 was this spot water?
+"""Where water has been seen: in what share of the clear views since 2015 was this spot water?
 
 Digital Earth Africa has sorted every Landsat picture of the continent, pixel
 by pixel, into water, dry ground and could not tell. For each year it counts
 the clear views of a pixel and the views in which it was water. This adds the
 years up and divides the one by the other. It does not decide what is water:
 that is theirs, and is called WOfS, Water Observations from Space.
-docs/methods/flood-frequency.md is the page for it.
+docs/methods/water-seen.md is the page for it.
 
 What the number is not
 ----------------------
-It is a share of the clear views, not of the year. Clear views come in the dry
-months. In July and August there are hardly any, so a place that is under water
-for just those two months can read zero. Nor is Landsat likely to pass, under a clear
-sky, while a flood in a town lasts. check_places.py, beside this file, measured
-what that means for four places in Freetown that are known to flood: most of
-their ground reads zero, and around our points for them none of it, away from the
-shore, more than 2%.
+It is not how often a place floods. docs/flood-check.md is the check of that, and
+the reason for this layer's name. The number is a share of the clear views, not of
+the year. Clear views come in the dry months. In July and August there are hardly
+any, so a place that is under water for just those two months can read zero. Nor is
+Landsat likely to pass, under a clear sky, while a flood in a town lasts.
+check_places.py, beside this file, measured what that means for four places in
+Freetown that are known to flood: most of their ground reads zero, and around our
+points for them none of it, away from the shore, more than 2%.
 
 Nor does it say why there was water. A shore that the tide covers in up to half
 of its clear views has a value, and so has a swamp where rice is grown. Of the
-940 square kilometres that were wet in 5% of their views or more, 436 are within
-a kilometre of the sea or of water joined to it.
+940 square kilometres that were wet in 5 to 50% of their views, 436 are within a
+kilometre of the sea or of water joined to it.
 
 What has no value
 -----------------
-Three kinds of ground are left empty, and none of them is ever given a zero:
+Three kinds of ground are left empty, and none of them is ever given a zero. Inside
+the country the map draws the lines there that stand for "not known":
 
+  - Freetown, WOFS_LEFT_OUT. Floods are reported there that the record does not have,
+    so its zeros are known to be false.
   - ground with fewer clear views than WOFS_MIN_CLEAR_VIEWS. Nearly all of it
     has none whatever: Digital Earth Africa leaves out slopes, where shadow
     looks like water. That is an eighth of the country.
-  - permanent water: a pixel that was water in WOFS_PERMANENT_WATER of its
-    clear views or more is a river, a lake or the estuary.
   - what lies outside the country's outline, the sea included.
+
+A pixel that was water in WOFS_PERMANENT_WATER of its clear views or more is a
+river, a lake or the estuary. It has the colour of the top of the legend, whether it
+was water half of the time or always. Left empty, it would have the lines, although
+nothing is known better of it than that it is water.
 """
 from __future__ import annotations
 
@@ -45,7 +52,7 @@ import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
 
-LAYER = "flood-frequency"
+LAYER = "water-seen"
 #: From 0 to 100, not from 0 to 1. The name says so because wofs.py writes the
 #: same thing as a fraction, in a band called "frequency", and a threshold made
 #: for the one, like config.EXPOSURE_THRESHOLD, would be nonsense on the other.
@@ -63,10 +70,12 @@ CREDIT = ("Digital Earth Africa, Water Observations from Space, CC BY 4.0. Lands
 def settings() -> dict:
     return {
         "algorithm": C.WOFS_ALGORITHM_VERSION,
+        "first_year": int(C.FLOOD_START[:4]),
         "min_clear_views": C.WOFS_MIN_CLEAR_VIEWS,
         "permanent_water": C.WOFS_PERMANENT_WATER,
         "min_pixel_cover": C.OVERVIEW_MIN_VALID_FRACTION,
         "pixel_m": C.WOFS_PIXEL_M,
+        "left_out": fields.districts_digest(C.WOFS_LEFT_OUT),
         "outline": fields.outline_digest(),
     }
 
@@ -81,7 +90,9 @@ def plan(store: D.Store | None = None) -> fields.Plan:
     # and in one tile only.
     files = D.fingerprint(store, ANNUAL, sorted(have), made, ("count_wet", "count_clear"))
     return fields.Plan({**settings(), "years": made, "files": files},
-                       lambda work: build(store, sorted(have), made, work))
+                       # A folder for each set of files. One that they make again has the
+                       # same name, and the old one would be taken for it.
+                       lambda work: build(store, sorted(have), made, work / files))
 
 
 def when_made(store: D.Store, tile: D.Tile, years: list[str]) -> dict[str, str]:
@@ -138,24 +149,36 @@ def sums(store: D.Store, tile: D.Tile, years: list[str], work: Path):
 def judge(wet, clear):
     """(percent, enough, permanent): in what share of the clear views it was
     water, whether there were enough of them to say so, and whether it is a
-    river rather than a flood."""
+    river, a lake or the estuary."""
     import numpy as np
 
     enough = clear >= C.WOFS_MIN_CLEAR_VIEWS
     percent = np.divide(100.0 * wet, clear, out=np.zeros(clear.shape), where=enough)
+    return percent.astype(np.float32), enough, enough & (percent >= top())
+
+
+def top() -> float:
+    """The top of the legend, in percent. From there on it is permanent water."""
     # 100 * 0.55 is 55.00000000000001, and a pixel at 55% would be under it.
-    limit = round(100 * C.WOFS_PERMANENT_WATER, 6)
-    return percent.astype(np.float32), enough, enough & (percent >= limit)
+    return round(100 * C.WOFS_PERMANENT_WATER, 6)
 
 
 def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path) -> fields.Field:
     """`made`: the years to add up, and when each of them was made."""
     import numpy as np
+    import publish
     from rasterio import windows
 
+    [entry] = [x for x in publish.load()["layers"] if x["id"] == LAYER]
+    if entry["domain"] != [0, top()]:
+        raise ValueError(f"the legend of {LAYER} goes from {entry['domain']}, and the layer from "
+                         f"0 to {top():g}, which is config.WOFS_PERMANENT_WATER")
     years = list(made)
     frame = D.Frame.of(tiles)
     ground = D.land(frame)
+    # Touched, and not only when its middle is inside: no number on the map has any of
+    # the city in it.
+    city = ground & D.inside(fields.districts(C.WOFS_LEFT_OUT), frame, all_touched=True)
     values = np.zeros(frame.shape, np.float32)
     shown = np.zeros(frame.shape, bool)
     thin = rivers = 0
@@ -164,24 +187,25 @@ def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path)
         if not ground[here].any():
             continue
         percent, enough, permanent = judge(*sums(store, tile, years, work / ANNUAL.name))
-        values[here] = percent
-        shown[here] = ground[here] & enough & ~permanent
-        thin += int((ground[here] & ~enough).sum())
-        rivers += int((ground[here] & permanent).sum())
+        rest = ground[here] & ~city[here]
+        values[here] = np.minimum(percent, top())
+        shown[here] = rest & enough
+        thin += int((rest & ~enough).sum())
+        rivers += int((rest & permanent).sum())
     if not shown.any():
         raise D.DEAfricaError(f"no pixel has {C.WOFS_MIN_CLEAR_VIEWS} clear views")
 
-    land = int(ground.sum())
+    land, blank = int(ground.sum()), int(city.sum())
     print(f"  {years[0][:4]} to {years[-1][:4]}: {shown.sum() / land:.1%} of the country has a "
-          f"value, {thin / land:.1%} was not seen often enough, {rivers / land:.1%} is permanent "
-          f"water")
+          f"value, {thin / land:.1%} was not seen often enough, {blank / land:.1%} is left out. "
+          f"{rivers / land:.1%} is permanent water")
 
     # The tiles are half as large again as the country, and the next step makes
     # several copies of what it is given.
     rows, columns = (np.flatnonzero(ground.any(axis=a)) for a in (1, 0))
     part = slice(rows[0], rows[-1] + 1), slice(columns[0], columns[-1] + 1)
     corner = windows.transform(windows.Window(columns[0], rows[0], 1, 1), frame.transform)
-    del ground
+    del ground, city
     values, shown = values[part].copy(), shown[part].copy()
     out, valid, grid = D.to_degrees(values, shown, SimpleNamespace(transform=corner),
                                     C.WOFS_PIXEL_M)
@@ -191,7 +215,7 @@ def build(store: D.Store, tiles: list[D.Tile], made: dict[str, str], work: Path)
     drawn = out[valid]
     print(f"  never seen wet: {(drawn == 0).mean():.1%} of what has a value; wet in 5% of the "
           f"views or more: {(drawn >= 5).mean():.1%}")
-    path = fields.write(work / f"{LAYER}.tif", np.clip(out, 0, 100, out=out), valid, grid, BAND)
+    path = fields.write(work / f"{LAYER}.tif", fields.held(out, 0, top()), valid, grid, BAND)
     return fields.Field(
         path=path,
         band=BAND,

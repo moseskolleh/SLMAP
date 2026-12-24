@@ -4,7 +4,12 @@
 
 ## The question
 
-*How many people live where water has been seen more than one year in five?*
+*How many people live where water was seen in more than one in five of the satellite's views?*
+
+**It cannot be answered yet, and nothing is counted.** It needs a map of floods. The one it was
+to be counted from [does not show the floods of Freetown](../flood-check.md), and is on the map
+as [Where water has been seen](water-seen.md), which is not a flood map. People may not be counted
+from that one either: in the places that are known to flood it would find next to nobody.
 
 ## Source
 
@@ -20,6 +25,10 @@
 Resample flood frequency to the population grid, threshold at >20% of
 observations, and sum population within each admin unit. Publish as a flat JSON
 keyed by admin code.
+
+## Validation
+
+TO BE WRITTEN. It waits for a map of floods that has been checked.
 
 ## Known failure modes
 

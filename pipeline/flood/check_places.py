@@ -5,7 +5,7 @@
     python3 pipeline/flood/check_places.py --figures docs/flood-check
     python3 pipeline/flood/check_places.py --flood 2024-08-24
 
-flood/frequency.py makes a map of how often Landsat has seen water since 2015.
+flood/water_seen.py makes a map of how often Landsat has seen water since 2015.
 Before that map is shown to anybody, this asks what it says about Kroo Bay,
 Susan's Bay, Culvert and Lumley, which are known to flood, and about a few
 places elsewhere for comparison. It prints tables and decides nothing.
@@ -24,7 +24,7 @@ docs/flood-check.md is written from them.
   country    where in the country the layer does show water coming and going
 
 The sums and the rules are the layer's own, but the tables count the source's
-pixels, as they are before frequency.py lays them on the map's grid. There a
+pixels, as they are before water_seen.py lays them on the map's grid. There a
 pixel is the mean of up to four of them, so the map shows less ground at exactly
 zero than the tables do. The table "drawn" says by how much.
 
@@ -57,7 +57,7 @@ import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
 import web  # noqa: E402
-from flood import frequency as F  # noqa: E402
+from flood import water_seen as F  # noqa: E402
 
 WORK = C.WORK / "flood-check"
 
@@ -459,9 +459,10 @@ def show_drawn(store, years, town) -> None:
         drawn = out[valid & (away <= RADII[-1])]
         rows.append([place.name, source.size, f"{(source == 0).mean():.0%}", drawn.size,
                      f"{(drawn == 0).mean():.0%}"])
-    table(f"Never seen wet, land within {RADII[-1]} m that has a value: in the source's pixels, "
-          f"and on the map, where each is a mean of them",
-          ["place", "source's pixels", "exactly zero", "the map's", "exactly zero"], rows)
+    table(f"Never seen wet, land within {RADII[-1]} m that was seen often enough: in the source's "
+          f"pixels, and on the map's grid, where each is a mean of them. The map itself leaves "
+          f"Freetown blank",
+          ["place", "source's pixels", "exactly zero", "on the map's grid", "exactly zero"], rows)
 
 
 def show_years(store, years, town) -> None:
@@ -1182,11 +1183,13 @@ def show_country(store, made) -> None:
     names = {UNSEEN: "no value: too few clear views", NEVER: "never seen wet",
              SELDOM: f"wet in up to {MISTAKES}% of the views",
              SOMETIMES: f"wet in {MISTAKES}% to {WET}%", OFTEN: f"wet in {WET}% to {half}",
-             ALWAYS: f"no value: permanent water, {half} or more"}
+             ALWAYS: f"permanent water, {half} or more"}
     table(f"The country, {span(made)}", ["", "km²", "share of the land"],
           [[text, f"{n[k] * km2:,.0f}", f"{n[k] / land.sum():.2%}"] for k, text in names.items()])
-    print(f"\nOf the ground with a value, {n[NEVER] / n[NEVER:ALWAYS].sum():.1%} was never seen "
-          f"wet, in the source's pixels. frequency.py says the same of the map's when it makes it.")
+    print(f"\nOf the ground that was seen often enough and is not permanent water, "
+          f"{n[NEVER] / n[NEVER:ALWAYS].sum():.1%} was never seen wet, in the source's pixels. "
+          f"What water_seen.py prints is of the map's pixels, with the rivers and without "
+          f"Freetown.")
 
     often = land & (kinds == OFTEN)
     # The sea is the largest body of water there is. Everything joined to it is

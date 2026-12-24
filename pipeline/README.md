@@ -10,12 +10,12 @@ pip install -r pipeline/requirements.txt
 | Script | Does | State |
 |---|---|---|
 | `boundaries/fetch_admin.py` | OCHA COD-AB ADM1/2/3 from HDX | **works, stdlib only** |
-| `flood/frequency.py` | how often each spot was water in a clear picture, from Digital Earth Africa | works, and is **not used**: see [`docs/flood-check.md`](../docs/flood-check.md) |
+| `flood/water_seen.py` | how often each spot was water in a clear picture, from Digital Earth Africa | **works**, needs numpy and rasterio. It is not the flood layer: see [`docs/flood-check.md`](../docs/flood-check.md) |
 | `flood/check_places.py` | what that record shows at four places that are known to flood | **works**, needs matplotlib too |
 | `flood/wofs.py` | Sentinel-1 water frequency | drafted, needs validation |
 | `vegetation/anomaly.py` | is it greener or browner than in the same month of recent years, from Digital Earth Africa | **works**, needs numpy and rasterio |
 | `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |
-| `site_layers.py` | makes those two and puts them on the site, in the Pages workflow | **works** |
+| `site_layers.py` | makes those three and puts them on the site, in the Pages workflow | **works** |
 | `rastertiles.py` | a layer's numbers to tiles in the colours of its legend | **works** |
 | `exposure/zonal.py` | People in the flood zone | deliberately unimplemented |
 | `places/build_gazetteer.py` | the places the search box knows, from OpenStreetMap and COD-AB | **works, stdlib only** |

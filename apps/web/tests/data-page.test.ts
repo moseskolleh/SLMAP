@@ -47,7 +47,7 @@ describe("the layers, before any is published", () => {
     const { part, text } = read();
     expect(text).toContain("None is published yet");
     expect(text).toContain(
-      "Not built yet: Flood frequency, Low ground, Vegetation health and People in the flood zone.",
+      "Not built yet: Where water has been seen, Low ground, Vegetation health, Flood frequency and People in the flood zone.",
     );
     expect(part).toContain('href="/methods"');
     expect(part).not.toContain("<h3");
@@ -83,7 +83,7 @@ describe("a layer that is on the map and has no file here", () => {
     const { text } = read();
     expect(text).not.toContain("None is published yet");
     expect(text).toContain(
-      "Not built yet: Flood frequency, Low ground and People in the flood zone.",
+      "Not built yet: Where water has been seen, Low ground, Flood frequency and People in the flood zone.",
     );
   });
 
@@ -125,7 +125,7 @@ describe("a layer that has been published with its files", () => {
     expect(part).toContain('href="/methods/flood-frequency"');
     expect(text).not.toContain("There is no file of it here");
     expect(text).not.toContain("None is published yet");
-    // The other three are still not there, and are not listed as if they were.
+    // The others are still not there, and are not listed as if they were.
     expect(part.match(/SHA-256/g)).toHaveLength(1);
     expect(part.match(/<h3/g)).toHaveLength(1);
   });
