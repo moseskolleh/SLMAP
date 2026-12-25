@@ -8,8 +8,9 @@
 
 **It cannot be answered yet, and nothing is counted.** It needs a map of floods. The one it was
 to be counted from [does not show the floods of Freetown](../flood-check.md), and is on the map
-as [Where water has been seen](water-seen.md), which is not a flood map. People may not be counted
-from that one either: in the places that are known to flood it would find next to nobody.
+as [Where water has been seen](water-seen.md), which is not a flood map. [Radar does not show
+them either](../radar-check.md). People may not be counted from one or the other: in the places
+that are known to flood it would find next to nobody.
 
 ## Source
 

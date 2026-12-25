@@ -112,7 +112,8 @@ Pages workflow and go out with the site, under `/layers/`.
 - **A changed setting**, in `config.py` or in the layer's legend, makes the layer
   again at the next push. So does a new outline of the country, in
   `data/sle-adm1.geojson`, and for the water record a new one of Freetown, in
-  `data/sle-adm2.geojson`. Low ground takes eight minutes or more.
+  `data/sle-adm2.geojson`, or a new map of the towns in Digital Earth Africa's bucket.
+  Low ground takes eight minutes or more.
 - **When the source cannot be reached**, the copy on the site stays up, if it was
   made with the settings of today. If not, it goes: the methods page that goes out
   with it would give another number than the one it was made with. With no copy the
@@ -140,7 +141,7 @@ Pages workflow and go out with the site, under `/layers/`.
 | | Size | From |
 |---|---|---|
 | Vegetation health, 90 m | 34 MB | 6 to 8 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. Less than 2 GB of it is on the disk at once |
-| Where water has been seen, 30 m | 42 MB | 0.9 GB from the same bucket: two counts for every year since 2015 |
+| Where water has been seen, 30 m | 42 MB | 0.9 GB from the same bucket: two counts for every year since 2015. And 26 MB from another of theirs, for where the towns are |
 | Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
 
 With the background map that is about 390 MB of the 1 GB a Pages site may have. A

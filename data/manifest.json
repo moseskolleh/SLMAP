@@ -61,8 +61,8 @@
         "kri": "Usai wi dɔn si wata"
       },
       "blurb": {
-        "en": "How often this ground was water in a clear satellite picture. Floods that last hours, and floods in towns, are mostly missing. Freetown is left blank.",
-        "kri": "Aw bɔku tɛm wata bin de na dis grɔn insay klia satɛlayt pikchɔ. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf Fritɔŋ blank."
+        "en": "How often this ground was water in a clear satellite picture. Floods that last hours, and floods in towns, are mostly missing. Towns are left blank.",
+        "kri": "Aw bɔku tɛm wata bin de na dis grɔn insay klia satɛlayt pikchɔ. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf di tɔŋ dɛn blank."
       },
       "kind": "raster",
       "url": null,
@@ -83,8 +83,8 @@
           "kri": "Wata de insay af ɔ mɔ"
         },
         "blank": {
-          "en": "In Freetown floods are reported that the satellites did not see, so the city is left blank. Other ground is too steep to judge, or was hardly ever seen.",
-          "kri": "Na Fritɔŋ, pipul dɔn tɔk bɔt flod we di satɛlayt nɔ si, so wi lɛf di siti blank. Ɔda grɔn tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm."
+          "en": "The satellites did not see the floods that we checked in towns, so towns and larger villages, as they were in 2019, are left blank. Other blank ground is too steep to judge, or was hardly ever seen.",
+          "kri": "Di satɛlayt nɔ si di flod dɛn we wi chɛk na tɔŋ, so wi lɛf di tɔŋ dɛn ɛn di big vilej dɛn blank, lɛk aw dɛn bin de na 2019. Di ɔda grɔn we blank, i tu stip fɔ no, ɔ di satɛlayt nɔ si am bɔku tɛm."
         },
         "unknown": {
           "en": "Not known",
@@ -97,7 +97,7 @@
       },
       "updated": null,
       "status": "pending",
-      "citation": "Salone Watch, from Digital Earth Africa, Water Observations from Space (CC BY 4.0)"
+      "citation": "Salone Watch, from Digital Earth Africa, Water Observations from Space, and DLR, World Settlement Footprint 2019 (both CC BY 4.0)"
     },
     {
       "id": "terrain-susceptibility",

@@ -2,21 +2,22 @@
 
 **Status:** decided. Checked on 23 December 2026. On 24 December the project's owner chose
 C of [the choices](#the-choices): the record is on the map as
-[Where water has been seen](methods/water-seen.md), with Freetown left blank.
-"Flood frequency" is still not built.
+[Where water has been seen](methods/water-seen.md), with Freetown left blank. The other
+towns were left blank after that. "Flood frequency" is still not built: radar, which was to be
+used for it, [has been checked since](radar-check.md).
 
 ## The answer
 
 **Not as a flood map.** Kroo Bay, Susan's Bay, Culvert and Lumley have all been
 reported flooded since 2015, and the satellite record does not show it. Within 500 m of
 our points for them, and away from the shore, it reads the ground as dry in at least 98 of
-every 100 clear views. For none of the floods that we found is there a usable picture of
+every 100 clear views. For none of their floods that we found is there a usable picture of
 the ground from the days after. As a flood map it would tell people there, wrongly, that
-they hardly ever flood.
+they hardly ever flood. In [six other towns](#six-other-towns) it is the same.
 
 **We recommended publishing it under another name**, as a map of where water has been seen
-standing, with Freetown left blank (choice C [below](#the-choices)), and that was done. If
-a warning had not been enough for the other towns, the advice was not to publish it.
+standing, with Freetown left blank (choice C [below](#the-choices)), and that was done. The
+other towns and the larger villages have been left blank since.
 
 What it does show is open ground that is under water for part of the time: river plains
 after the rains, but also shores that the tide covers and rice swamps. Most of that is in
@@ -63,7 +64,8 @@ of the year, on more than 100 days. That looks like standing water, and not like
 
 (⁵) Our point for Juba is about 1.5 km south of the one for Lumley. More than half of the
 land around it is steep and has no value, and of the rest 338 of 355 pixels were never wet.
-Where in Juba the Portor community is, we do not know. The flood is also in the
+The Portor community is about 1 km to the west of our point, by OpenStreetMap. We read its ground
+only in [the check of radar](radar-check.md#freetown). The flood is also in the
 [Sierra Leone Telegraph](https://www.thesierraleonetelegraph.com/three-dead-hundreds-displaced-as-severe-flooding-hits-freetown/).
 
 [![Map of Kroo Bay: nearly all the ground was never water in a clear picture](flood-check/kroo-bay.png)](flood-check/kroo-bay.png)
@@ -133,6 +135,50 @@ has a few pixels more or less here than in the table.
 **3. Size.** A pixel is wider than most lanes and drains, and roofs fill much of it.
 This is reasoning, not something we could test.
 
+## Six other towns
+
+The other towns were left blank because the same was likely there. Then we checked. We looked
+for floods with a date in towns outside the city since 2018 and found 16, from 2022 to 2026.
+All of the reports are from one news site, Sierraloaded, and most floods have only one. We
+opened and read each. The question is the one we asked for Freetown: is there a picture of the
+ground from that day or the four days after?
+
+| Town | Reported flood | The pictures of that day and the four days after |
+|---|---|---|
+| **Makeni**, within 4 km | [28 June 2022](https://sierraloaded.sl/local/rainfall-storms-and-flooding-destroys-houses/), early morning | One, four days after. Cloud |
+| | [13 August 2024](https://sierraloaded.sl/news/heavy-rains-trigger-severe-flooding-makeni/), evening | One, three days after. Cloud |
+| | [14 August 2026](https://sierraloaded.sl/local/heavy-rains-serious-flooding-in-makeni/) (¹) | One, that morning. 42% of the pixels are clear, and dry but for 8 |
+| | [1 September 2026](https://sierraloaded.sl/local/heavy-rains-serious-flooding-in-makeni/), evening | None |
+| **Waterloo**, within 3 km | [17 August 2022](https://sierraloaded.sl/local/huge-losses-heavy-rains-left-tombo-park-market-waterlogged/), Tombo Park market (²) | Two, that day and the next. Cloud |
+| | [29 July 2023](https://sierraloaded.sl/local/rains-business-waterloo/), the market on Old Road | One, that day. Cloud |
+| | [17 July 2024](https://sierraloaded.sl/local/three-drown-heavy-rainstorm-waterloo/), Tombo Park market. The authorities [confirm the flood, but not the deaths](https://sierraloaded.sl/local/authorities-zero-deaths-waterloo-flood/) in that report | None |
+| | [23 June 2026](https://sierraloaded.sl/local/flooding-hits-waterloo-market/), the market | One, three days after. 19% of the pixels are clear, and dry but for 8. The middle of the town is under cloud |
+| **Regent**, within 1 km | [28 August 2022](https://sierraloaded.sl/opinion/flooding-mudslides-crisis-late-sierra-leone/) | None |
+| | [14 July 2023](https://sierraloaded.sl/news/heavy-rain-traffic-regent/), the road to Grafton | None |
+| | [1 July 2024](https://sierraloaded.sl/local/regent-park-flooded-heavy-rains-freetown/), the bypass road | None |
+| | [31 July 2025](https://sierraloaded.sl/local/rainfall-floods-regent-vehicles-pedestrians/) | One, two days after. Cloud |
+| **Bo**, within 4 km | [6 October 2023](https://sierraloaded.sl/local/flash-floods-disrupt-shellmingo-bo-rainfall/), Shellmingo, where it floods [every year](https://ndma.gov.sl/2026/06/01/4959-drczog/), says the disaster agency | Two, two and three days after. Cloud |
+| **Kailahun**, within 3 km | [27 September 2023](https://sierraloaded.sl/local/heavy-rains-kailahun-floods/), from two in the morning | One, the day after. Cloud |
+| | [13 to 14 August 2024](https://sierraloaded.sl/local/flooding-wreaks-havoc-kailahun/), overnight, the market | One, three days after. Cloud |
+| **Koidu**, within 3 km | [1 October 2024](https://sierraloaded.sl/local/rainfall-floods-gbense-market-koidu-city/), evening, Gbense market | Two, two and three days after. Cloud |
+
+"Cloud" means that the record has not one clear pixel there. Pictures that the layer leaves out
+are counted too. A pixel here is one of the layer's, on land and more than 100 m from permanent
+water.
+
+(¹) We know of this flood only from an article of 2 September 2026, which looks back. The
+picture was taken at four minutes past eleven in the morning. Within 500 m of the middle of the
+town 821 of the 872 pixels are clear in it, and 2 of those are wet. The water may have come
+later that day, or the article may have the wrong date.
+
+(²) The article does not say on which day it flooded. This is the day it was posted.
+
+For Kenema we know of a flood on 16 October 2023, but only from a search result. We could not
+open the report, so it is not in the table.
+
+**So it is the same as in Freetown.** For 15 of the 16 no picture shows the place, and for the
+last one there is a picture with 2 wet pixels of 821.
+
 ## What the layer is good for
 
 It shows where water comes and goes on open ground. About 940 km², 1.3% of the country, was
@@ -154,8 +200,9 @@ Its limits outside Freetown:
   views in eleven Julys, and the same in eleven Augusts.
 - **It misses swamps too.** Around Mabole, which we chose for its inland swamps from
   general knowledge, no pixel within 3 km was wet in more than 1.8% of its views.
-- **It has not been checked against dated floods there.** We looked only for
-  Freetown's.
+- **It does not have the floods of other towns either,** as told above. Of two river floods in
+  open country it had hardly anything but cloud for more than two weeks, and a part of them after
+  that: [the check of radar](radar-check.md#radar-and-landsat-side-by-side) has them.
 
 ## The choices
 
@@ -164,16 +211,18 @@ Its limits outside Freetown:
 | **A. Do not publish** | "Not built yet", as now | Nobody is misled, but nobody sees the 940 km² either |
 | **B. Publish it all, under another name**, with the limits beside it | "Where water has been seen standing. Towns read as dry whether they flood or not" | Kroo Bay still reads "never seen wet". A screenshot leaves the warning behind |
 | **C. The same, with Freetown left blank** | The same, and in the city: "Not known. Floods are reported here that the satellite did not see" | Every other town still reads as dry, and nobody has checked one. A screenshot leaves that warning behind too |
-| **D. Wait for the radar layer** (Sentinel-1, [ROADMAP](../ROADMAP.md) 3.2 to 3.7) | "Not built yet", for as long as it takes | It needs an Earth Engine account, and its program has never been run there. Radar sees through cloud, but it [often misses water between buildings](methods/flood-frequency.md) and also passes only every few days, so it may not show these four places either |
+| **D. Wait for the radar layer** (Sentinel-1, [ROADMAP](../ROADMAP.md) 3.2 to 3.7) | "Not built yet", for as long as it takes | It needs an Earth Engine account, and its program has never been run there. Radar sees through cloud, but it [often misses water between buildings](methods/flood-frequency.md) and also passes only every 12 days as a rule, so it may not show these four places either. (It does not: [the check of radar](radar-check.md).) |
 
 **We recommended C, and C was chosen.** It takes away the zero that we know to be false,
-over the city (Western Area Urban). **It leaves the same zero over towns that nobody
-checked**: Bo, Kenema, and Regent and Goderich just outside the city. Those are likely to be false too,
-for the same reasons. If a warning beside the map is not enough for that, choose A.
+over the city (Western Area Urban). **By itself it leaves the same zero over the other
+towns**: Bo, Kenema, and Regent and Goderich just outside the city. Nobody had checked those
+when the choice was made.
 
-Leaving out all built-up ground, in every town, would be better than C. It needs another
-map to say where that ground is, and we have not chosen or checked one. D can follow, for
-the countryside in the rains.
+**So the other towns have been left blank as well**, and [six of them](#six-other-towns) have
+been checked since. That needs another map, to say where the houses are. It is the World
+Settlement Footprint of 2019, by the German space agency. [The methods
+page](methods/water-seen.md) says how it is used, and what it misses. Most villages are too
+small for it and still have a colour.
 
 "Flood" should then be in neither the name nor the legend. Words that could stand
 beside it:
@@ -183,12 +232,13 @@ beside it:
 > picture, so floods that last hours, and floods in towns, are mostly missing. "Never
 > seen wet" does not mean that it does not flood.
 
-**What was done for C.** `pipeline/flood/water_seen.py` leaves the city out. The layer has
-an entry and [a methods page](methods/water-seen.md) of its own, and did not take over those
-of "Flood frequency": that name stays on the list as not built, and its unfinished page
-goes on holding back the radar layer until that has been checked too. Rivers and lakes,
-which this check leaves out as permanent water, are on the map in the darkest blue. **Not
-done:** no Krio speaker has read the Krio.
+**What was done for C.** `pipeline/flood/water_seen.py` leaves the city out, and by
+`pipeline/towns.py` the other towns. The layer has an entry and [a methods
+page](methods/water-seen.md) of its own, and did not take over those of "Flood frequency":
+that name stays on the list as not built, and its unfinished page goes on holding back the
+radar layer, which [has been checked since](radar-check.md). Rivers and lakes, which this check
+leaves out as permanent water, are on the map in the darkest blue. **Not done:** no Krio
+speaker has read the Krio.
 
 **"People in the flood zone" was to be built on this record and stays blocked:** it counts
 people where water was seen in more than 20% of views, and at our four points a single pixel
@@ -202,14 +252,16 @@ python3 pipeline/flood/check_places.py --figures docs/flood-check
 
 That prints the counts on this page and draws the pictures again. It needs what the
 pipeline needs, matplotlib, about 3 GB of memory and 1.5 GB of downloads. The first run
-takes about half an hour, later ones about six minutes.
+takes about half an hour, later ones about seven minutes.
 
 - The counts are of the pixels of Digital Earth Africa's yearly summaries. A pixel of
   the map is the mean of up to four of them, so less reads exactly zero on its grid. Around our
-  point for Lumley, which the map now leaves blank, it would be 59% where the pixels say 79%. For the country it was 87.5%, against 92.3%. The map that
-  is up has 86.9%, because the rivers count in it and Freetown does not.
-- Counting the single pictures ourselves, within 3.5 km of the middle of the four places, gives the same number of clear views as the
-  yearly summaries for 88 to 97% of the pixels, but in 2022 for 48%. We do not know why.
+  point for Lumley, which the map now leaves blank, it would be 59% where the pixels say 79%.
+  For the country it was 87.5%, against 92.3%. The map that is up has 86.9%, because the rivers
+  count in it and the towns do not.
+- Counting the single pictures ourselves, within 3.5 km of the middle of the four places, gives
+  the same number of clear views as the yearly summaries for 88 to 97% of the pixels, but in
+  2022 for 48%. We do not know why.
 
 **What would settle more:** a list of floods with dates and places from the National
 Disaster Management Agency, and somebody who knows Culvert and Lumley to put them on the

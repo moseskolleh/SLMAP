@@ -80,8 +80,8 @@ export const t = {
   comingSoon: { en: "Not built yet", kri: "Nɔ dɔn bil yet" },
   noDataTitle: { en: "No observation", kri: "Wi nɔ si natin" },
   noDataBody: {
-    en: "A satellite passes every few days. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding.",
-    kri: "Di satɛlayt kin pas ɛvri fyu de. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de.",
+    en: "A satellite passes every week or two. Water that arrives and drains between passes is never seen. No observation is not the same as no flooding.",
+    kri: "Di satɛlayt kin pas ɛvri wan ɔ tu wik. If wata kam ɛn go bifo i pas, wi nɔ go si am. If wi nɔ si wata, dat nɔ min se flod nɔ bin de.",
   },
   /** The months, for the one that a layer shows. */
   months: {

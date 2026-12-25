@@ -618,9 +618,10 @@ The layer the project is for. Nothing here ships without validation.
 > **Done, and it is not the flood layer.** `pipeline/flood/water_seen.py` adds up Digital
 > Earth Africa's yearly counts since 2015. The check of 3.7 found that they do not show the
 > floods of Freetown. So the layer is on the map as **Where water has been seen**
-> (`water-seen`), Freetown is left blank, and `flood-frequency` stays `pending` for the
-> radar work below, which has to pass the same check. **Known gap:** every other town
-> still reads as dry, and nobody has checked one.
+> (`water-seen`), with Freetown, the other towns and the larger villages left blank, and
+> `flood-frequency` stays `pending` for the radar work below. **Known gap:** nearly four in five
+> villages, and over a third of the ground that is built on outside Freetown, are too small
+> or too thinly built for that, and still read as dry.
 
 `docs/methods/flood-frequency.md` named **Digital Earth Africa WOfS** as the
 primary source — continental, Landsat-derived, already computed and validated
@@ -742,8 +743,18 @@ CLI in the workflow (`requirements.txt` notes they are not pip-installable).
 > taken. The record does show open ground that is under water for part of the time: river
 > plains, but also tidal shore and rice swamps. The owner decided on 24 December 2026 that
 > this much goes on the map under another name, without Freetown (3.1). `flood-frequency`
-> stays `pending`, and so does exposure (Phase 5), which counts from it. **Not done:** the
-> same check of the radar layer, and NDMA's own list of floods.
+> stays `pending`, and so does exposure (Phase 5), which counts from it.
+>
+> **Radar has been checked too, and passes in open country only.**
+> [`docs/radar-check.md`](docs/radar-check.md): the rule of `wofs.py`, run on Digital Earth
+> Africa's copy of the pictures, shows none of 14 floods in Freetown, and none of 16 in six
+> other towns. It does show the river floods on the lower Scarcies and the lower Sewa, except
+> where rice stands in the water. A share of all passes, which is what the layer was planned to
+> show, makes little of them. **To be decided** by the owner: leave it, publish it as planned, or
+> count rainy seasons, under another name and blank where radar cannot tell, which is what the
+> check recommends. Exposure stays blocked whichever it is. **Not done:** NDMA's own record of
+> floods, beyond its list of September 2024, whose chiefdoms the radar does not tell from the
+> others.
 
 The bar set by the methods doc: compare against known August inundation in
 **Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017

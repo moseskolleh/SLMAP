@@ -10,6 +10,8 @@ seen both read it.
   Store         the bucket: which periods a tile has, and its files
   mosaic        one band of one period, over a set of tiles, as one array
   land          where the country is, on that same grid
+  ground_size   how wide and how tall one of its pixels is on the ground
+  adds_up       where enough of something lies within so many metres
   to_degrees    an average of it onto the latitude-longitude grid that
                 rastertiles.py draws from
 
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import sys
 import urllib.parse
@@ -109,7 +112,10 @@ class Store:
     def prints(self, product: Product, tile: Tile) -> dict[str, str]:
         """Every file that a tile has, and the bucket's own digest of it. That
         is one request for some hundred files, and none of them is read."""
-        prefix = f"{product.name}/{product.version}/{tile.path}/"
+        return self.etags(f"{product.name}/{product.version}/{tile.path}/")
+
+    def etags(self, prefix: str) -> dict[str, str]:
+        """The files whose names begin so, each with the bucket's own digest."""
         return {f.findtext(f"{_S3}Key"): f.findtext(f"{_S3}ETag")
                 for page in self._list(prefix) for f in page.iter(f"{_S3}Contents")}
 
@@ -233,6 +239,63 @@ def mosaic(store: Store, product: Product, period: str, band: str, tiles: Iterab
     return out
 
 
+def ground_size(lat: float) -> tuple[float, float]:
+    """How wide and how tall a pixel of the grid is on the ground, metres. The
+    grid keeps areas, not shapes: its 30 m are true at 30 degrees north, and at
+    Freetown a pixel is 34 m by 26 m."""
+    stretch = math.cos(math.radians(lat)) / math.cos(math.radians(30))
+    return PIXEL_M * stretch, PIXEL_M / stretch
+
+
+def circle(metres: float, wide: float, tall: float) -> list[int]:
+    """The pixels no further than `metres` from one, from centre to centre, as a pile of
+    rows: how many there are to each side of the middle in its own row, in the next one
+    down, and so on. Pixels are `wide` by `tall` metres. It is the same upwards."""
+    import numpy as np
+
+    across = np.arange(int(metres / wide) + 2) * wide
+    sides = [int((np.hypot(across, down * tall) <= metres).sum()) - 1
+             for down in range(int(metres / tall) + 2)]
+    return [s for s in sides if s >= 0]
+
+
+def adds_up(values, metres: float, wide: float, tall: float, least: float, piece: int = 1600):
+    """True where `values`, whole numbers, come to `least` or more when they are added up
+    over the pixels no further than `metres` away, from centre to centre. Pixels are
+    `wide` by `tall` metres. Beyond the edge there is nothing to add.
+
+    A circle is a pile of rows, and the sum over a stretch of a row is the difference of
+    the running sum at its two ends. It goes piece by piece, because the whole country is
+    200 million pixels."""
+    import numpy as np
+
+    sides = circle(metres, wide, tall)
+    side, reach = sides[0], len(sides) - 1
+    rows, columns = values.shape
+    out = np.zeros(values.shape, bool)
+
+    def fill(top):
+        first = max(0, top - reach)
+        part = values[first:top + piece + reach]
+        n = part.shape[0]
+        running = np.zeros((n, columns + 2 * side + 1), np.int32)
+        np.cumsum(part, axis=1, dtype=np.int32, out=running[:, side + 1:side + 1 + columns])
+        running[:, side + 1 + columns:] = running[:, [side + columns]]
+        total = np.zeros(part.shape, np.int32)
+        for down, s in enumerate(sides[:n]):
+            stretch = (running[:, side + s + 1:side + s + 1 + columns]
+                       - running[:, side - s:side - s + columns])
+            total[down:] += stretch[:n - down]
+            if down:
+                total[:n - down] += stretch[down:]
+        here = out[top:top + piece]
+        here[:] = total[top - first:][:here.shape[0]] >= least
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(fill, range(0, rows, piece)))
+    return out
+
+
 def land(frame: Frame):
     """True where the country is: a pixel whose centre is inside a province."""
     return inside(fields.outline(), frame)
@@ -256,8 +319,6 @@ def to_degrees(values, valid, frame: Frame, pixel_m: float, *, bbox=C.BBOX,
 
     Each pixel is the mean of the valid 30 m pixels under it, and is valid
     itself where they cover at least `coverage_min` of it."""
-    import math
-
     import numpy as np
     from rasterio.transform import from_origin
     from rasterio.warp import Resampling, reproject

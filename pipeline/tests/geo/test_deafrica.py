@@ -143,6 +143,21 @@ def test_a_pixel_needs_half_of_its_ground():
     assert share == pytest.approx(1, abs=0.03)
 
 
+@pytest.mark.parametrize("piece", [7, 1000])
+@pytest.mark.parametrize("metres", [0, 25, 60, 250])
+def test_what_adds_up_around_a_pixel(metres, piece):
+    """Against every pixel measured to every other, in one piece and in small ones, with
+    numbers below zero among them."""
+    wide, tall = 34.0, 26.0
+    values = np.random.default_rng(5).integers(-1, 3, (50, 41), dtype=np.int8)
+    r, c = np.mgrid[:50, :41]
+    total = np.array([[values[np.hypot((r - y) * tall, (c - x) * wide) <= metres].sum(dtype=int)
+                       for x in range(41)] for y in range(50)])
+    for least in (-1, 1, int(np.median(total)) + 1):
+        got = D.adds_up(values, metres, wide, tall, least, piece)
+        assert got.dtype == bool and (got == (total >= least)).all()
+
+
 def test_the_country_is_where_it_should_be():
     frame = D.Frame.of(D.tiles_over(C.BBOX))
     land = D.land(frame)
