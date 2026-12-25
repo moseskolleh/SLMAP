@@ -97,7 +97,8 @@ shower, which looks like water too. Ground without such a season has no colour.
   look the same. A place is left out when more than half of the ground within 100 m is turned
   5 degrees or more from level.
 - **The rivers, the lakes and the sea**, and 100 m along them, where the shore itself moves. That
-  is ground that was water in 50% of Landsat's clear views or more.
+  is ground that was water in 50% of Landsat's clear views or more. A river bed that is dry for
+  much of the year is not, so in a wide one there can be patches with a colour.
 - **Ground that was seen on fewer than 8 passes** in one of the seasons.
 
 **Most small patches are not there until you zoom in.** Seen from afar a point of the map is as
