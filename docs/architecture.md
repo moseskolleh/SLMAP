@@ -33,7 +33,7 @@ built yet instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
-| Data layers | GitHub Actions, when their source or their settings have changed | Six minutes or more for the vegetation, seven for the water record, eight for low ground and for the radar. What the radar's is made from is counted before that: about an hour the first time, and some minutes each December. Their sources are open files, read without an account |
+| Data layers | GitHub Actions, when their source or their settings have changed | About five minutes for each of the four. What the radar's is made from is counted before that: 17 minutes for all nine rainy seasons, the first time, and two for a new one each December. Their sources are open files, read without an account |
 | Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |

@@ -47,9 +47,9 @@ there.
 It is a count, and not a map of anything. Towns, runways and the mines are in it, and so is
 all of the ground where the radar cannot see water. water_in_rains.py is about that.
 
-It takes 48 connections and 7 GB of memory. Where this was written a season was done in some
-three minutes. GitHub's machine is expected to need twice as long. --angles prints what TRACKS
-says of the three tracks, from a season of their pictures.
+It takes 48 connections and 7 GB of memory. A season was done in some three minutes where this
+was written, and in two on GitHub's machine. --angles prints what TRACKS says of the three
+tracks, from a season of their pictures.
 """
 from __future__ import annotations
 
@@ -632,8 +632,8 @@ def take_along(site: str, folder: Path) -> None:
     except urllib.error.HTTPError as e:
         if e.code != 404:
             raise
-        tell("The site has no counts of the rainy seasons. To count all of them takes about an "
-             "hour.", "notice")
+        tell("The site has no counts of the rainy seasons. To count all of them takes some 20 "
+             "minutes.", "notice")
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         tell(f"The site's list of its counts is broken, so all of them have to be made again. "
              f"{type(e).__name__}: {e}")

@@ -6,7 +6,7 @@
 # "GitHub Actions". While Pages is off, configure-pages fails and says so. With
 # "Deploy from a branch" nothing fails, but on every push GitHub puts a page made
 # from the README in the place of the site, until this workflow is done. That
-# takes an hour and a half longer then: the layers and the counts of the rainy
+# takes some forty minutes longer then: the layers and the counts of the rainy
 # seasons that it would copy from the site are gone as well, so it makes them
 # again.
 #
@@ -141,9 +141,10 @@ jobs:
         # is new or has other pictures than those that were counted. As a rule
         # none is, and it is done in under a minute. In December it counts one.
         #
-        # The first time it counts nine, 77 GB of pictures, and the site goes
-        # out an hour later. When the time runs out, what it has counted goes
-        # out all the same, and the next run goes on from there.
+        # All nine are 77 GB of pictures. The first time, on 25 December 2026,
+        # they took it 17 minutes. The rest of the time is for a bucket that is
+        # slow. When it runs out, what has been counted goes out all the same,
+        # and the next run goes on from there.
         continue-on-error: true
         timeout-minutes: 120
         working-directory: .
@@ -161,8 +162,8 @@ jobs:
         id: layers
         continue-on-error: true
         # All four from nothing take about half an hour where this was written.
-        # GitHub's machine made the first two, low ground and the vegetation, in
-        # ten and a half. The rest of the time is for a source that is slow.
+        # GitHub's machine made each of them in about five minutes. The rest of
+        # the time is for a source that is slow.
         timeout-minutes: 90
         working-directory: .
         env:
