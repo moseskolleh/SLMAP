@@ -34,9 +34,9 @@ at `https://<owner>.github.io/SLMAP/`. GitHub Pages needs a public repository,
 or a paid plan for a private one — and even then the site itself is public.
 
 With the other choice, "Deploy from a branch", the site is published too, but it
-is gone for an hour and a half or more after every push. GitHub makes a page of its
-own from the README, and within about a minute that takes the place of the whole
-site. It stays until the Pages workflow has succeeded.
+is gone for forty minutes or more after every push. GitHub makes a page of its own
+from the README, and within about a minute that takes the place of the whole site.
+It stays until the Pages workflow has succeeded.
 
 That takes so long because of the [data layers](#the-data-layers). The workflow
 copies them from the site when they have not changed, and by then they are gone. So
@@ -105,27 +105,25 @@ Pages workflow and go out with the site, under `/layers/`.
 - **A new month.** The workflow runs by itself on the 8th and on the 22nd. Digital
   Earth Africa usually has the last month out on the 5th, and now and then some
   weeks later. A month that comes late, or is made again, counts as a change too:
-  the vegetation is then worked out anew, which takes six minutes or more, and shows
+  the vegetation is then worked out anew, which takes about five minutes, and shows
   the newest month that can be shown.
 - **A new year.** The water record gets one each year: 2025 was made on 3 February 2026. The
-  layer is then made again, which takes seven minutes or more.
+  layer is then made again, which takes about five minutes.
 - **A new rainy season.** Under water in the rains is made from counts, one for each
   season, and the workflow makes those as well, in a step before the layers:
   `pipeline/flood/rainy_seasons.py`. The counts lie on the site, under `/seasons/`, and
   nowhere else. Every deployment takes them along. On the 22nd of December the season
-  that has ended is counted, which takes some minutes.
+  that has ended is counted, which takes about two minutes.
 - **When the site does not give its counts**, for a quarter of an hour, the run stops
   there and nothing is published. The site stays as it is. A deployment without them
   would delete them, and a season that the bucket has lost pictures of could not be
   counted again. Run the workflow again when the site answers. After setting a domain of
   your own, wait until the site is there.
-- **The first time all nine seasons are counted.** That is 77 GB of pictures. We expect
-  it to take about an hour, and the site goes out after that. The step has two hours.
+- **All nine seasons at once** are 77 GB of pictures. So it was the first time, on 25 December
+  2026, and GitHub's machine took 17 minutes, two for each season. The step has two hours.
   When they are not enough, the layer is "not built yet" for now, the counts that are
   finished go out with the site, and the next run goes on from there. A push that comes in
-  the meantime waits. For up to an hour after the site is out, GitHub may still tell somebody
-  who looks that `/seasons/index.json` is not there. The next run asks in a way that gets round
-  that.
+  the meantime waits.
 - **When too many pictures of a season are missing** in the bucket, it is not counted. The
   map keeps the nine seasons that it has, and the run says so in a warning. In the west the
   seasons of 2027, 2030 and 2037 will have just as many passes as are asked for, so there one
@@ -135,7 +133,7 @@ Pages workflow and go out with the site, under `/layers/`.
   again at the next push. So does a new outline of the country, in
   `data/sle-adm1.geojson`, and for the water record a new one of Freetown, in
   `data/sle-adm2.geojson`, or a new map of the towns in Digital Earth Africa's bucket.
-  Low ground takes eight minutes or more. For the radar the settings that decide what is
+  Low ground takes about five minutes. For the radar the settings that decide what is
   counted cost more than that: with a new one all nine seasons are read again. So they are
   with an outline that reaches into another square of 5.5 km. At 10 degrees north, where the
   border runs along the edge of such squares, a hair is enough for that.

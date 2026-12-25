@@ -98,8 +98,8 @@ page](methods/water-in-rains.md) has the numbers. Four things are not as they ar
   and 50 m around it, the airfields of Lungi and Bonthe, and ground that slopes. The runway of
   Lungi would have a colour along most of its length, and so would some hillsides in Kono.
 - **It is less to read than we thought:** 77 GB, because only the pieces that lie on the country
-  are read. So it is a step of the run that makes the site, before the layers, with two hours of
-  its own.
+  are read. So it is a step of the run that makes the site, before the layers. The first time it
+  took 17 minutes.
 
 **The floods that people report could go on the map too, as points.** For the towns the reports
 are the better record. We have 30 floods there with a source, and for nearly all of them the day.
