@@ -71,7 +71,6 @@ function AboutPlace({
           {place.lat.toFixed(4)}, {place.lng.toFixed(4)}
         </code>
       </p>
-      {place.approximate && <p className="unit-warning">{tr("approximate", lang)}</p>}
       {district && (
         <button type="button" className="link" onClick={() => onDistrict(district.pcode)}>
           {tr("inDistrict", lang, { name: district.name })} →

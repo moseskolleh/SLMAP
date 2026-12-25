@@ -64,10 +64,6 @@ export const t = {
   village: { en: "Village", kri: "Vilej" },
   hamlet: { en: "Hamlet", kri: "Smɔl vilej" },
   inDistrict: { en: "{name} District", kri: "{name} Distrikt" },
-  approximate: {
-    en: "This position is approximate. No source we have gives one for this place.",
-    kri: "Dis ples nɔ mak kɔrɛkt. Wi nɔ gɛt buk we de tɛl wi usai i de fɔ tru.",
-  },
 
   // --- layers ------------------------------------------------------------
   layers: { en: "Layers", kri: "Di map dɛn" },

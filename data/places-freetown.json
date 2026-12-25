@@ -15,8 +15,7 @@
     "lng",
     "lat",
     "also",
-    "source",
-    "approximate"
+    "source"
   ],
   "places": [
     ["aberdeen","Aberdeen","neighbourhood","SL0402",-13.285,8.4857,[],"COD-AB level 4, SL04020801"],
@@ -28,7 +27,7 @@
     ["cockle-bay","Cockle Bay","neighbourhood","SL0402",-13.2726,8.483,[],"COD-AB level 4, SL04020803"],
     ["congo-town","Congo Town","neighbourhood","SL0402",-13.255,8.4809,[],"COD-AB level 4, SL04020703"],
     ["congo-water","Congo Water","neighbourhood","SL0402",-13.1732,8.4546,[],"COD-AB level 4, SL04020504"],
-    ["culvert","Culvert","neighbourhood","SL0402",-13.19,8.463,[],"entered by hand",true],
+    ["culvert","Culvert","neighbourhood","SL0402",-13.2061,8.4859,[],"Sam-Mbomah et al. 2025, https://doi.org/10.4102/jamba.v17i1.1904"],
     ["dworzark","Dworzark","neighbourhood","SL0402",-13.2307,8.4649,["George Brook","Dwarzark"],"COD-AB level 4, SL04020704"],
     ["foulah-town","Foulah Town","neighbourhood","SL0402",-13.2256,8.484,["Fula Town"],"COD-AB level 4, SL04020403"],
     ["fourah-bay","Fourah Bay","neighbourhood","SL0402",-13.2134,8.4893,[],"COD-AB level 4, SL04020302"],

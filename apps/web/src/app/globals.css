@@ -374,11 +374,6 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   border: 3px solid var(--bg); border-radius: 50%;
   background: var(--accent); box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
 }
-/* A ring to look inside of, not a point to go to. */
-.pin.approximate::after {
-  width: 46px; height: 46px; margin-bottom: -23px;
-  border: 2px dashed var(--accent); background: transparent; box-shadow: none;
-}
 
 /* MapLibre's own controls, in this page's colours. Its stylesheet is loaded
    after this one and wins every tie, so each selector here says a little more

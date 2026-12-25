@@ -678,7 +678,7 @@ export default function MapView(props: Props) {
     const m = map.current;
     if (!m || !ready || !place) return;
     const pin = document.createElement("div");
-    pin.className = place.approximate ? "pin approximate" : "pin";
+    pin.className = "pin";
     const name = document.createElement("span");
     name.textContent = place.name;
     pin.append(name);

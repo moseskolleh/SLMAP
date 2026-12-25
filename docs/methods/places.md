@@ -16,7 +16,7 @@ joined to any table that is kept by district.
 | 8,732 settlements: 6 cities, 62 towns, 1,536 villages, 7,104 hamlets and 24 neighbourhoods of Freetown | [OpenStreetMap](https://www.openstreetmap.org/copyright), from the [Humanitarian OpenStreetMap Team's export on HDX](https://data.humdata.org/dataset/hotosm_sle_populated_places) | ODbL 1.0 |
 | 38 neighbourhoods of Freetown | OCHA COD-AB, level 4 (see [administrative boundaries](admin-boundaries.md)) | CC BY-IGO |
 | Freetown, Kroo Bay, Kissy and Wellington | US National Geospatial-Intelligence Agency, [GEOnet Names Server](https://geonames.nga.mil/geonames/GNSHome/index.html) | none required; credit asked |
-| Culvert | entered by hand; no source gives a position | |
+| Culvert | [Sam-Mbomah and others, 2025](https://doi.org/10.4102/jamba.v17i1.1904), a study of settlements in Freetown | a fact; cite the study |
 
 The exact files read are recorded by SHA-256 in `data/places-osm.json` and
 `data/places-freetown.json`. They are two files because they carry two licences.
@@ -76,7 +76,9 @@ spelling as easily as a mistake.
   fifteen hamlets in Moyamba District are called Nyandehun.
 - **Neighbourhood positions are a point inside the section**, not its centre or
   its main road.
-- **Culvert's position is approximate**, and the map says so when it is chosen.
+- **A position can be wrong, and nothing shows it.** Culvert's was entered by hand and stood 3 km
+  to the south-east of the settlement until 25 December 2026. OpenStreetMap now has a place of
+  nearly that name, Colbot, 220 m from where the study puts it.
 - **A place on a border may be given the wrong side of it.** Neither the lines
   nor the points are exact enough to settle that.
 

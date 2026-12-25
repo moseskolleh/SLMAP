@@ -65,8 +65,10 @@ describe("the tables", () => {
 
     const freetown = rows("/downloads/places-freetown.csv");
     expect(new Set(freetown.map((r) => r.licence))).toEqual(new Set(["CC BY-IGO"]));
-    for (const r of freetown) expect(r.source).not.toContain("OpenStreetMap");
-    expect(freetown.filter((r) => r.position === "approximate").map((r) => r.name)).toEqual(["Culvert"]);
+    for (const r of freetown) {
+      expect(r.source, r.name).toBeTruthy();
+      expect(r.source).not.toContain("OpenStreetMap");
+    }
   });
 
   it("is served as text, under the name it was given and no other", async () => {

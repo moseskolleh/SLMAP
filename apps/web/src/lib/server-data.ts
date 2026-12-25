@@ -81,7 +81,6 @@ function toPlace(r: Record<string, unknown>): Place {
     lng: r.lng as number,
     lat: r.lat as number,
     ...(also.length ? { also } : {}),
-    ...(r.approximate ? { approximate: true } : {}),
   };
 }
 

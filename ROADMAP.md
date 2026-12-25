@@ -542,10 +542,10 @@ province/district/chiefdom.
 > and hamlets from OpenStreetMap and 43 Freetown places from COD-AB level 4 and
 > the NGA names server, in two files because the licences differ. Every id an
 > old link may carry still works, and the build refuses to drop one. Several
-> hand-typed positions were wrong, Lungi by 3.9 km. **Known gap:** Culvert is
-> in no source found; it keeps its hand-entered position and is marked
-> approximate on the map. `docs/methods/places.md` has the accuracy measured
-> against the NGA server.
+> hand-typed positions were wrong, Lungi by 3.9 km. Culvert is in neither
+> source. It kept its hand-typed position until 25 December 2026, which was 3 km
+> out, and has the one from a study of 2025 since. `docs/methods/places.md` has the
+> accuracy measured against the NGA server.
 
 `places.ts` documents itself as temporary: 27 hand-typed approximate
 coordinates, *"NOT a data source"*. Build a real gazetteer from OSM plus

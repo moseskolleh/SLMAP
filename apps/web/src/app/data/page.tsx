@@ -89,6 +89,12 @@ const IN_USE: Source[] = [
     licence: "None needed",
   },
   {
+    name: "Sam-Mbomah and others (2025)",
+    url: "https://doi.org/10.4102/jamba.v17i1.1904",
+    use: "The position of Culvert, in Freetown. Cite the study.",
+    licence: "None needed for a position",
+  },
+  {
     name: "EOxCloudless",
     url: IMAGERY_HOME,
     use: `The satellite pictures behind the map, by EOX from Copernicus Sentinel-2 data of ${IMAGERY_YEAR}. They come from EOX when you choose them, and are not among the files here.`,

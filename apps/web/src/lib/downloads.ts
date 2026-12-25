@@ -106,7 +106,7 @@ function freetownCsv(): string {
   const file = placeFile("freetown");
   const from = file.columns.indexOf("source");
   return csv(
-    [...PLACE_COLUMNS, "position", "source", "licence"],
+    [...PLACE_COLUMNS, "source", "licence"],
     freetownPlaces().map((p, i) => [
       p.name,
       (p.also ?? []).join("; "),
@@ -115,7 +115,6 @@ function freetownCsv(): string {
       names.get(p.district) ?? "",
       p.lat,
       p.lng,
-      p.approximate ? "approximate" : "",
       file.places[i][from] as string,
       file.licence,
     ]),

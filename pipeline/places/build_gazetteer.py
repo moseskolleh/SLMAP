@@ -34,8 +34,7 @@ place names. The position is a point inside the section, computed here. Three
 well-known places are not sections, and POINTS takes them from the US National
 Geospatial-Intelligence Agency's names server, with the city itself: the mapped
 point for Freetown is in Pipeline, 4 km west of the centre. One, Culvert, is in
-neither source; its position is still the hand-entered one and it is marked
-approximate, so the map can say so.
+neither source and has the position that a study of 2025 gives it.
 
 **The district** is always worked out here, from the position and the committed
 district boundaries. Never from the export's own columns: they use whatever
@@ -134,17 +133,18 @@ SECTIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 
 NGA = "NGA GEOnet Names Server, via HDX sierra-leone-settlements"
+#: 8°29'09.25"N, 13°12'21.97"W for "Kulvert, formerly known as Lower Racecourse". OpenStreetMap
+#: has it as Colbot, 220 m away. Until 25 December 2026 it was entered by hand here, 3 km off.
+STUDY = "Sam-Mbomah et al. 2025, https://doi.org/10.4102/jamba.v17i1.1904"
 
 # The city, and neighbourhoods that are not a section of their own:
-# id -> (name, kind, longitude, latitude, source, or None where there is none).
-POINTS: dict[str, tuple[str, str, float, float, str | None]] = {
+# id -> (name, kind, longitude, latitude, source).
+POINTS: dict[str, tuple[str, str, float, float, str]] = {
     "freetown": ("Freetown", "city", -13.2342, 8.4900, NGA),
     "kroo-bay": ("Kroo Bay", "neighbourhood", -13.2417, 8.4878, NGA),
     "kissy": ("Kissy", "neighbourhood", -13.1931, 8.4686, NGA),
     "wellington": ("Wellington", "neighbourhood", -13.1694, 8.4486, NGA),
-    # Hand-entered before this script existed, and in neither source. It floods,
-    # so it stays searchable; the map says its position is approximate.
-    "culvert": ("Culvert", "neighbourhood", -13.190, 8.463, None),
+    "culvert": ("Culvert", "neighbourhood", -13.2061, 8.4859, STUDY),
 }
 
 # Ids that links already in circulation use, for places whose OpenStreetMap name
@@ -240,11 +240,8 @@ def neighbourhoods(sections: dict[str, dict], locate) -> list[dict]:
              "also": list(also), "source": f"COD-AB level 4, {code}"}
         )
     for pid, (name, kind, lng, lat, source) in POINTS.items():
-        place = {"id": pid, "name": name, "kind": kind, "lng": lng, "lat": lat, "also": [],
-                 "source": source or "entered by hand"}
-        if source is None:
-            place["approximate"] = True
-        out.append(place)
+        out.append({"id": pid, "name": name, "kind": kind, "lng": lng, "lat": lat, "also": [],
+                    "source": source})
     for p in out:
         p["district"] = locate((p["lng"], p["lat"]))
     return sorted(out, key=lambda p: p["id"])
@@ -426,10 +423,10 @@ def freetown_file(places: list[dict], source: dict) -> str:
     }
     return dump(
         header,
-        ["id", "name", "kind", "district", "lng", "lat", "also", "source", "approximate"],
+        ["id", "name", "kind", "district", "lng", "lat", "also", "source"],
         [
             [p["id"], p["name"], p["kind"], p["district"], p["lng"], p["lat"], p["also"],
-             p["source"], *([True] if p.get("approximate") else [])]
+             p["source"]]
             for p in places
         ],
     )

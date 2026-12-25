@@ -25,8 +25,6 @@ export interface Place {
   lat: number;
   /** Other names people search for it by. */
   also?: string[];
-  /** Its position has no source; the interface says so. */
-  approximate?: boolean;
 }
 
 /** How close to go when someone picks a place: a village fills the screen at a
