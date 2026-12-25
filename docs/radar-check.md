@@ -1,7 +1,8 @@
 # Does the radar show the floods?
 
-**Status:** checked on 24 December 2026. Nothing has been put on the map from it. What is done
-with it is for the project's owner to decide: [the choices](#the-choices).
+**Status:** decided. Checked on 24 December 2026. On 25 December the project's owner chose C of
+[the choices](#the-choices): the rainy seasons are counted, and the map of them is
+[Under water in the rains](methods/water-in-rains.md). "Flood frequency" is still not built.
 
 The radar is that of the satellite Sentinel-1, which sees through cloud. The layer "Flood
 frequency", which the map lists as not built yet, was to be made from it.
@@ -79,6 +80,27 @@ What each of them takes:
 With A or C, pull request #8 is not needed as it is. Merging it would publish nothing by itself.
 With C, "Flood frequency" stays on the list as "Not built yet".
 
+**What was done for C.** `pipeline/flood/rainy_seasons.py` counts the seasons, and
+`pipeline/flood/water_in_rains.py` makes the map from them. Its [methods
+page](methods/water-in-rains.md) has the numbers. Four things are not as they are above:
+
+- **The sand colour of the two maps is gone.** "Not seen twice in a season" is blank, like all
+  other ground where the radar saw no water. It would have been on 18% of the country, and two
+  fifths of that lies less than 2 m above a stream. Much of it is in the bolilands, which are
+  [flooded in the rainy season](https://www.cbd.int/doc/world/sl/sl-nr-05-en.pdf). The grass
+  stands out of the water there and hides it from the radar, and a colour would have said that
+  this ground stays dry.
+- **The three blues with their numbers are one blue**, which gets darker from one season to nine,
+  as in the legends of the other layers. From afar a point of the map is the mean of many pixels,
+  and that falls between the numbers. So the map tells few seasons from many, but not three from
+  four.
+- **What is as smooth as water is blank**, also where the radar has water: built-up and bare ground
+  and 50 m around it, the airfields of Lungi and Bonthe, and ground that slopes. The runway of
+  Lungi would have a colour along most of its length, and so would some hillsides in Kono.
+- **It is less to read than we thought:** 77 GB, because only the pieces that lie on the country
+  are read. So it is a step of the run that makes the site, before the layers, with two hours of
+  its own.
+
 **The floods that people report could go on the map too, as points.** For the towns the reports
 are the better record. We have 30 floods there with a source, and for nearly all of them the day.
 That is a choice of its own, and goes with any of the three. The disaster agency will know of many
@@ -104,6 +126,10 @@ The pictures begin in January 2018, so the floods of 2015 and 2017 are not in th
 **The rule does find water.** Over all the passes it has 97% of the sea around Freetown as
 water. Wind is what spoils it: a rough sea is no mirror. On the stormy evening of 28 August
 2022 it has only 48%.
+
+Where this page has a height above a river or a stream, it is from the Alaska Satellite Facility's
+[GLO-30 HAND](https://glo-30-hand.s3.amazonaws.com/readme.html). That is made from a model of the
+ground that still has the trees and the roofs on it.
 
 ## Freetown
 
@@ -351,9 +377,10 @@ Sewa and Waanje half of the ground of the four floods reads 8 to 38% or less, be
 plain is under water in every rainy season. There the layer would have a colour, but could not tell
 a flood from a usual season.
 
-Counted by years, 78% of the 41 km² is on the map. So is 78% of the 60 km² that were under water on
-the lower Sewa and Waanje on 4 September 2022. But of the 26 km² among them that are dry in most
-other rains, only half is.
+Counted by years, 78% of the 41 km² is blue on the two maps [above](#the-choices). So is 78% of the
+60 km² that were under water on the lower Sewa and Waanje on 4 September 2022. But of the 26 km²
+among them that are dry in most other rains, only half is. On the map that was made from this it is
+77% of each, and half of the 26 km² as well.
 
 This is the land that was water on two passes or more from July to November, in how many of the
 nine years. On the Scarcies the high tides are left out. In 2026 the satellite came twice as often,
@@ -391,10 +418,11 @@ python3 pipeline/flood/check_radar.py --country --figures docs/radar-check
 ```
 
 That prints the counts on this page and draws the pictures again. It does not print the sizes and
-times that are given here and under C, where the water lies on the Scarcies, at Taiama and at
-Waterloo, or in how many years the wettest ground on the Scarcies is under water. For 23 September
-2023 at Daru it does not print the trees, the rain, or the passes before and after. Those were
-worked out beside it.
+times that are given here and under C, the two shares under "What was done for C", or those of the
+map that was made from this. Nor does it print where the water lies on the Scarcies, at Taiama and
+at Waterloo, or in how many years the wettest ground on the Scarcies is under water. For
+23 September 2023 at Daru it does not print the trees, the rain, or the passes before and after.
+Those were worked out beside it.
 
 It needs what the pipeline needs, matplotlib, and 5 GB of memory. The first run reads some 40 GB,
 keeps 2 GB of that in `pipeline/work`, and takes about an hour. Most of it is for `--country`,

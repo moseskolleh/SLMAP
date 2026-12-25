@@ -2,7 +2,7 @@
 
 import { getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
-import { paletteFor } from "@/lib/palettes";
+import { LAYER_OPACITY, paletteFor } from "@/lib/palettes";
 import { periodName, tr, type Lang } from "@/lib/i18n";
 
 /**
@@ -12,6 +12,9 @@ import { periodName, tr, type Lang } from "@/lib/i18n";
  */
 const signed = (n: number, diverging: boolean) =>
   diverging && n > 0 ? `+${n}` : String(n).replace("-", "\u2212"); // a minus, and not a hyphen
+
+/** LAYER_OPACITY as the last two digits of a colour. */
+const VEIL = Math.round(LAYER_OPACITY * 255).toString(16);
 
 export default function Legend({
   layerId,
@@ -43,9 +46,13 @@ export default function Legend({
           {/* Which month this is. In the rains it is not the last one. */}
           {layer.period && <span>{periodName(layer.period, lang)}</span>}
         </p>
+        {/* As the map paints it: what is under the layer comes through. */}
         <div
           className="ramp"
-          style={{ background: `linear-gradient(to right, ${ramp.join(",")})` }}
+          style={{
+            background: `linear-gradient(to right, ${ramp.map((stop) => stop + VEIL).join(",")}),
+              var(${onPictures ? "--pictures" : "--land"})`,
+          }}
         />
         <div className="ramp-labels">
           <span>{signed(lo, diverging)}</span>

@@ -86,9 +86,6 @@ export const INK = {
 } as const;
 export type Ink = (typeof INK)[keyof typeof INK];
 
-/** How much of a layer of data covers what is under it. */
-export const LAYER_OPACITY = 0.75;
-
 /** The rest of the ground. Only the background map has these. */
 export const GROUND = {
   light: {

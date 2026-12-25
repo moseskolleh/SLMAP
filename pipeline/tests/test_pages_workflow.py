@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 import config as C
 import pytest
 import yaml
+from flood import rainy_seasons
 from jsonschema import Draft202012Validator, FormatChecker
 
 WORKFLOW = C.ROOT / ".github" / "workflows" / "pages.yml"
@@ -51,10 +52,19 @@ def test_it_looks_for_a_new_month_twice_a_month(workflow):
 
 
 def test_the_layers_are_made_only_after_their_own_checks_have_passed(steps):
-    check = the_step_with(steps, "pytest", "test_thresholds.py", "test_site_layers.py")
-    assert check < the_layers_step(steps)
+    check = the_step_with(steps, "pytest", "test_thresholds.py", "test_site_layers.py",
+                          "test_rainy_seasons.py")
+    assert check < the_counts(steps)[0] < the_layers_step(steps)
     # A failure stops the job. Nothing makes it pass, or passes it over.
     assert not {"continue-on-error", "if"} & set(steps[check])
+
+
+def the_counts(steps: list[dict]) -> tuple[int, int]:
+    """The step that takes the counts of the rainy seasons along, and the one that makes new
+    ones."""
+    keep, count = (i for i, s in enumerate(steps) if "rainy_seasons.py" in s.get("run", "")
+                   and "pytest" not in s["run"])
+    return keep, count
 
 
 def test_an_install_that_fails_does_not_keep_the_layers_from_being_tried(steps):
@@ -62,10 +72,42 @@ def test_an_install_that_fails_does_not_keep_the_layers_from_being_tried(steps):
     install = the_step_with(steps, "--require-hashes")
     assert steps[install]["run"].count("\n") == 0, "the install is to be a step by itself"
     assert steps[install]["continue-on-error"] is True
-    assert install + 1 == the_layers_step(steps)
-    layers = steps[install + 1]
-    assert "site_layers.py" in layers["run"] and "pip install" not in layers["run"]
-    assert "if" not in layers
+    assert (install + 1, install + 2) == (the_counts(steps)[1], the_layers_step(steps))
+    for step in steps[install + 1:install + 3]:
+        assert "pip install" not in step["run"] and "if" not in step
+
+
+def test_without_the_sites_counts_there_is_no_deployment(steps):
+    """Nobody else has them. This step needs nothing that a step before it might have failed
+    to install, and when it fails the job stops."""
+    keep, count = the_counts(steps)
+    assert keep < the_step_with(steps, "--require-hashes") < count
+    assert steps[keep]["run"].strip() == (
+        'python pipeline/flood/rainy_seasons.py --site "${SITE%/}" --keep')
+    assert not {"continue-on-error", "if"} & set(steps[keep])
+    # The address, as the layers have it.
+    assert steps[keep]["env"] == {"SITE": steps[the_layers_step(steps)]["env"]["SITE"]}
+    # It has the time to wait for the list, and then for a file.
+    assert steps[keep]["timeout-minutes"] * 60 > 2 * sum(rainy_seasons.PATIENCE)
+
+
+def test_seasons_that_cannot_be_counted_do_not_keep_the_site_down(steps):
+    """An hour is what nine of them take. The step has two, and the layers have their own
+    time after that. All of it fits into the six hours that GitHub gives a job."""
+    seasons = steps[the_counts(steps)[1]]
+    assert seasons["continue-on-error"] is True
+    assert 90 <= seasons["timeout-minutes"] <= 150
+    assert sum(step.get("timeout-minutes", 0) for step in steps) < 300
+    # It goes on from what the step before has put into the folder.
+    assert seasons["run"].strip() == "python pipeline/flood/rainy_seasons.py"
+
+
+def test_the_counts_go_where_the_site_is_built_from_and_not_into_git(steps):
+    folder = (rainy_seasons.PUBLIC / rainy_seasons.FOLDER).relative_to(C.ROOT).as_posix()
+    assert folder == "apps/web/public/seasons"
+    assert f"{folder}/" in (C.ROOT / ".gitignore").read_text().splitlines()
+    # Nothing takes them away again.
+    assert not any("rm " in s.get("run", "") and "seasons" in s["run"] for s in steps)
 
 
 def test_when_making_them_breaks_off_the_sites_copies_are_kept(steps):

@@ -5,26 +5,7 @@
  */
 import type { Page } from "@playwright/test";
 
-import { expect, middle, openMap, query, test } from "./fixtures";
-
-const PICTURE = "#336622";
-const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGMwTlOCIwbiOAAxMwux9EKazQAAAABJRU5ErkJggg==", "base64");
-
-/** Answers for the picture service, which the tests cannot reach, and counts
- *  what it is asked for. */
-async function pictures(page: Page) {
-  const service = { asked: 0, broken: false };
-  await page.route("https://tiles.maps.eox.at/**", (route) => {
-    service.asked += 1;
-    if (service.broken) return route.abort();
-    return route.fulfill({
-      body: TILE,
-      contentType: "image/png",
-      headers: { "Access-Control-Allow-Origin": "*" },
-    });
-  });
-  return service;
-}
+import { expect, middle, openMap, PICTURE, pictures, query, test } from "./fixtures";
 
 const press = (page: Page, name: string) =>
   page.getByRole("group", { name: "Background" }).getByRole("button", { name }).click();

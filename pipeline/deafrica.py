@@ -181,6 +181,18 @@ def fingerprint(store: Store, product: Product, tiles: Iterable[Tile], periods: 
     return whole.hexdigest()[:16]
 
 
+def digest_of(store: Store, keys: Iterable[str]) -> str:
+    """Names what is in these files, without reading them. One that is not there is an
+    error, and not a hole in the map."""
+    whole = hashlib.sha256()
+    for key in keys:
+        held = store.etags(key)
+        if key not in held:
+            raise DEAfricaError(f"{store.base} does not have {key}")
+        whole.update(f"{key} {held[key]}\n".encode())
+    return whole.hexdigest()[:16]
+
+
 @dataclass(frozen=True)
 class Frame:
     """The rectangle of the grid that a set of tiles fills."""

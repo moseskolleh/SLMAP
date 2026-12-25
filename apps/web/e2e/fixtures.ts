@@ -65,7 +65,19 @@ const LOOK = 24;
 
 /** Red, green and blue of each of them. */
 export async function pixelsInTheMiddle(page: Page): Promise<number[][]> {
-  const png = (await page.locator(".map").screenshot()).toString("base64");
+  return amid(page, await page.locator(".map").screenshot(), LOOK);
+}
+
+/** What the ramp of the legend ends in, on the right, as it is on the screen: close to the
+ *  end, since a few pixels before it the colour is another already, and clear of its line. */
+export async function endOfTheLegend(page: Page): Promise<number[]> {
+  const { x, y, width, height } = (await page.locator(".ramp").boundingBox())!;
+  const clip = { x: x + width - 3, y: y + height / 2 - 1, width: 2, height: 2 };
+  return (await amid(page, await page.screenshot({ clip }), 2))[0];
+}
+
+/** The pixels amid a picture, so many to a side. */
+function amid(page: Page, picture: Buffer, side: number): Promise<number[][]> {
   return page.evaluate(
     async ([data, side]) => {
       const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
@@ -76,7 +88,7 @@ export async function pixelsInTheMiddle(page: Page): Promise<number[][]> {
       const { data: rgba } = canvas.getImageData(0, 0, side, side);
       return Array.from({ length: side * side }, (_, i) => [...rgba.slice(i * 4, i * 4 + 3)]);
     },
-    [png, LOOK] as const,
+    [picture.toString("base64"), side] as const,
   );
 }
 
@@ -96,6 +108,26 @@ export async function middle(page: Page, theme: "light" | "dark" = "light"): Pro
 
   const colour = hex(pixels[(LOOK * LOOK) / 2 + LOOK / 2]);
   return { [water]: "sea", [homes]: "houses", [land]: "no background" }[colour] ?? colour;
+}
+
+/** The one colour that the satellite pictures have in the tests. */
+export const PICTURE = "#336622";
+const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGMwTlOCIwbiOAAxMwux9EKazQAAAABJRU5ErkJggg==", "base64");
+
+/** Answers for the picture service, which the tests cannot reach, and counts
+ *  what it is asked for. */
+export async function pictures(page: Page) {
+  const service = { asked: 0, broken: false };
+  await page.route("https://tiles.maps.eox.at/**", (route) => {
+    service.asked += 1;
+    if (service.broken) return route.abort();
+    return route.fulfill({
+      body: TILE,
+      contentType: "image/png",
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  });
+  return service;
 }
 
 /** In the two ends of the legend: from afar all of it is the first, and close by
@@ -123,7 +155,7 @@ export async function readyLayer(page: Page, id = "vegetation-anomaly", { gap = 
     Object.assign(resolved.manifest.layers.find((l) => l.id === id)!, {
       status: "ready",
       url: new URL("../layers/of-the-tests.pmtiles", route.request().url()).href,
-      period: id === "water-seen" ? "2015-2025" : "2026-11",
+      period: { "water-seen": "2015-2025", "water-in-rains": "2018-2026" }[id] ?? "2026-11",
       updated: "2026-12-05T00:20:39Z",
     });
     await route.fulfill({ json: resolved });

@@ -387,13 +387,15 @@ describe("the middle of a ramp with two arms", () => {
   });
 });
 
-describe("what the water layer is called", () => {
-  it("is not a flood map, in its name, its address or its legend", () => {
-    const { id, title, unit, legend } = getLayer(bundledManifest, "water-seen")!;
-    const { low, high, note, unknown } = legend!;
-    const words = JSON.stringify([id, title, unit, low, high, note, unknown]);
-    expect(words).not.toMatch(/flo+d/i);
-  });
+describe("what the water layers are called", () => {
+  it.each(["water-seen", "water-in-rains"])(
+    "is not a flood map, in the name, the address or the legend of %s", (which) => {
+      const { id, title, unit, legend } = getLayer(bundledManifest, which)!;
+      const { low, high, note, unknown } = legend!;
+      const words = JSON.stringify([id, title, unit, low, high, note, unknown]);
+      expect(words).not.toMatch(/flo+d/i);
+    },
+  );
 
   it("quotes the words of its own legend in the note", () => {
     const { low, note } = getLayer(bundledManifest, "water-seen")!.legend!;
@@ -418,6 +420,17 @@ describe("what a gap in a layer is", () => {
     // Always in sight, so that a picture of the map has it as well.
     expect(note).toEqual({
       en: "“Never seen wet” does not mean it stays dry.",
+      kri: expect.any(String),
+    });
+  });
+
+  it("is not known either where radar saw no water, and that is always in sight", () => {
+    const { blank, note, unknown } = getLayer(bundledManifest, "water-in-rains")!.legend!;
+    expect(unknown).toEqual(getLayer(bundledManifest, "water-seen")!.legend!.unknown);
+    expect(blank.en).toMatch(/^Only ground where radar saw water has a colour\. It misses /);
+    // On the satellite pictures there are no lines, and so no "not known" to speak of.
+    expect(note).toEqual({
+      en: "No colour does not mean it stays dry.",
       kri: expect.any(String),
     });
   });

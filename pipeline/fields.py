@@ -48,6 +48,9 @@ class Field:
     updated: str
     #: Who to thank for the data underneath.
     credit: str
+    #: Seen from afar, a point of the map is as wide as many pixels. It is drawn when at
+    #: least this share of them has a value.
+    cover: float = C.OVERVIEW_MIN_VALID_FRACTION
 
 
 @dataclass(frozen=True)

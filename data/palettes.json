@@ -3,6 +3,7 @@
   "interpolation": "srgb",
   "sequential": [
     "water",
+    "seasons",
     "terrain"
   ],
   "palettes": {
@@ -12,6 +13,13 @@
       "#7dd3fc",
       "#0ea5e9",
       "#0369a1"
+    ],
+    "seasons": [
+      "#52b1ff",
+      "#3e97ed",
+      "#2b7ddc",
+      "#1963ca",
+      "#0a48b8"
     ],
     "terrain": [
       "#1a4d2e",

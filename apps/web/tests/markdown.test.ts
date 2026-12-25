@@ -49,6 +49,11 @@ describe("renderMarkdown over the real methods docs", () => {
     // detected by the leftover indent, not by the shape of the HTML around it.)
     expect(html, "an indented continuation became its own paragraph").not.toMatch(/<p>\s/);
   });
+
+  it.each(docs)("finds no list within a list in %s, which would run together", (file) => {
+    const md = fs.readFileSync(path.join(DOCS, file), "utf8");
+    expect(md).not.toMatch(/^[ \t]+([-*]|\d+\.)\s/m);
+  });
 });
 
 describe("wrapped list items", () => {

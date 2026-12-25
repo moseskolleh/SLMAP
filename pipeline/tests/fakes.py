@@ -8,6 +8,7 @@ instead:
 
   FakeS3          the boto3 S3 client publish.py and r2.py drive against R2
   FakeGCSBucket   the google-cloud-storage bucket Earth Engine exports land in
+  FakeWeb         what is at each address of the site, for web.py to fetch
   fake_pmtiles    a minimal, valid PMTiles v3 archive carrying the `slmap`
                   metadata block the tiler writes
   fake_ops        ee.data.listOperations() results for one export
@@ -31,6 +32,8 @@ import io
 import json
 import math
 import struct
+import urllib.error
+import urllib.parse
 import zlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -476,6 +479,40 @@ class FakeBlob:
         stored = self.bucket._get(self.name, if_generation_match)
         self.bucket.downloaded.append((self.name, stored.generation))
         return stored.data
+
+
+# --- the site ----------------------------------------------------------------------
+
+
+class FakeWeb:
+    """What is at each address: bytes, or the error that asking gives.
+    Anything else is a 404. web.py itself is the real one.
+
+    When `kept` is a dictionary, there is a cache before it, as there is before
+    GitHub's pages. What was once answered to a spelling of an address is then
+    answered to it again, whatever is there by now."""
+
+    def __init__(self):
+        self.at: dict[str, bytes | Exception] = {}
+        self.asked: list[str] = []
+        self.kept: dict[str, bytes | Exception] | None = None
+
+    def urlopen(self, request, timeout):
+        # %6C is an l, as it is to a server.
+        url = urllib.parse.unquote(request.full_url)
+        self.asked.append(url)
+        found = self.at.get(url, status(404))
+        if self.kept is not None:
+            found = self.kept.setdefault(request.full_url, found)
+        if isinstance(found, Exception):
+            raise found
+        answer = io.BytesIO(found)
+        answer.headers = {"Content-Length": str(len(found))}
+        return answer
+
+
+def status(code: int) -> Exception:
+    return urllib.error.HTTPError("https://salone.test", code, "", {}, io.BytesIO())
 
 
 # --- PMTiles ---------------------------------------------------------------------

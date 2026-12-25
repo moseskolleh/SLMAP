@@ -12,6 +12,58 @@ export const metadata = pageMeta({
   path: "/about",
 });
 
+const checked = (page: string) => `${REPO}/blob/main/docs/${page}.md`;
+
+/** What the maps of water leave out: those of the two that are ready. Neither is
+ *  a map of floods, and whoever reads nothing else should know that. */
+function Water({ seen, rains }: { seen: boolean; rains: boolean }) {
+  if (seen && rains) {
+    return (
+      <>
+        It shows where satellites have seen water, on two maps. One is made from ordinary pictures
+        of any month. They are taken about once a week, and cannot see through cloud. The other is
+        made from radar in the rains, which sees through cloud but comes by every twelve days. So
+        floods in towns, and floods that are over within days, are mostly missing from both. We
+        looked for floods of Freetown and six other towns, and they are on neither. So towns are
+        left blank.
+        Ground that was never seen wet, and a place with nothing on the map, may still flood. How
+        that was checked, <a href={checked("flood-check")}>in the pictures</a> and{" "}
+        <a href={checked("radar-check")}>by radar</a>.
+      </>
+    );
+  }
+  if (seen) {
+    return (
+      <>
+        It shows where satellites have seen water. They pass about once a week and cannot
+        see through cloud, so floods in towns, and floods that last hours, are mostly missing.
+        We looked in the pictures for floods of Freetown and six other towns, and they are not
+        there. So towns are left blank. Ground that was never seen wet, and a place with
+        nothing on the map, may still flood.{" "}
+        <a href={checked("flood-check")}>How that was checked</a>.
+      </>
+    );
+  }
+  if (rains) {
+    return (
+      <>
+        It shows in how many of the last rainy seasons radar saw the ground under water. The
+        satellite comes by every twelve days, so floods that are over within days are mostly
+        missing, and so are floods in towns. We looked for floods of Freetown and six other towns,
+        and they are not there. So towns are left blank, and a place with nothing on the map may
+        still flood.{" "}
+        <a href={checked("radar-check")}>How that was checked</a>.
+      </>
+    );
+  }
+  return (
+    <>
+      Where satellites have seen water is not on it yet, and a place with nothing on the map may
+      still flood.
+    </>
+  );
+}
+
 export default function About() {
   const ready = readyLayers(bundledManifest);
   const pending = bundledManifest.layers.filter((l) => l.status === "pending");
@@ -47,21 +99,7 @@ export default function About() {
       <h2>What it is not</h2>
       <p>
         It is not a forecast, and it is not a flood model.{" "}
-        {isReady("water-seen") ? (
-          <>
-            It shows where satellites have seen water. They pass about once a week and cannot
-            see through cloud, so floods in towns, and floods that last hours, are mostly missing.
-            We looked in the pictures for floods of Freetown and six other towns, and they are not
-            there. So towns are left blank. Ground that was never seen wet, and a place with
-            nothing on the map, may still flood.{" "}
-            <a href={`${REPO}/blob/main/docs/flood-check.md`}>How that was checked</a>.
-          </>
-        ) : (
-          <>
-            Where satellites have seen water is not on it yet, and a place with nothing on the map
-            may still flood.
-          </>
-        )}
+        <Water seen={isReady("water-seen")} rains={isReady("water-in-rains")} />
         {isReady("terrain-susceptibility") && (
           <>
             {" "}

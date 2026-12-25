@@ -1,7 +1,6 @@
 """check_radar.py, whose numbers are what docs/radar-check.md is written from, on pictures
 of our own."""
 import contextlib
-import json
 import math
 import re
 from dataclasses import replace
@@ -15,16 +14,12 @@ import pytest
 import rasterio
 import towns
 from flood import check_radar as R
+from radar_store import FakeRadar, gamma, without_the_web
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, transform
 
 #: A box of 60 by 50 pixels in one square, a little west of Mambolo.
 BOX = R.Box.of("here", -13.05, 8.90, -13.04, 8.912)
-
-
-def gamma(db: float, angle: float = 37) -> float:
-    """What a file of theirs holds where the ground is so bright: gamma nought, in power."""
-    return 10 ** (db / 10) / math.cos(math.radians(angle))
 
 
 # --- the grid ------------------------------------------------------------------------------
@@ -182,53 +177,18 @@ def test_a_map_from_the_web_is_laid_on_the_radars_pixels(monkeypatch, tmp_path, 
 # --- the bucket ------------------------------------------------------------------------------
 
 
-class FakeRadar(D.Store):
-    """A bucket of our own, on the disk."""
+class HereRadar(FakeRadar):
+    """That sees BOX, unless it is told another."""
 
-    def __init__(self, root):
-        super().__init__(str(root))
-        self.root, self.records, self.opened = root, 0, []
-
-    def etags(self, prefix):
-        return {str(p.relative_to(self.root)): f'"{p.stat().st_size}-{p.stat().st_mtime_ns}"'
-                for p in self.root.rglob("*") if p.is_file()
-                and str(p.relative_to(self.root)).startswith(prefix)}
-
-    def put(self, when, power, *, box=BOX, rising=True, track=60, angle=37.0, mask=1,
-            square="N08W014", scene="AA", shift=0.0):
-        day, name = when[:10], f"s1_rtc_{scene}_{square}_{when[:10].replace('-', '_')}"
-        folder = self.root / R.PRODUCT / square / day.replace("-", "/") / scene
-        folder.mkdir(parents=True, exist_ok=True)
-        for band, values, dtype in (("VV", power, "float32"), ("MASK", mask, "uint8"),
-                                    ("ANGLE", angle, "uint8")):
-            array = np.broadcast_to(np.asarray(values, dtype), box.shape)
-            with rasterio.open(folder / f"{name}_{band}.tif", "w", driver="GTiff", count=1,
-                               width=box.shape[1], height=box.shape[0], dtype=dtype,
-                               crs="EPSG:4326", transform=from_origin(
-                                   box.west + shift, box.north, R.STEP, R.STEP)) as dst:
-                dst.write(array, 1)
-        properties = {"datetime": f"{when}:12.5Z",
-                      "sat:orbit_state": "ascending" if rising else "descending"}
-        if track:
-            properties["sat:relative_orbit"] = track
-        (folder / f"{name}_metadata.json").write_text(json.dumps({"properties": properties}))
+    def put(self, when, power, *, box=BOX, **more):
+        return super().put(when, power, box=box, **more)
 
 
 @pytest.fixture
 def radar(tmp_path, monkeypatch):
-    store = FakeRadar(tmp_path / "bucket")
-
-    def get(url):
-        store.records += 1
-        return open(url, "rb").read()
-
-    def address(store, key):
-        store.opened.append(key)
-        return f"{store.base}/{key}"
-
+    store = without_the_web(HereRadar(tmp_path / "bucket"), monkeypatch)
     monkeypatch.setattr(R, "WORK", tmp_path / "work")
-    monkeypatch.setattr(R.web, "get", get)
-    monkeypatch.setattr(R, "address", address)
+    monkeypatch.setattr(R, "address", R.radar.address)
     return store
 
 
@@ -320,10 +280,10 @@ def test_a_pass_is_read_once_and_a_new_one_is_added(radar):
     assert R.is_water(both[1][1], BOX).all() and not R.is_water(both[0][1], BOX).any()
 
 
-@pytest.mark.parametrize("breaks", [R.TRIES - 1, R.TRIES])
+@pytest.mark.parametrize("breaks", [R.radar.TRIES - 1, R.radar.TRIES])
 def test_a_connection_that_breaks_off_is_tried_again(radar, monkeypatch, breaks):
     radar.put("2022-08-28T19:08", power=gamma(-20))
-    monkeypatch.setattr(R, "WAIT", 0)
+    monkeypatch.setattr(R.radar, "WAIT", 0)
     whole, tried = R.address, []
 
     def address(store, key):
@@ -331,7 +291,7 @@ def test_a_connection_that_breaks_off_is_tried_again(radar, monkeypatch, breaks)
         return whole(store, key) if len(tried) > breaks else str(radar.root / "not a picture")
 
     monkeypatch.setattr(R, "address", address)
-    if breaks < R.TRIES:
+    if breaks < R.radar.TRIES:
         assert len(list(R.looks(radar, BOX, R.passes(radar, BOX)))) == 1
     else:
         with pytest.raises(rasterio.errors.RasterioIOError):
@@ -858,7 +818,7 @@ def test_a_flood_in_another_town_is_counted_where_the_map_is_blank(by_the_sea, m
     monkeypatch.setattr(R.K, "from_osm", lambda: {"n1": PLACE})
     monkeypatch.setattr(R.K, "TOWNS", (R.K.Town(
         "n1", 600, (), ("2022-08-03", "2022-08-28", "2022-09-10"), posted=("2022-09-10",)),))
-    box = R.Box.around("n1", PLACE, 600)
+    box = R.around("n1", PLACE, 600)
     middle = box.shape[0] // 2
 
     def houses_in_the_west(frame, work):
@@ -927,7 +887,8 @@ def test_every_flood_has_a_place_on_the_map():
 def test_a_chiefdom_is_counted_over_all_its_squares(monkeypatch, tmp_path):
     """One lies across two squares and the other in one. Their pixels are a hundredth of a
     degree here. The south of the land is under water."""
-    monkeypatch.setattr(R, "STEP", 0.01)
+    for module in (R, R.radar):
+        monkeypatch.setattr(module, "STEP", 0.01)
     monkeypatch.setattr(R, "WORK", tmp_path)
     monkeypatch.setattr(R, "chiefdoms", lambda: {
         "both": {"geometry": rectangle(-13.1, 8.4, -12.9, 8.5)},
@@ -1046,7 +1007,7 @@ def test_the_radar_beside_landsat(radar, monkeypatch, capsys):
     the lake is counted to its edge."""
     monkeypatch.setattr(R.K, "places", lambda: ([], [PLACE]))
     monkeypatch.setattr(R.K, "WIDE", 400)
-    box = R.Box.around("x", PLACE, 1000)
+    box = R.around("x", PLACE, 1000)
     lake = np.zeros(box.shape, bool)
     lake[box.shape[0] // 2:] = True
     monkeypatch.setattr(R, "landsat", lambda store, years, box: (np.where(lake, 90, 0), lake))

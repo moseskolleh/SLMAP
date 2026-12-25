@@ -100,6 +100,51 @@
       "citation": "Salone Watch, from Digital Earth Africa, Water Observations from Space, and DLR, World Settlement Footprint 2019 (both CC BY 4.0)"
     },
     {
+      "id": "water-in-rains",
+      "title": {
+        "en": "Under water in the rains",
+        "kri": "Usai wata bin de we ren de"
+      },
+      "blurb": {
+        "en": "In how many of the last nine rainy seasons, July to November, radar saw water here at least twice. Floods that are over within days, and floods in towns, are mostly missing. Towns are left blank. Most of the country has no colour, and small patches show only when you zoom in.",
+        "kri": "Aw bɔku pan di las 9 ia dɛn wi si wata na dis ples tu tɛm ɔ mɔ we ren de, frɔm Julay te Novɛmba. Bɔku pan di flod dɛn we nɔ de te, ɛn di flod dɛn na tɔŋ, nɔ de ya. Wi lɛf di tɔŋ dɛn blank. Bɔku pan di kɔntri nɔ gɛt kɔlɔ, ɛn na we yu mek di map big nɔmɔ yu go si di smɔl ples dɛn."
+      },
+      "kind": "raster",
+      "url": null,
+      "methods": "water-in-rains",
+      "unit": "rainy seasons, July to November",
+      "domain": [
+        1,
+        9
+      ],
+      "palette": "seasons",
+      "legend": {
+        "low": {
+          "en": "One season",
+          "kri": "Wan ia"
+        },
+        "high": {
+          "en": "All nine seasons",
+          "kri": "Ɔl di 9 ia dɛn"
+        },
+        "blank": {
+          "en": "Only ground where radar saw water has a colour. It misses water under trees, between houses, in tall grass and in standing rice, and most that is gone within twelve days. Towns, bare ground and slopes are left blank, and so are rivers, lakes, the sea and the 100 m beside them. Zoom in to see small patches.",
+          "kri": "Na di grɔn usai di satɛlayt si wata nɔmɔ gɛt kɔlɔ. I nɔ ebul si wata usai tik, os, ay gras ɔ rɛs de, ɛn i nɔ de si bɔku pan di wata we nɔ de te 12 dez. Wi lɛf di tɔŋ dɛn, di grɔn we nɔ gɛt natin pan am ɛn di stip grɔn blank, ɛn di riva dɛn, di ɔda big wata, di si ɛn 100 m nia dɛn. Mek di map big fɔ si di smɔl ples dɛn."
+        },
+        "unknown": {
+          "en": "Not known",
+          "kri": "Wi nɔ sabi"
+        },
+        "note": {
+          "en": "No colour does not mean it stays dry.",
+          "kri": "Usai nɔ gɛt kɔlɔ, dat nɔ min se i de dray ɔltɛm."
+        }
+      },
+      "updated": null,
+      "status": "pending",
+      "citation": "Salone Watch, from Copernicus Sentinel-1 data, and from Digital Earth Africa, DLR and ESA WorldCover (CC BY 4.0)"
+    },
+    {
       "id": "terrain-susceptibility",
       "title": {
         "en": "Low ground",

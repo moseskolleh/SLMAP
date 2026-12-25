@@ -24,7 +24,6 @@ import {
   IMAGERY,
   inkOn,
   LAST_OF_LAND,
-  LAYER_OPACITY,
   MAIN_TOWNS,
   OSM_CREDIT,
 } from "@/lib/basemap";
@@ -33,6 +32,7 @@ import { basemapUrl, cdnUrl, getLayer } from "@/lib/manifest";
 import { useManifest } from "@/lib/manifest-context";
 import { gapTiles } from "@/lib/gaps";
 import { loadCountry, loadOutlines } from "@/lib/outlines";
+import { LAYER_OPACITY } from "@/lib/palettes";
 import { PAST_THE_EDGE, Tiles } from "@/lib/tiles";
 import type { Place } from "@/lib/places";
 import { tr, type Lang } from "@/lib/i18n";

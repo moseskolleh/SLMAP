@@ -12,10 +12,12 @@ import { GROUND } from "../src/lib/basemap";
 import { bundledManifest, getLayer, type Layer } from "../src/lib/manifest";
 import {
   card,
+  endOfTheLegend,
   expect,
   found,
   middle,
   openMap,
+  pictures,
   pixelsInTheMiddle,
   query,
   readyLayer,
@@ -28,8 +30,15 @@ const WORDS = LAYER.legend!;
 
 const ON = `layer=${LAYER.id}`;
 
-/** The one with the tallest legend: it says something below the colours too. */
+/** Two with a taller legend: it says something below the colours too. The second has the
+ *  longest credit. */
 const SEEN = getLayer(bundledManifest, "water-seen")!;
+const RAINS = getLayer(bundledManifest, "water-in-rains")!;
+/** One after the other, and the time that each is of in the tests. */
+const EACH = [LAYER, SEEN, RAINS];
+const TIMES = new Map([[LAYER, "Novɛmba 2026"], [SEEN, "2015–2025"], [RAINS, "2018–2026"]]);
+/** How many layers the panel has, whether they are built or not. */
+const ALL = bundledManifest.layers.length;
 /** What a legend says without being asked. */
 const inSight = ({ low, middle, high, note, unknown }: NonNullable<Layer["legend"]>) =>
   [low, middle, high, note, unknown].filter((words) => words !== undefined);
@@ -109,6 +118,22 @@ test("a link opens on the layer, and the legend says what is on the map", async 
   // Whose numbers they are, on the map itself.
   await expect(credit(page)).toContainText(LAYER.citation!);
   await expect(page.locator(".notices")).toBeEmpty();
+});
+
+test("the legend has the colours of the map, whatever is under them", async ({ page }) => {
+  await readyLayer(page);
+  await pictures(page);
+  for (const background of ["map", "satellite"]) {
+    await openMap(page, `?${BO}&${ON}&bg=${background}`);
+    const apart = async () => {
+      const [there] = await pixelsInTheMiddle(page);
+      const here = await endOfTheLegend(page);
+      return Math.max(...here.map((c, i) => Math.abs(c - there[i])));
+    };
+    // What is under the layer here, houses or the picture, is one colour, and not quite the one
+    // that the legend lies on.
+    await expect.poll(apart, background).toBeLessThan(14);
+  }
 });
 
 test("a gap in which nobody can say has lines, and the legend has them", async ({ page }) => {
@@ -211,16 +236,16 @@ test("the other layers still say that they are not built", async ({ page }) => {
   await openMap(page, `?${ON}`);
   await expect(button(page)).toBeVisible();
   await expect(panel(page).getByRole("button")).toHaveCount(1);
-  await expect(panel(page).getByRole("listitem")).toHaveCount(5);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(ALL);
   const others = panel(page).getByRole("listitem").filter({ hasText: "Not built yet" });
-  await expect(others).toHaveCount(4);
+  await expect(others).toHaveCount(ALL - 1);
   await expect(others.filter({ hasText: LAYER.title.en })).toHaveCount(0);
   await expect(panel(page)).not.toContainText("None of these is published yet");
 });
 
 test("a link to a layer that is not built opens on the map without it", async ({ page }) => {
   await openMap(page, `?${ON}`);
-  await expect(panel(page).getByRole("listitem")).toHaveCount(5);
+  await expect(panel(page).getByRole("listitem")).toHaveCount(ALL);
   await expect(legend(page)).toHaveCount(0);
   await expect(page.locator(".notices")).toBeEmpty();
 });
@@ -250,7 +275,7 @@ type Box = Awaited<ReturnType<typeof places>>["map"];
 const touch = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-for (const layer of [LAYER, SEEN]) {
+for (const layer of EACH) {
   test(`${layer.id}: the legend covers no credit, and on a phone none of the map`, async ({ page, isMobile }) => {
     await readyLayer(page, layer.id);
     await openMap(page, `?layer=${layer.id}`);
@@ -280,14 +305,14 @@ for (const layer of [LAYER, SEEN]) {
   });
 }
 
-for (const layer of [LAYER, SEEN]) {
+for (const layer of EACH) {
   test(`${layer.id}: the map in a frame has the legend and the credit too`, async ({ page, isMobile }) => {
     await readyLayer(page, layer.id);
     // As it is in a column of a newspaper, on whatever screen.
     if (!isMobile) await page.setViewportSize({ width: 360, height: 480 });
     await openMap(page, `embed/?layer=${layer.id}&lang=kri`);
     await expect(legend(page)).toContainText(layer.title.kri);
-    await expect(legend(page)).toContainText(layer === SEEN ? "2015–2025" : "Novɛmba 2026");
+    await expect(legend(page)).toContainText(TIMES.get(layer)!);
     for (const words of inSight(layer.legend!)) {
       await expect(legend(page)).toContainText(words.kri!);
     }
@@ -354,7 +379,7 @@ test("a layer that is not for business stays out of other people's pages", async
   expect(await code.locator("textarea").inputValue()).not.toContain("layer=");
 });
 
-for (const layer of [LAYER, SEEN]) {
+for (const layer of EACH) {
   test(`${layer.id}: in a low window the district's card and the legend are both to be read`, async ({
     page,
     isMobile,
@@ -392,7 +417,7 @@ const expectInSight = (what: Locator) =>
     )
     .toBe(true);
 
-for (const layer of [LAYER, SEEN]) {
+for (const layer of EACH) {
   test(`${layer.id}: the legend keeps its words beside a card, in a frame and in a low window`, async ({
     page,
     isMobile,
@@ -494,7 +519,7 @@ for (const [held, sizes] of [
   });
 }
 
-for (const layer of [LAYER, SEEN]) {
+for (const layer of EACH) {
   test(`${layer.id}: on a small phone every button of the map is in sight`, async ({ page }) => {
     await readyLayer(page, layer.id);
     const { note, unknown } = layer.legend!;

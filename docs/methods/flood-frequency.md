@@ -13,12 +13,14 @@ That distinction is the whole integrity of this layer.
 Water Observations from Space, was [checked in December 2026](../flood-check.md) and does
 not show the floods of Kroo Bay, Susan's Bay, Culvert and Lumley. What it does show is on
 the map under another name, [Where water has been seen](water-seen.md). This page is for
-what comes after it: radar. That was [checked too](../radar-check.md), on 24 December 2026.
-It does not show the floods of towns either, but it does show those of wide open river
-plains, except where rice stands in the water. What is done with it is for the project's
-owner to decide.
+what comes after it. Radar was [checked too](../radar-check.md), on 24 December 2026, and does
+not show the floods of towns either. What it shows of open ground is on the map under
+another name as well, [Under water in the rains](water-in-rains.md). We know of no
+satellite record yet that shows how often a town floods.
 
 ## Source
+
+This is what the layer was to be made from, before the check.
 
 **Sentinel-1 GRD** SAR, which sees through the July–August cloud deck that blinds
 optical sensors over Freetown. This matters more here than in most places —
@@ -61,8 +63,8 @@ is not evidence of anything, and rendering it as "0% flooded" is a lie of omissi
 - **A share of all passes makes little of a rare flood.** That is what this layer was planned
   to show. Half of the ground that was under water on the Scarcies on 10 September 2024 would
   read 7% or less. On the lower Sewa and Waanje it is 8 to 38% or less, because part of that
-  plain is under water in every rainy season. Counted by years, 78% of that ground on the
-  Scarcies is on the map.
+  plain is under water in every rainy season. Counted by years, as on [Under water in the
+  rains](water-in-rains.md), 77% of that ground on the Scarcies has a colour.
 
 Not checked: the floods of 2015 and 2017, which are from before those pictures, and how much
 of a flood the radar misses.

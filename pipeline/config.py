@@ -25,7 +25,9 @@ FREETOWN_BBOX = (-13.32, 8.32, -13.10, 8.55)
 FLOOD_START = "2015-01-01"
 # The WOFS_ settings are for flood/water_seen.py, which counts Digital Earth
 # Africa's water record, from Landsat. The S1_ ones further down are for the
-# radar path, flood/wofs.py, which is not on the map.
+# radar path, flood/wofs.py, which is not on the map, and for the check of it,
+# flood/check_radar.py. S1_WATER_THRESHOLD_DB is also for the layer that is made
+# from radar, further down still.
 #
 # Clear views since FLOOD_START below which a pixel has no value, NOT zero. One
 # mistaken view, a cloud's shadow taken for water, is then worth 2% at most.
@@ -73,11 +75,86 @@ S1_WATER_THRESHOLD_DB = -16.0
 # Sentinel-1 ARD framework, Mullissa et al. (2021), Remote Sensing 13(10):1954.
 S1_EDGE_MIN_ANGLE = 30.63993
 S1_EDGE_MAX_ANGLE = 45.23993
+# Both of the programs that read Digital Earth Africa's copy of these pictures,
+# flood/check_radar.py and flood/rainy_seasons.py, take the middle value of the pixels
+# within this many metres against the speckle, as flood/wofs.py does.
+RADAR_AROUND_M = 50
 # Frequency above which a pixel counts as "flood zone" for exposure. A fraction,
 # as flood/wofs.py writes it. The band of flood/water_seen.py is percent.
 EXPOSURE_THRESHOLD = 0.20
 # Publish sensitivity at these alternates so readers can weigh the headline.
 EXPOSURE_SENSITIVITY = (0.10, 0.30)
+
+# --- Water in the rains (see docs/methods/water-in-rains.md) --------------
+# flood/rainy_seasons.py counts the passes on which the radar saw water, a season at a
+# time, and flood/water_in_rains.py makes the layer from those counts. These five decide
+# what is counted, with S1_WATER_THRESHOLD_DB and RADAR_AROUND_M. To change one of them
+# is to read the pictures of nine seasons again, 77 GB.
+#
+# The first and the last month of a season.
+RAINS_MONTHS = (7, 11)
+# Days between two passes that are counted, at least. It is how often one satellite comes by
+# in the evening. Up to 2026 none had to be left out for this. When a second one comes by in
+# the evening too, every other pass will be, or that year would find more water than the rest.
+RAINS_APART_DAYS = 12
+# In the days before a new or a full moon the tide is high at the hour of the evening
+# passes, and the sea stands on the land beside the rivers. The passes on so many days
+# are counted for themselves, so that they can be left out.
+RAINS_TIDE_DAYS = 4
+# Three tracks see the country, and a tenth of it is seen from two. A place goes by the one
+# that looks at it from nearest to this angle, degrees from straight down, which is the
+# middle of the strip that the satellite sees.
+RAINS_BEST_ANGLE = 38.9
+# Bump by hand when flood/rainy_seasons.py comes to count other numbers from the same
+# pictures and the same settings.
+RAINS_COUNT_VERSION = 1
+#
+# The rest decide what the layer makes of the counts. A change costs no reading.
+#
+# Seasons that the map adds up, the newest ones that are over. They are the nine that there
+# were when it was made, 2018 to 2026.
+RAINS_SEASONS = 9
+# Passes with water that make a season one in which a place was under water. One alone can
+# be a calm moment on wet sand, or a shower.
+RAINS_WET_PASSES = 2
+# Passes that have to have seen a place in each of the seasons, or it has no value. By the
+# calendar that the satellite has kept since June 2026, the western track will have just as
+# many that are not at high tide in 2027, in 2030 and in 2037. If one of them fails, that
+# season is not counted, and the map stays with the nine that it has until there are nine in a
+# row again. To ask for 7 then would read none of the other seasons again.
+RAINS_MIN_PASSES = 8
+# The share of the country that may have been seen on fewer in a season. When it is more,
+# the season is not counted, and the map keeps the nine that it has.
+RAINS_MAX_UNSEEN = 0.05
+# Days after the end of a season until it is taken for complete. The bucket has the pictures
+# some days late: those of 12 December 2026 took ten days.
+RAINS_LATE_DAYS = 14
+# Metres from permanent water, as WOFS_PERMANENT_WATER has it, within which a place has no
+# value. The shore itself moves there.
+RAINS_SHORE_M = 100
+# Metres from built-up and bare ground within which it has none either. A runway, sand,
+# gravel and the ground of a mine are as smooth as water, and as dark to the radar.
+RAINS_HARD_M = 50
+# Water does not stand on a slope, and to the radar smooth grass or rock on a hillside can be as
+# dark. A place has no value where more than half of the ground within so many metres is turned
+# by so many degrees or more from level, towards the satellite or away from it. The edge of a
+# wood is a step in the map of heights that their angles are from, and is too narrow to count.
+RAINS_SLOPE_DEG = 5
+RAINS_SLOPE_M = 100
+# Nor has it one on these airfields, where the grass is mown and as smooth as water: name,
+# longitude, latitude, and metres around that. No other airfield has a colour on the map.
+RAINS_AIRFIELDS = (
+    ("Lungi", -13.1938, 8.6165, 2200),
+    ("Bonthe", -12.5186, 7.5320, 700),
+)
+# Seen from afar, a point of the map is as wide as many pixels. It is drawn when at least
+# this share of them has a value. It is less than OVERVIEW_MIN_VALID_FRACTION because the
+# water is in patches, and with nothing but blank ground around it: with a half, four fifths
+# of it would be gone from the map of the whole country.
+RAINS_OVERVIEW_FRACTION = 0.25
+# Bump by hand when flood/water_in_rains.py comes to give other numbers for the same
+# counts and the same settings.
+RAINS_ALGORITHM_VERSION = 1
 
 # --- Terrain (see docs/methods/terrain-susceptibility.md) -----------------
 # Flow-accumulation cells required to call a cell a drainage channel.

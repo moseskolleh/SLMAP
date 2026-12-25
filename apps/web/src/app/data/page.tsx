@@ -33,6 +33,10 @@ const CC_BY_NC_SA = {
   url: "https://creativecommons.org/licenses/by-nc-sa/4.0/",
 };
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
+const COPERNICUS = {
+  name: "Free and open",
+  url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+};
 
 /** What the U.S. Geological Survey asks for, where Landsat is behind it. */
 const LANDSAT = "Landsat data courtesy of the U.S. Geological Survey";
@@ -50,6 +54,16 @@ function VegetationCredit() {
       “Contains modified Copernicus Sentinel data”, with the years from 2017 to the one shown, and
       “{LANDSAT}”
     </>
+  );
+}
+
+/** And of the radar, those that the map adds up. */
+function RadarCredit() {
+  const years = getLayer(bundledManifest, "water-in-rains")?.period;
+  return years ? (
+    <>“Contains modified Copernicus Sentinel data {years}”</>
+  ) : (
+    <>“Contains modified Copernicus Sentinel data”, with the years on the map</>
   );
 }
 
@@ -85,13 +99,29 @@ const IN_USE: Source[] = [
   {
     name: "Digital Earth Africa, Water Observations from Space",
     url: "https://docs.digitalearthafrica.org/en/latest/data_specs/Landsat_WOfS_specs.html",
-    use: `Where water has been seen. Credit Digital Earth Africa, and add “${LANDSAT}”.`,
+    use: `Where water has been seen, and what is a river, a lake or the sea in “Under water in the rains”. Credit Digital Earth Africa, and add “${LANDSAT}”.`,
     licence: link(CC_BY),
+  },
+  {
+    name: "Digital Earth Africa, Sentinel-1",
+    url: "https://docs.digitalearthafrica.org/en/latest/data_specs/Sentinel-1_specs.html",
+    use: (
+      <>
+        Under water in the rains. Credit Digital Earth Africa, and add <RadarCredit />.
+      </>
+    ),
+    licence: link(COPERNICUS),
   },
   {
     name: "World Settlement Footprint 2019",
     url: "https://geoservice.dlr.de/web/datasets/wsf_2019",
-    use: "Which ground is a town, and so left blank in where water has been seen. It is read from the copy that Digital Earth Africa keeps. Credit DLR, the German space agency.",
+    use: "Which ground is a town, and so left blank on both maps of water. It is read from the copy that Digital Earth Africa keeps. Credit DLR, the German space agency.",
+    licence: link(CC_BY),
+  },
+  {
+    name: "ESA WorldCover 2021",
+    url: "https://esa-worldcover.org",
+    use: "Which ground is bare or built up, and so left blank in “Under water in the rains”. Credit “ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”.",
     licence: link(CC_BY),
   },
   {
@@ -114,12 +144,6 @@ const IN_USE: Source[] = [
 ];
 
 const PLANNED: Source[] = [
-  {
-    name: "Copernicus Sentinel-1",
-    url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
-    use: "Flood frequency",
-    licence: "Free and open. Credit “Contains modified Copernicus Sentinel data” with the year",
-  },
   {
     name: "WorldPop",
     url: "https://www.worldpop.org/faq/",
@@ -185,9 +209,9 @@ function OnTheMap({ layer: l }: { layer: Layer }) {
         </>
       ) : (
         <p>
-          There is no file of it here: what the map has is a picture. The numbers it was made from
-          can be had from the source that is named on{" "}
-          <Link href={methods}>the page about how it was made</Link>.
+          There is no file of it here: what the map has is a picture.{" "}
+          <Link href={methods}>The page about how it was made</Link> says where to get the numbers
+          behind it.
         </p>
       )}
       {l.citation && <p>Cite as: {l.citation}</p>}
@@ -292,6 +316,10 @@ export default function Data() {
       <h2 id="sources">Sources and licences</h2>
       <Sources of={IN_USE} label="Sources in use" />
       <h3>For the layers that are not built yet</h3>
+      <p>
+        For flood frequency there is none yet. Two satellites were checked, and{" "}
+        <Link href="/methods/flood-frequency">neither shows the floods of towns</Link>.
+      </p>
       <Sources of={PLANNED} label="Sources for the layers that are not built yet" />
       <p>
         Data this project makes itself is {link(CC_BY)}, except where a source does not allow it, as

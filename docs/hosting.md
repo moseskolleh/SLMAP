@@ -7,7 +7,7 @@ not yet measured; see [The staging hop](#the-staging-hop).
 | Layer | Service | Free tier | Notes |
 |---|---|---|---|
 | Code | GitHub | Unlimited public repos | **Public repo → unlimited Actions minutes.** Use an org, not a personal account. |
-| Pipeline compute | GitHub Actions | Unlimited (public) | 2 vCPU / 7GB / 14GB disk, 6h per job |
+| Pipeline compute | GitHub Actions | Unlimited (public) | 4 vCPU / 16GB / 14GB disk, 6h per job |
 | EO compute | Google Earth Engine | Free, non-commercial + research | Register the project for non-commercial use |
 | Export staging | Google Cloud Storage | Small free tier, region-limited | Earth Engine cannot export to R2, so rasters stage here first. **Unverified against the ~$10/year claim** — see below |
 | EO compute (alt) | DE Africa Sandbox, MS Planetary Computer | Free | Hosted JupyterLab, archives pre-mounted |
@@ -34,16 +34,16 @@ at `https://<owner>.github.io/SLMAP/`. GitHub Pages needs a public repository,
 or a paid plan for a private one — and even then the site itself is public.
 
 With the other choice, "Deploy from a branch", the site is published too, but it
-is gone for some minutes after every push. GitHub makes a page of its own from the
-README, and within about a minute that takes the place of the whole site. It stays
-until the Pages workflow has succeeded.
+is gone for an hour and a half or more after every push. GitHub makes a page of its
+own from the README, and within about a minute that takes the place of the whole
+site. It stays until the Pages workflow has succeeded.
 
-The [data layers](#the-data-layers) make this worse. The workflow copies them
-from the site when they have not changed, and by then they are gone. So it makes
-them again, which takes a quarter of an hour or more, and when a source cannot
-be reached there is no copy to fall back on. As long as a push starts a run
-called "pages build and deployment" in the Actions tab, this choice is still
-set.
+That takes so long because of the [data layers](#the-data-layers). The workflow
+copies them from the site when they have not changed, and by then they are gone. So
+are the counts of the rainy seasons, which are kept nowhere else. It makes all of
+them again, and when a source cannot be reached there is no copy to fall back on. As
+long as a push starts a run called "pages build and deployment" in the Actions tab,
+this choice is still set.
 
 What a static site gives up, against the server deployment:
 
@@ -109,11 +109,36 @@ Pages workflow and go out with the site, under `/layers/`.
   the newest month that can be shown.
 - **A new year.** The water record gets one each year: 2025 was made on 3 February 2026. The
   layer is then made again, which takes seven minutes or more.
+- **A new rainy season.** Under water in the rains is made from counts, one for each
+  season, and the workflow makes those as well, in a step before the layers:
+  `pipeline/flood/rainy_seasons.py`. The counts lie on the site, under `/seasons/`, and
+  nowhere else. Every deployment takes them along. On the 22nd of December the season
+  that has ended is counted, which takes some minutes.
+- **When the site does not give its counts**, for a quarter of an hour, the run stops
+  there and nothing is published. The site stays as it is. A deployment without them
+  would delete them, and a season that the bucket has lost pictures of could not be
+  counted again. Run the workflow again when the site answers. After setting a domain of
+  your own, wait until the site is there.
+- **The first time all nine seasons are counted.** That is 77 GB of pictures. We expect
+  it to take about an hour, and the site goes out after that. The step has two hours.
+  When they are not enough, the layer is "not built yet" for now, the counts that are
+  finished go out with the site, and the next run goes on from there. A push that comes in
+  the meantime waits. For up to an hour after the site is out, GitHub may still tell somebody
+  who looks that `/seasons/index.json` is not there. The next run asks in a way that gets round
+  that.
+- **When too many pictures of a season are missing** in the bucket, it is not counted. The
+  map keeps the nine seasons that it has, and the run says so in a warning. In the west the
+  seasons of 2027, 2030 and 2037 will have just as many passes as are asked for, so there one
+  that fails is enough. The note beside `RAINS_MIN_PASSES` in `config.py` says what can be
+  done then.
 - **A changed setting**, in `config.py` or in the layer's legend, makes the layer
   again at the next push. So does a new outline of the country, in
   `data/sle-adm1.geojson`, and for the water record a new one of Freetown, in
   `data/sle-adm2.geojson`, or a new map of the towns in Digital Earth Africa's bucket.
-  Low ground takes eight minutes or more.
+  Low ground takes eight minutes or more. For the radar the settings that decide what is
+  counted cost more than that: with a new one all nine seasons are read again. So they are
+  with an outline that reaches into another square of 5.5 km. At 10 degrees north, where the
+  border runs along the edge of such squares, a hair is enough for that.
 - **When the source cannot be reached**, the copy on the site stays up, if it was
   made with the settings of today. If not, it goes: the methods page that goes out
   with it would give another number than the one it was made with. With no copy the
@@ -130,22 +155,33 @@ Pages workflow and go out with the site, under `/layers/`.
   days after the newest one ended. The source may have stopped, or moved to
   another folder, and the map would otherwise stay where it is without a word.
 - **The checks come first.** The workflow runs the tests that hold every threshold
-  to its methods page, and those of `site_layers.py`, before it makes a layer. If
-  one fails nothing is published, and the site stays as it is.
+  to its methods page, and those of `site_layers.py` and `rainy_seasons.py`, before it
+  makes a layer. If one fails nothing is published, and the site stays as it is.
 - **The repository does not know.** In `data/manifest.json` as committed, every
   layer is `pending`. The workflow fills in what it has made, for that build. So
   `npm run dev` on a laptop shows no layers, unless you make them:
   `python pipeline/site_layers.py --site http://localhost:3000`, and do not commit
-  the change to the manifest.
+  the change to the manifest. Under water in the rains needs its counts there first. This
+  takes them from the site, and counts nothing: `python pipeline/flood/rainy_seasons.py
+  --site https://moseskolleh.github.io/SLMAP --keep`.
 
 | | Size | From |
 |---|---|---|
 | Vegetation health, 90 m | 34 MB | 6 to 8 GB from Digital Earth Africa's bucket: the month, and the same month in every year since 2017. Less than 2 GB of it is on the disk at once |
 | Where water has been seen, 30 m | 42 MB | 0.9 GB from the same bucket: two counts for every year since 2015. And 26 MB from another of theirs, for where the towns are |
+| Under water in the rains, 22 m | 3 MB, and 33 MB for the counts | 77 GB from their bucket of radar pictures the first time, and 8 to 9 GB in every December after that. And 1.5 GB for what is left blank: rivers, towns, bare ground and slopes |
 | Low ground, 30 m | 212 MB | 0.5 GB out of two archives at the University of Bristol |
 
-With the background map that is about 390 MB of the 1 GB a Pages site may have. A
+With the background map that is about 420 MB of the 1 GB a Pages site may have. A
 tile is some 30 KB, and a phone's screen shows four to eight.
+
+**To take a layer off the map**, delete its line from `LAYERS` in
+`pipeline/site_layers.py`. From the next deployment on it is neither made nor copied, and
+the site has it as "Not built yet". README.md, CITATION.cff, the table of sources on the
+page Data and some of the pages in `docs/` name the layers too, and have to be changed by
+hand. For the radar's `git grep -ilE "in the rains|water-in-rains|rainy seasons"` finds them.
+The two steps for the counts of the rainy seasons are better left as they are: counts that one
+deployment does not take along are gone.
 
 **Low ground is not in frames.** FABDEM may not be used commercially, and `/embed`
 is meant for newspapers, whose pages are commercial. The layer says so in the

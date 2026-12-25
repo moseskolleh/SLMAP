@@ -167,7 +167,7 @@
           "minItems": 2,
           "maxItems": 2
         },
-        "palette": { "enum": ["water", "terrain", "diverging"] },
+        "palette": { "enum": ["water", "seasons", "terrain", "diverging"] },
         "legend": {
           "description": "The legend in words, for a reader to whom the unit says nothing: what each end of the ramp means, and what it means where the layer has no colour.",
           "type": "object",

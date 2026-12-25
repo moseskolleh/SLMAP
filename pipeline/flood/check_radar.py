@@ -57,7 +57,6 @@ import math
 import statistics
 import sys
 import tempfile
-import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -67,26 +66,30 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
+import landcover  # noqa: E402
 import towns  # noqa: E402
 import web  # noqa: E402
 from flood import check_places as K  # noqa: E402
+from flood import radar  # noqa: E402
 from flood import water_seen as F  # noqa: E402
+from flood.radar import (  # noqa: E402
+    BUCKET,
+    PRODUCT,
+    SAW,
+    STEP,
+    Box,
+    Pass,
+    address,
+    from_the_web,
+    inside,
+    lay,
+    moon,
+    patiently,
+)
 
 WORK = C.WORK / "radar-check"
-BUCKET = "https://deafrica-sentinel-1.s3.af-south-1.amazonaws.com"
-PRODUCT = "s1_rtc"
 #: Pictures read at the same time. Most of it is waiting for the bucket.
 READERS = 24
-#: Minutes by which a track comes earlier or later than on another day, at most.
-ON_TIME = 3
-#: How often a file is tried, and the seconds between.
-TRIES, WAIT = 3, 5
-
-#: Degrees, a pixel of theirs. The files are squares of one degree.
-STEP = 0.0002
-#: What the file named MASK holds where the radar saw the ground. Another number is
-#: ground in shadow, or behind a slope that is in front of it.
-SAW = 1
 #: No angle.
 NOTHING = 255
 
@@ -95,112 +98,32 @@ NOTHING = 255
 LOWEST, FINE = -40.0, 0.25
 #: The last step that is darker than the threshold of wofs.py.
 DARK = round((C.S1_WATER_THRESHOLD_DB - LOWEST) / FINE)
-#: The middle value within so many metres, as in wofs.py, against the speckle.
-AROUND = 50
+
+#: What the layer of the rains is made with as well, so that what is found out here holds for
+#: it. The middle value is taken within so many metres, as in wofs.py, against the speckle.
+AROUND = C.RADAR_AROUND_M
+#: Days from one pass of a track to the next, with one satellite.
+APART = C.RAINS_APART_DAYS
+#: The rains, in which a plain is looked at.
+RAINS = range(C.RAINS_MONTHS[0], C.RAINS_MONTHS[1] + 1)
+#: Days before a new or a full moon in which it is high tide on the lower Scarcies when
+#: the satellite comes by, always at about eight minutes past seven in the evening.
+TIDE = C.RAINS_TIDE_DAYS
 
 #: Metres from permanent water within which wet ground may be a moving shore, and metres
 #: around a place, as in check_places.py.
 SHORE, NEAR = K.SHORE, K.RADII[-1]
-#: Days from one pass of a track to the next, with one satellite.
-APART = 12
-#: The rains, in which a plain is looked at, and the part of a box that a pass has to
-#: cover for its square kilometres to be compared with those of another.
-RAINS, COVER = range(7, 12), 0.9
-
-#: The first mean new moon of 2000, and the days from one to the next on average (J. Meeus,
-#: Astronomical Algorithms, 2nd edition, chapter 49).
-NEW_MOON, MONTH = datetime(2000, 1, 6, 14, 20), 29.530588861
-#: Days before a new or a full moon in which it is high tide on the lower Scarcies when
-#: the satellite comes by, always at about eight minutes past seven in the evening.
-TIDE = 4
-
-
-# --- the grid ------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Box:
-    """A piece of the radar's grid, which is cut in degrees."""
-
-    name: str
-    west: float
-    south: float
-    east: float
-    north: float
-
-    @staticmethod
-    def of(name: str, west: float, south: float, east: float, north: float) -> Box:
-        """The box, widened to whole pixels."""
-        return Box(name, *(round(f(round(v / STEP, 6)) * STEP, 4) for f, v in (
-            (math.floor, west), (math.floor, south), (math.ceil, east), (math.ceil, north))))
-
-    @staticmethod
-    def around(name: str, place: K.Place, metres: float) -> Box:
-        return Box.of(name, *K.around(place, metres))
-
-    @property
-    def bounds(self) -> tuple[float, float, float, float]:
-        return self.west, self.south, self.east, self.north
-
-    @property
-    def shape(self) -> tuple[int, int]:
-        return round((self.north - self.south) / STEP), round((self.east - self.west) / STEP)
-
-    @property
-    def transform(self):
-        from rasterio.transform import from_origin
-
-        return from_origin(self.west, self.north, STEP, STEP)
-
-    @property
-    def pixel(self) -> tuple[float, float]:
-        """How wide and how tall a pixel is, metres."""
-        middle = math.radians((self.south + self.north) / 2)
-        return STEP * 111_320 * math.cos(middle), STEP * 111_132
-
-    @property
-    def km2(self) -> float:
-        wide, tall = self.pixel
-        return wide * tall / 1e6
-
-    def squares(self) -> list[str]:
-        """The files' squares of one degree, named for their lower left corner."""
-        def corners(lo: float, hi: float) -> range:
-            return range(math.floor(lo + STEP / 2), math.ceil(hi - STEP / 2))
-
-        return [f"{'N' if y >= 0 else 'S'}{abs(y):02d}{'E' if x >= 0 else 'W'}{abs(x):03d}"
-                for y in corners(self.south, self.north) for x in corners(self.west, self.east)]
-
-    def away(self, place: K.Place):
-        """Metres from the place, for each pixel."""
-        import numpy as np
-
-        rows, columns = self.shape
-        lng = self.west + (np.arange(columns) + 0.5) * STEP
-        lat = self.north - (np.arange(rows) + 0.5) * STEP
-        east = (lng - place.lng) * 111_320 * math.cos(math.radians(place.lat))
-        return np.hypot(east[None], ((lat - place.lat) * 111_132)[:, None])
+#: The part of a box that a pass has to cover for its square kilometres to be compared with
+#: those of another.
+COVER = 0.9
 
 
 # --- the passes -----------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class Pass:
-    """Once that the satellite came by."""
-
-    #: To the minute, UTC, which is also the time in Sierra Leone.
-    when: str
-    #: Northwards, which is in the evening. Southwards is in the morning.
-    rising: bool
-    #: Which of its tracks, or 0 where the record does not say.
-    track: int
-    #: Its pictures, by their names up to the band, and the bucket's mark for each.
-    pictures: tuple[tuple[str, str], ...]
-
-    @property
-    def day(self) -> date:
-        return date.fromisoformat(self.when[:10])
+def around(name: str, place: K.Place, metres: float) -> Box:
+    """The box that has everything within so many metres of the place in it."""
+    return Box.of(name, *K.around(place, metres))
 
 
 def pictures(store: D.Store, square: str) -> dict[str, dict]:
@@ -215,10 +138,7 @@ def pictures(store: D.Store, square: str) -> dict[str, dict]:
     def record(name: str) -> dict:
         if known.get(name, {}).get("mark") == marks[name]:
             return known[name]
-        p = json.loads(web.get(f"{store.base}/{name}_metadata.json"))["properties"]
-        return {"mark": marks[name], "when": p["datetime"][:16],
-                "rising": p["sat:orbit_state"] == "ascending",
-                "track": p.get("sat:relative_orbit") or 0}
+        return radar.record(store, name, marks[name])
 
     with ThreadPoolExecutor(READERS) as pool:
         out = dict(zip(marks, pool.map(record, marks), strict=True))
@@ -229,30 +149,8 @@ def pictures(store: D.Store, square: str) -> dict[str, dict]:
 
 def passes(store: D.Store, box: Box) -> list[Pass]:
     """Every pass that has a picture of the box, or of a part of it, oldest first."""
-    every = [(name, p) for square in box.squares()
-             for name, p in pictures(store, square).items()]
-    known = {(minute(p), p["track"]) for _, p in every if p["track"]}
-    found: dict[tuple, list] = {}
-    for name, p in every:
-        track = p["track"] or track_at(minute(p), known)
-        found.setdefault((p["when"][:10], p["rising"], track), []).append(
-            (p["when"], name, p["mark"]))
-    return sorted((Pass(min(mine)[0], rising, track, tuple((n, m) for _, n, m in sorted(mine)))
-                   for (_, rising, track), mine in found.items()),
-                  key=lambda one: (one.day, one.rising, one.track))
-
-
-def minute(p: dict) -> int:
-    """The minute of the day that a picture was taken in."""
-    return 60 * int(p["when"][11:13]) + int(p["when"][14:16])
-
-
-def track_at(at: int, known: set[tuple[int, int]]) -> int:
-    """The records of some passes of 2026 have no number for the track. A track comes by at
-    the same time of the day, and the next one seven minutes earlier or later. 0 if none of
-    the `known` ones does so within ON_TIME."""
-    near = min(((abs(at - when), track) for when, track in known), default=(math.inf, 0))
-    return near[1] if near[0] <= ON_TIME else 0
+    return radar.passes((name, p) for square in box.squares()
+                        for name, p in pictures(store, square).items())
 
 
 # --- one pass over a box ---------------------------------------------------------------
@@ -278,27 +176,6 @@ def power_of(brightness):
     table = (10 ** (db / 10)).astype(np.float32)
     table[0] = np.nan
     return table[brightness]
-
-
-def address(store: D.Store, key: str) -> str:
-    return f"/vsicurl/{store.base}/{key}"
-
-
-def patiently(do):
-    """What `do` gives. A connection that breaks off looks like a file that is broken, so
-    it is tried again. Nothing is kept of a file that was closed, or the second try would
-    find the same."""
-    import rasterio
-
-    for left in reversed(range(TRIES)):
-        try:
-            with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="5",
-                              GDAL_HTTP_RETRY_DELAY="2", CPL_VSIL_CURL_NON_CACHED="/vsicurl/"):
-                return do()
-        except rasterio.errors.RasterioIOError:
-            if not left:
-                raise
-            time.sleep(WAIT)
 
 
 def cut(store: D.Store, box: Box, name: str, band: str, nothing: float, thin: int = 1,
@@ -372,28 +249,15 @@ def looks(store: D.Store, box: Box, wanted: list[Pass]):
 
 
 def is_water(brightness, box: Box):
-    """The rule of wofs.py: the middle value within AROUND metres is darker than the
-    threshold. That is so when more than half of what was seen there is."""
+    """The rule, for a brightness in steps."""
     import numpy as np
 
     seen = brightness > 0
     dark = seen & (brightness <= DARK)
-    return seen & D.adds_up(2 * dark.astype(np.int8) - seen, AROUND, *box.pixel, 1)
+    return radar.is_water(2 * dark.astype(np.int8) - seen, box)
 
 
 # --- the ground ------------------------------------------------------------------------
-
-
-def lay(box: Box, frame: D.Frame, array, nothing):
-    """An array of Digital Earth Africa's grid of 30 m, on the radar's pixels."""
-    import numpy as np
-    from rasterio.warp import Resampling, reproject
-
-    out = np.full(box.shape, nothing, np.float32)
-    reproject(array.astype(np.float32), out, src_transform=frame.transform, src_crs=D.CRS,
-              dst_transform=box.transform, dst_crs="EPSG:4326", resampling=Resampling.nearest,
-              init_dest_nodata=False)
-    return out
 
 
 def landsat(store: D.Store, years: list[str], box: Box):
@@ -412,36 +276,12 @@ def landsat(store: D.Store, years: list[str], box: Box):
     return percent, percent >= F.top()
 
 
-def inside(box: Box, shapes):
-    """True within the shapes."""
-    from rasterio.features import rasterize
-
-    return rasterize(shapes, box.shape, transform=box.transform).astype(bool)
-
-
 def ground(box: Box, permanent, shapes=None):
     """True for the land away from the sea and from permanent water: of the country, or
     of the shapes."""
     country = inside(box, fields.outline())
     ashore = country & ~K.within(permanent | ~country, SHORE, *box.pixel)
     return ashore if shapes is None else ashore & inside(box, shapes)
-
-
-def moon(when: str) -> float:
-    """Days until the next new or full moon, good to an hour. Meeus' largest terms: the moon
-    and the earth do not go round at an even pace."""
-    now = (datetime.fromisoformat(when) - NEW_MOON) / timedelta(days=1)
-    halves = math.floor(2 * now / MONTH) - 1
-    while True:
-        k = halves / 2
-        sun, moon, node = (math.radians(a + b * k) for a, b in (
-            (2.5534, 29.1053567), (201.5643, 385.81693528), (160.7108, 390.67050284)))
-        then = (MONTH * k - 0.4067 * math.sin(moon) + 0.1727 * math.sin(sun)
-                + 0.0161 * math.sin(2 * moon) + 0.0104 * math.sin(2 * node)
-                + 0.0074 * math.sin(moon - sun) - 0.0051 * math.sin(moon + sun))
-        if then > now:
-            return then - now
-        halves += 1
 
 
 # --- towns ------------------------------------------------------------------------------
@@ -616,7 +456,7 @@ def freetown(store: D.Store, years: list[str]) -> Survey:
 def another(store: D.Store, years: list[str], town: K.Town) -> Survey:
     """Its land is what the map leaves blank as a town."""
     place = K.from_osm()[town.osm]
-    box = Box.around(town.osm, place, town.reach)
+    box = around(town.osm, place, town.reach)
     _, permanent = landsat(D.Store(), years, box)
     land = ground(box, permanent) & in_a_town(box)
     return survey(store, box, {ALL: land, MIDDLE: land & (box.away(place) <= NEAR),
@@ -1125,26 +965,11 @@ def show_landsat_then(rains: Rains) -> None:
 HEIGHTS = "https://glo-30-hand.s3.amazonaws.com/v1/2021"
 #: Metres above it within which flood water may well stand.
 LOW = 2
-#: What covers the ground: ESA WorldCover 2021, CC BY 4.0, in squares of THREE degrees. And
-#: its numbers for trees and for mangroves.
-COVER_OF = f"{towns.WORLDCOVER}/v200/2021/map/ESA_WorldCover_10m_2021_v200"
-TREES = (10, 95)
+#: What has the trees, in landcover.py's map of what covers the ground.
+TREES = (landcover.TREES, landcover.MANGROVES)
 #: For the share of the whole country that they cover, one pixel in so many is enough, each
 #: way. And so many rows are read at a time, which is a row of the file's own tiles.
 THIN, TILES = 16, 1024
-
-
-def from_the_web(box: Box, url: str, nothing: float):
-    """A map in degrees on the radar's pixels, `nothing` where it does not reach."""
-    import numpy as np
-    import rasterio
-    from rasterio.warp import Resampling, reproject
-
-    out = np.full(box.shape, nothing, np.float32)
-    with rasterio.open(f"/vsicurl/{url}") as src:
-        reproject(rasterio.band(src, 1), out, dst_transform=box.transform, dst_crs="EPSG:4326",
-                  dst_nodata=nothing, resampling=Resampling.nearest)
-    return out
 
 
 def height(box: Box):
@@ -1161,10 +986,7 @@ def height(box: Box):
 
 def covers(bounds: tuple[float, float, float, float]) -> list[str]:
     """The files of that map that reach into these bounds."""
-    west, south, east, north = bounds
-    rows, columns = (range(math.floor(lo / towns.THREE) * towns.THREE, math.ceil(hi), towns.THREE)
-                     for lo, hi in ((south, north), (west, east)))
-    return [f"{COVER_OF}_N{y:02d}W{-x:03d}_Map.tif" for y in rows for x in columns]
+    return [f"{landcover.BUCKET}/{key}" for key in landcover.files(bounds)]
 
 
 @functools.cache
@@ -1393,7 +1215,7 @@ def show_against_landsat(store: D.Store, years: list[str]) -> None:
 
     rows, months, africa = [], [], D.Store()
     for place in K.places()[1]:
-        box = Box.around(place.id, place, K.WIDE + 600)
+        box = around(place.id, place, K.WIDE + 600)
         percent, permanent = landsat(africa, years, box)
         near = box.away(place) <= K.WIDE
         land = near & ground(box, permanent)

@@ -4,7 +4,8 @@
 C of [the choices](#the-choices): the record is on the map as
 [Where water has been seen](methods/water-seen.md), with Freetown left blank. The other
 towns were left blank after that. "Flood frequency" is still not built: radar, which was to be
-used for it, [has been checked since](radar-check.md).
+used for it, [does not show the floods of towns either](radar-check.md). What it shows of open
+ground is on the map as [Under water in the rains](methods/water-in-rains.md).
 
 ## The answer
 
@@ -235,8 +236,9 @@ beside it:
 **What was done for C.** `pipeline/flood/water_seen.py` leaves the city out, and by
 `pipeline/towns.py` the other towns. The layer has an entry and [a methods
 page](methods/water-seen.md) of its own, and did not take over those of "Flood frequency":
-that name stays on the list as not built, and its unfinished page goes on holding back the
-radar layer, which [has been checked since](radar-check.md). Rivers and lakes, which this check
+that name stays on the list as not built, and its unfinished page goes on holding it back. The
+map that was made from [radar](radar-check.md) later has a name and a page of its own too.
+Rivers and lakes, which this check
 leaves out as permanent water, are on the map in the darkest blue. **Not done:** no Krio
 speaker has read the Krio.
 

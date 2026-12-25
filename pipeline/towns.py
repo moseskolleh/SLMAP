@@ -22,7 +22,6 @@ docs/methods/water-seen.md has the numbers from here:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import sys
@@ -33,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config as C  # noqa: E402
 import deafrica as D  # noqa: E402
 import fields  # noqa: E402
+import landcover  # noqa: E402
 
 BUCKET = "https://deafrica-input-datasets.s3.af-south-1.amazonaws.com"
 CREDIT = "World Settlement Footprint 2019 by DLR, CC BY 4.0"
@@ -51,11 +51,6 @@ OTHERS = ((0.05, 250, 250), (0.20, 250, 250), (0.30, 250, 250), (0.10, 150, 250)
 #: Metres from the point that OpenStreetMap has for a town within which it is found.
 #: Some of those points are beside the town.
 CLOSE = 1000
-
-#: Another map, to compare with: ESA WorldCover of 2021, in squares of three degrees that
-#: are named for the lower left corner. It has a number for each kind of ground.
-WORLDCOVER = "https://esa-worldcover.s3.eu-central-1.amazonaws.com"
-THREE, BUILT_UP = 3, 50
 
 
 def files(bbox=C.BBOX) -> list[str]:
@@ -76,15 +71,9 @@ class Footprint:
         self.store = store or D.Store(BUCKET)
 
     def fingerprint(self) -> str:
-        """Names what is in the files, without reading them. One that is not there
-        is an error: its towns would be back on the map as ground that stays dry."""
-        whole = hashlib.sha256()
-        for key in files():
-            held = self.store.etags(key)
-            if key not in held:
-                raise D.DEAfricaError(f"{self.store.base} does not have {key}")
-            whole.update(f"{key} {held[key]}\n".encode())
-        return whole.hexdigest()[:16]
+        """Names what is in the files. Were one of them missing without a word, its towns
+        would be back on the map as ground that stays dry."""
+        return D.digest_of(self.store, files())
 
     def built(self, frame: D.Frame, work: Path):
         """How much of each pixel of `frame` is built on, from 0 to BUILT."""
@@ -228,31 +217,26 @@ def show_found(built, found, ground, frame: D.Frame) -> None:
 
 
 def worldcover(frame: D.Frame, work: Path):
-    """How much of each pixel is built-up on the other map, from 0 to BUILT."""
+    """How much of each pixel is built-up on the other map, landcover.py's, from 0 to BUILT."""
     import numpy as np
     import rasterio
     from rasterio.transform import Affine
     from rasterio.vrt import WarpedVRT
     from rasterio.warp import Resampling
 
-    west, south, east, north = C.BBOX
     out, size = np.zeros(frame.shape, np.uint8), D.TILE_PX
-    for x in range(math.floor(west / THREE) * THREE, math.ceil(east), THREE):
-        for y in range(math.floor(south / THREE) * THREE, math.ceil(north), THREE):
-            path = D.Store(WORLDCOVER).fetch(
-                f"v200/2021/map/ESA_WorldCover_10m_2021_v200_N{y:02d}W{-x:03d}_Map.tif", work)
-            with rasterio.open(path) as src:
-                for row in range(0, frame.shape[0], size):
-                    for column in range(0, frame.shape[1], size):
-                        # The kind of ground at every 10 m, and then the share of nine.
-                        fine = (frame.transform * Affine.translation(column, row)
-                                * Affine.scale(1 / 3))
-                        with WarpedVRT(src, crs=D.CRS, transform=fine, width=3 * size,
-                                       height=3 * size, resampling=Resampling.nearest) as there:
-                            nine = (there.read(1) == BUILT_UP).reshape(size, 3, size, 3)
-                        part = np.round(nine.mean((1, 3)) * BUILT).astype(np.uint8)
-                        here = (slice(row, row + size), slice(column, column + size))
-                        np.maximum(out[here], part, out=out[here])
+    for key in landcover.files():
+        with rasterio.open(D.Store(landcover.BUCKET).fetch(key, work)) as src:
+            for row in range(0, frame.shape[0], size):
+                for column in range(0, frame.shape[1], size):
+                    # The kind of ground at every 10 m, and then the share of nine.
+                    fine = frame.transform * Affine.translation(column, row) * Affine.scale(1 / 3)
+                    with WarpedVRT(src, crs=D.CRS, transform=fine, width=3 * size,
+                                   height=3 * size, resampling=Resampling.nearest) as there:
+                        nine = (there.read(1) == landcover.BUILT_UP).reshape(size, 3, size, 3)
+                    part = np.round(nine.mean((1, 3)) * BUILT).astype(np.uint8)
+                    here = (slice(row, row + size), slice(column, column + size))
+                    np.maximum(out[here], part, out=out[here])
     return out
 
 
