@@ -175,3 +175,27 @@ def test_a_file_that_is_there_is_not_asked_for_again(wire, tmp_path):
     assert web.download(URL, path) == path
     assert path.read_bytes() == BODY
     assert wire.asked == []
+
+
+# --- a caller that waits longer, and one that asks what went wrong --------------------------------
+
+
+@trouble()
+def test_who_has_time_can_wait_longer(wire, waits, tmp_path, trouble):
+    longer = (*web.WAITS, 300, 600)
+    wire.replies = [*[trouble] * 5, reply()] * 2
+    assert web.get(URL, longer) == BODY
+    assert waits == list(longer)
+    assert web.download(URL, tmp_path / "tiles.bin", waits=longer).read_bytes() == BODY
+    assert waits == list(longer) * 2
+
+
+def test_a_wrong_file_can_be_told_from_trouble(wire, tmp_path):
+    """To try the first again is of no use."""
+    wire.replies = [reply()]
+    with pytest.raises(web.WrongFile):
+        web.download(URL, tmp_path / "tiles.bin", "0" * 64)
+    wire.replies = [SHORT] * (len(web.WAITS) + 1)
+    with pytest.raises(OSError) as e:
+        web.download(URL, tmp_path / "tiles.bin", "0" * 64)
+    assert not isinstance(e.value, web.WrongFile)

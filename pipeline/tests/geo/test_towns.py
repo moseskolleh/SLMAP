@@ -4,6 +4,7 @@ import math
 
 import config as C
 import deafrica as D
+import landcover
 import numpy as np
 import pytest
 import rasterio
@@ -201,13 +202,13 @@ def test_the_numbers_are_the_settings(around_the_middle, tmp_path, monkeypatch):
 def test_the_other_map_is_laid_like_the_first(around_the_middle, tmp_path, monkeypatch):
     """The same houses, with the number that ESA WorldCover has for them, and trees around."""
     ours = around_the_middle((-150, 150, square(300, 100))).built(FRAME, tmp_path)
-    kinds = np.where(square(300, 100) > 0, towns.BUILT_UP, 10)
+    kinds = np.where(square(300, 100) > 0, landcover.BUILT_UP, landcover.TREES)
     around_the_middle((-150, 150, kinds))
     asked = []
 
     class Store:
         def __init__(self, base):
-            assert base == towns.WORLDCOVER
+            assert base == landcover.BUCKET
 
         def fetch(self, key, to):
             asked.append(key)
@@ -216,7 +217,7 @@ def test_the_other_map_is_laid_like_the_first(around_the_middle, tmp_path, monke
     monkeypatch.setattr(D, "Store", Store)
     theirs = towns.worldcover(FRAME, tmp_path)
     # Four files of three degrees have the country in them.
-    assert [k.split("_")[-2] for k in asked] == ["N06W015", "N09W015", "N06W012", "N09W012"]
+    assert [k.split("_")[-2] for k in asked] == ["N06W015", "N06W012", "N09W015", "N09W012"]
     assert theirs.sum() == pytest.approx(ours.sum(), rel=0.02)
     assert abs(theirs.astype(int) - ours).max() <= 0.5 * towns.BUILT
     assert theirs[D.TILE_PX // 2, D.TILE_PX // 2] == towns.BUILT

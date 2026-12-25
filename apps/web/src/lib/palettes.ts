@@ -12,7 +12,8 @@
  *  - A **diverging** ramp must be lightest in the middle, so the neutral point
  *    reads as neutral rather than as an extreme.
  *
- * `water` is a light-to-dark blue; `terrain` runs dark green to white, low
+ * `water` is a light-to-dark blue, and so is `seasons`, which has no pale end: its
+ * lowest value is water too; `terrain` runs dark green to white, low
  * ground dark; `diverging` is ColorBrewer BrBG, which is the standard choice
  * for a signed anomaly and is colour-blind safe by construction.
  */
@@ -38,6 +39,11 @@ export const SEQUENTIAL = palettesJson.sequential as PaletteId[];
  * other value here.
  */
 export const INTERPOLATION = palettesJson.interpolation;
+
+/** How much of a layer covers what is under it, on the map and in the legend. With pure
+ *  colours in the legend and mixed ones on the map, a reader who goes by the colour would
+ *  read four rainy seasons as one on the map, and one as three on the pictures. */
+export const LAYER_OPACITY = 0.75;
 
 /** Relative luminance, WCAG 2.x definition. 0 is black, 1 is white. */
 export function luminance(hex: string): number {

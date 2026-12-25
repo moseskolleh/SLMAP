@@ -62,5 +62,7 @@ pipeline/handoff/
 .idea/
 .vscode/
 
-# The data layers, which pipeline/site_layers.py makes before a build.
+# The data layers, which pipeline/site_layers.py makes before a build, and the counts that
+# one of them is made from (pipeline/flood/rainy_seasons.py).
 apps/web/public/layers/
+apps/web/public/seasons/

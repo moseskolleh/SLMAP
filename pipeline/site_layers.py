@@ -75,10 +75,12 @@ import web  # noqa: E402
 
 #: The layers that can be made without an account anywhere, and the module that
 #: makes each. Flood frequency is not one of them. The record that water-seen is
-#: made from was checked against Freetown and does not show its floods, which is why
-#: that layer has its own name (docs/flood-check.md).
+#: made from was checked against Freetown and does not show its floods, and nor does
+#: the radar that water-in-rains is made from. That is why each of those two has a name
+#: of its own (docs/flood-check.md, docs/radar-check.md).
 LAYERS = {
     "water-seen": "flood.water_seen",
+    "water-in-rains": "flood.water_in_rains",
     "terrain-susceptibility": "terrain.hand",
     "vegetation-anomaly": "vegetation.anomaly",
 }
@@ -144,7 +146,7 @@ def make(layer: dict, plan, recipe: str, work: Path) -> Made:
     spec = replace(
         rastertiles.spec_for(publish.load(), layer["id"], pixel, band=field.band, scale=1.0,
                              count_band=None),
-        nodata=nodata,
+        nodata=nodata, coverage_min=field.cover,
     )
     source = staging.data_digest(field.path)
     meta = rastertiles.TileMeta(

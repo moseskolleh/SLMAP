@@ -6,8 +6,9 @@
 # "GitHub Actions". While Pages is off, configure-pages fails and says so. With
 # "Deploy from a branch" nothing fails, but on every push GitHub puts a page made
 # from the README in the place of the site, until this workflow is done. That
-# takes ten minutes longer then: the layers it would copy from the site are gone
-# as well, so it makes them again.
+# takes an hour and a half longer then: the layers and the counts of the rainy
+# seasons that it would copy from the site are gone as well, so it makes them
+# again.
 #
 # The manifest is read at build time and frozen into the site, so new data is on
 # it only after this has run. That is what the schedule is for: Digital Earth
@@ -105,21 +106,50 @@ jobs:
       - name: Test what makes the data layers
         # For the reason given at "Test": what follows publishes numbers. The
         # first file holds every threshold to its methods page, the second is
-        # about which layers may go out. When they fail, the job stops and the
+        # about which layers may go out, and the third about the counts that only
+        # the site has. When they fail, the job stops and the
         # site that is up stays up. To go on without new layers would be worse:
         # the new page would go out beside tiles made with the old number.
         working-directory: .
         run: |
           pip install -r pipeline/requirements-dev.txt
-          python -m pytest pipeline/tests/test_thresholds.py pipeline/tests/test_site_layers.py
+          python -m pytest pipeline/tests/test_thresholds.py \
+            pipeline/tests/test_site_layers.py pipeline/tests/test_rainy_seasons.py
+
+      - name: Take the counts of the rainy seasons along
+        # What "Under water in the rains" is made from. The site has them and
+        # nobody else, and what this deployment does not take along is gone. So
+        # when the site has them and does not give them, for a quarter of an
+        # hour, the job stops here and the site that is up stays up. Run the
+        # workflow again when the site answers.
+        timeout-minutes: 40
+        working-directory: .
+        env:
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: python pipeline/flood/rainy_seasons.py --site "${SITE%/}" --keep
 
       - name: Install what makes the data layers
-        # By itself, because the next step can do without: what cannot be made
+        # By itself, because the next steps can do without: what cannot be made
         # is taken from the site, and that needs no package.
         continue-on-error: true
         timeout-minutes: 10
         working-directory: .
         run: pip install --require-hashes -r pipeline/requirements-flood.txt
+
+      - name: Count the rainy seasons
+        # On how many evenings of each the radar saw water. It asks if a season
+        # is new or has other pictures than those that were counted. As a rule
+        # none is, and it is done in under a minute. In December it counts one.
+        #
+        # The first time it counts nine, 77 GB of pictures, and the site goes
+        # out an hour later. When the time runs out, what it has counted goes
+        # out all the same, and the next run goes on from there.
+        continue-on-error: true
+        timeout-minutes: 120
+        working-directory: .
+        env:
+          PYTHONUNBUFFERED: "1"  # each season in the log when it is done
+        run: python pipeline/flood/rainy_seasons.py
 
       - name: Make the data layers
         # From their sources, or the site's own copies when nothing has changed,
@@ -130,7 +160,7 @@ jobs:
         # yet".
         id: layers
         continue-on-error: true
-        # All three from nothing take about 21 minutes where this was written.
+        # All four from nothing take about half an hour where this was written.
         # GitHub's machine made the first two, low ground and the vegetation, in
         # ten and a half. The rest of the time is for a source that is slow.
         timeout-minutes: 90

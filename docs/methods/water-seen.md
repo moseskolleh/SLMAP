@@ -17,6 +17,9 @@ in six other towns, and it does not show them. That check is written up in
 [docs/flood-check.md](../flood-check.md). It is why the layer has this name, and why the
 towns are blank.
 
+There is a second map of water, made from radar: [Under water in the rains](water-in-rains.md).
+Its page says what each of the two is good for.
+
 ## Source
 
 | Property | Value |
@@ -177,7 +180,8 @@ water more often than it makes it up.
   pixel.
 - **It hardly sees the rains.** In July and August there is next to no clear picture. The
   share is one of clear views, and most of those are from the dry season. A field that is
-  under water for all of August, and dry when the sky clears, can read zero.
+  under water for all of August, and dry when the sky clears, can read zero. [The other
+  map](water-in-rains.md) counts those months, by radar, and has gaps of its own.
 - **It does not say why there was water.** The tide, a rice swamp and a river over its banks
   look the same. Nearly half of the 940 km² that was water in 5 to 50% of its views, 46%, is
   within a kilometre of the sea or of water joined to it.

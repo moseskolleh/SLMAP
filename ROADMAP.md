@@ -30,13 +30,13 @@ are written: CI prints today's.
 | `ruff check .` | ✅ clean |
 | `pytest` | ✅ 138 passing, 5 expected failures |
 | `python3 pipeline/boundaries/check_vintage.py` | ✅ provinces and districts current; chiefdoms blocked, and correctly declared |
-| `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 5 pending |
+| `python3 pipeline/publish.py --dry-run` | ✅ reports 0 ready, 6 pending |
 | CI | ✅ `.github/workflows/ci.yml`, three jobs |
 | `.gitignore` | ✅ exists |
-| Data layers on the site | **3 of 5**: where water has been seen, low ground and vegetation health. In the repository all five are `pending`; see 2.2 |
+| Data layers on the site | **4 of 6**: where water has been seen, under water in the rains, low ground and vegetation health. In the repository all six are `pending`; see 2.2 |
 
 Phase 0 is complete. The honest summary is otherwise unchanged: the *shell* is
-built and the *documentation* is unusually good. Three layers now go all the way
+built and the *documentation* is unusually good. Four layers now go all the way
 from their source to the reader's screen, by way of GitHub Pages; the
 architecture still has not been tested by a single end-to-end run against real
 object storage, and no layer has been checked on the ground. Phase 1 is
@@ -619,7 +619,8 @@ The layer the project is for. Nothing here ships without validation.
 > Earth Africa's yearly counts since 2015. The check of 3.7 found that they do not show the
 > floods of Freetown. So the layer is on the map as **Where water has been seen**
 > (`water-seen`), with Freetown, the other towns and the larger villages left blank, and
-> `flood-frequency` stays `pending` for the radar work below. **Known gap:** nearly four in five
+> `flood-frequency` stays `pending`: radar, which was to make it, does not show the floods of
+> towns either (3.7). **Known gap:** nearly four in five
 > villages, and over a third of the ground that is built on outside Freetown, are too small
 > or too thinly built for that, and still read as dry.
 
@@ -727,7 +728,7 @@ data. Derive the end date from the run date.
 
 > **Partly done.** `pipeline/rastertiles.py` draws PMTiles from a GeoTIFF of
 > numbers, in the colours of the legend, and works a sample of the pixels out
-> again afterwards. All three layers on the map go through it. **Not done:** the
+> again afterwards. All four layers on the map go through it. **Not done:** the
 > run that takes an export out of Earth Engine and through it, and the COG to
 > download.
 
@@ -750,11 +751,14 @@ CLI in the workflow (`requirements.txt` notes they are not pip-installable).
 > Africa's copy of the pictures, shows none of 14 floods in Freetown, and none of 16 in six
 > other towns. It does show the river floods on the lower Scarcies and the lower Sewa, except
 > where rice stands in the water. A share of all passes, which is what the layer was planned to
-> show, makes little of them. **To be decided** by the owner: leave it, publish it as planned, or
-> count rainy seasons, under another name and blank where radar cannot tell, which is what the
-> check recommends. Exposure stays blocked whichever it is. **Not done:** NDMA's own record of
+> show, makes little of them. **The owner chose** on 25 December 2026 to count rainy seasons
+> instead, under another name and blank wherever radar saw no water. That is **Under water in the
+> rains** (`water-in-rains`), made by `pipeline/flood/rainy_seasons.py` and
+> `pipeline/flood/water_in_rains.py`. `flood-frequency` and exposure stay `pending`. **Not done:**
+> NDMA's own record of
 > floods, beyond its list of September 2024, whose chiefdoms the radar does not tell from the
-> others.
+> others. **Known gap:** the bolilands are under water in every rainy season, and the grass that
+> stands in it hides that from the radar.
 
 The bar set by the methods doc: compare against known August inundation in
 **Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017
@@ -767,8 +771,9 @@ rainfall and its exposure.
 
 ### 3.8 📄 Complete the methods page ◐
 
-> **Done for the water record**, which has [a page of its own](docs/methods/water-seen.md).
-> That of flood frequency is for the radar layer now, and stays unfinished. `publish.py` and
+> **Done for the two maps of water**, each with a page of its own: [by
+> Landsat](docs/methods/water-seen.md) and [by radar](docs/methods/water-in-rains.md).
+> That of flood frequency has no record to describe now, and stays unfinished. `publish.py` and
 > `site_layers.py` hold a layer back for as long as its page says so.
 
 `## Processing` and `## Validation` both read "TO BE WRITTEN". Every threshold,
@@ -776,7 +781,7 @@ every mask, the minimum-observation rule, and the validation results.
 
 ### 3.9 🔧 Flip the manifest to `ready` ◐
 
-> **Done for the water record**, in the build of the site and not in the repository (2.2).
+> **Done for the two maps of water**, in the build of the site and not in the repository (2.2).
 
 Set `url`, `updated`, `citation`; `status: "ready"`. The panel, legend and map
 already handle a ready raster layer — no component changes, which is the
@@ -995,7 +1000,7 @@ increasingly expected of a published EO dataset.
 
 ### 8.4 📄 Finish every methods page ◐
 
-> **Partly done.** The three layers on the map have complete pages. Flood frequency and
+> **Partly done.** The four layers on the map have complete pages. Flood frequency and
 > population exposure still have "TO BE WRITTEN" sections, and are not on it.
 
 Three of five had "TO BE WRITTEN" sections. `docs/methods/README.md` is
@@ -1004,7 +1009,7 @@ unambiguous: *"Every layer needs a page here before it ships. No exceptions, no
 
 ### 8.5 📄 Per-layer citations in the manifest ◐
 
-> **Done for the three layers on the map.** It is `null` for the two that are not built.
+> **Done for the four layers on the map.** It is `null` for the two that are not built.
 
 Every layer's `citation` was `null`. `MapView.tsx` already passes it to MapLibre
 as source attribution, so filling it in propagates to the map automatically.
@@ -1180,5 +1185,5 @@ No layer moves to `status: "ready"` until all seven hold:
 
 `docs/architecture.md` closes with the rule this list exists to enforce:
 
-> Resist adding layers six through fourteen. Four layers that are trustworthy
+> Resist adding layers seven through fourteen. Four layers that are trustworthy
 > and documented beat fourteen that nobody can source.

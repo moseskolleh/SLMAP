@@ -259,10 +259,12 @@ def test_legend_draws_the_gradient_the_tiler_implements(root):
     match the legend only while Legend.tsx draws exactly that. Stop positions,
     an `in oklab` interpolation hint, another direction, or a palette or
     domain from anywhere but the manifest layer would break the match without
-    failing any other test."""
+    failing any other test. VEIL lets the land through, as the map does with the
+    tiles. It is the same for every stop, so the colours between two of them are
+    mixed as if it were not there."""
     legend = (root / "apps" / "web" / "src" / "components" / "Legend.tsx").read_text()
     for expected in (
-        "linear-gradient(to right, ${ramp.join(\",\")})",
+        "linear-gradient(to right, ${ramp.map((stop) => stop + VEIL).join(\",\")})",
         "paletteFor(layer.palette)",
         "layer.domain",
     ):

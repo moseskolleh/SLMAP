@@ -13,11 +13,14 @@ pip install -r pipeline/requirements.txt
 | `flood/water_seen.py` | how often each spot was water in a clear picture, from Digital Earth Africa | **works**, needs numpy and rasterio. It is not the flood layer: see [`docs/flood-check.md`](../docs/flood-check.md) |
 | `flood/check_places.py` | what that record shows at four places in Freetown that are known to flood, and after floods in six other towns | **works**, needs matplotlib too |
 | `flood/check_radar.py` | what radar shows at those places and on four river plains, by the rule of `wofs.py` on Digital Earth Africa's pictures: see [`docs/radar-check.md`](../docs/radar-check.md) | **works**, needs matplotlib too |
-| `towns.py` | where the towns and larger villages are, from DLR's World Settlement Footprint. The water record is left blank there | **works**, needs numpy and rasterio |
-| `flood/wofs.py` | Sentinel-1 water frequency | drafted, never run. Its rule has been checked, and what is done with it is not decided |
+| `flood/rainy_seasons.py` | on how many evenings of each rainy season the radar saw water. It keeps its counts on the site | **works**, needs numpy and rasterio, 7 GB of memory, and reads 8 to 9 GB for a season |
+| `flood/water_in_rains.py` | in how many of the last nine rainy seasons the ground was under water, from those counts. It is not the flood layer either | **works**, needs numpy and rasterio, and 8 GB of memory |
+| `towns.py` | where the towns and larger villages are, from DLR's World Settlement Footprint. Both maps of water are left blank there | **works**, needs numpy and rasterio |
+| `landcover.py` | which ground is built-up or bare, from ESA WorldCover. To the radar it can look like water | **works**, needs numpy and rasterio |
+| `flood/wofs.py` | Sentinel-1 water frequency | drafted, never run. Its rule has been checked, and is in `flood/radar.py` for Digital Earth Africa's pictures |
 | `vegetation/anomaly.py` | is it greener or browner than in the same month of recent years, from Digital Earth Africa | **works**, needs numpy and rasterio |
 | `terrain/hand.py` | low ground: height above the nearest stream, from FABDEM | **works**, needs numba as well, and 5 GB of memory |
-| `site_layers.py` | makes those three and puts them on the site, in the Pages workflow | **works** |
+| `site_layers.py` | makes the four layers and puts them on the site, in the Pages workflow | **works** |
 | `rastertiles.py` | a layer's numbers to tiles in the colours of its legend | **works** |
 | `exposure/zonal.py` | People in the flood zone | deliberately unimplemented |
 | `places/build_gazetteer.py` | the places the search box knows, from OpenStreetMap and COD-AB | **works, stdlib only** |
@@ -53,10 +56,17 @@ push protection enabled so this is enforced rather than merely documented.
 
 ```bash
 pip install --require-hashes -r pipeline/requirements-flood.txt   # Python 3.11, Linux
+python pipeline/flood/rainy_seasons.py --site https://moseskolleh.github.io/SLMAP
 python pipeline/site_layers.py --site https://moseskolleh.github.io/SLMAP
 ```
 
-This is what the Pages workflow runs. It asks what each layer would be made from
+This is what the Pages workflow runs. The first of the two is for Under water in the rains
+only. It takes along the counts that the site has, and counts what is missing, into
+`apps/web/public/seasons/`. A second run goes on from what is there. Without it that layer is
+copied from the site, and is not made again. The workflow does the two things in two steps: with
+`--keep` it only takes along, and without `--site` it only counts.
+
+The second asks what each layer would be made from
 today, takes the site's own copy when that has not changed, and otherwise makes
 the layer: `--only vegetation-anomaly` for one of them, `--rebuild` to make it in
 any case, `--keep` to make nothing and take what the site has. The tiles go to

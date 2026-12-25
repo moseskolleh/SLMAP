@@ -14,11 +14,9 @@ whatever that run made and nothing else, as it is on GitHub Pages.
 import hashlib
 import http.client
 import importlib
-import io
 import json
 import sys
 import types
-import urllib.error
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -30,10 +28,12 @@ import palettes as P
 import publish
 import pytest
 import site_layers as S
+from fakes import status
 from jsonschema import Draft202012Validator, FormatChecker
 
 VEGETATION = "vegetation-anomaly"
 WATER = "water-seen"
+RAINS = "water-in-rains"
 TERRAIN = "terrain-susceptibility"
 FLOOD = "flood-frequency"
 EXPOSURE = "population-exposure"
@@ -47,33 +47,6 @@ COMMITTED = C.MANIFEST.read_bytes()
 
 def layer_of(m: dict, lid: str = VEGETATION) -> dict:
     return next(l for l in m["layers"] if l["id"] == lid)
-
-
-class Answer(io.BytesIO):
-    def __init__(self, body: bytes):
-        super().__init__(body)
-        self.headers = {"Content-Length": str(len(body))}
-
-
-class Web:
-    """What is at each address: bytes, or the error that asking gives.
-    Anything else is a 404. web.py itself is the real one."""
-
-    def __init__(self):
-        self.at: dict[str, bytes | Exception] = {}
-        self.asked: list[str] = []
-
-    def urlopen(self, request, timeout):
-        url = request.full_url
-        self.asked.append(url)
-        found = self.at.get(url, status(404))
-        if isinstance(found, Exception):
-            raise found
-        return Answer(found)
-
-
-def status(code: int) -> Exception:
-    return urllib.error.HTTPError(SITE, code, "", {}, io.BytesIO())
 
 
 class FakeLayer:
@@ -141,7 +114,7 @@ class Deployment:
 class Desk:
     def __init__(self, root: Path, monkeypatch, capsys):
         self.root, self.patch, self.capsys = root, monkeypatch, capsys
-        self.web = Web()
+        self.web = fakes.FakeWeb()
         self.layers: dict[str, FakeLayer] = {}
         self.runs = 0
         #: Set, the runs share it, as they do on a laptop. A runner's is new.
@@ -735,7 +708,7 @@ def test_the_countrys_outline_is_one_of_every_layers_settings(layer_id, tmp_path
 def test_every_number_of_the_vegetation_layer_is_one_of_its_settings(monkeypatch):
     """One that is left out could be changed, with its page, and the tiles on the
     site would stay as they were."""
-    module = importlib.import_module(S.LAYERS[VEGETATION])
+    module = importlib.import_module("vegetation.anomaly")
     before = module.settings()
     names = [n for n in dir(C) if n.startswith("NDVI_")] + ["OVERVIEW_MIN_VALID_FRACTION"]
     assert len(names) > 6
@@ -748,7 +721,7 @@ def test_every_number_of_the_vegetation_layer_is_one_of_its_settings(monkeypatch
 def test_every_number_of_the_water_layer_is_one_of_its_settings(monkeypatch):
     """Most of all what is left out: with that missing here, the site would keep a
     copy with Freetown on it."""
-    module = importlib.import_module(S.LAYERS[WATER])
+    module = importlib.import_module("flood.water_seen")
     before = module.settings()
     names = [n for n in dir(C) if n.startswith("WOFS_")]
     names += ["FLOOD_START", "OVERVIEW_MIN_VALID_FRACTION"]
@@ -760,14 +733,33 @@ def test_every_number_of_the_water_layer_is_one_of_its_settings(monkeypatch):
             assert module.settings() != before, name
 
 
+def test_every_number_of_the_radar_layer_is_one_of_its_settings(monkeypatch):
+    """Those that decide what is counted too, and those that say what is a river and what is
+    a town, which it has from the other water layer."""
+    module = importlib.import_module("flood.water_in_rains")
+    before = module.settings()
+    # When a season is counted, and not what the count is. See test_rainy_seasons.py.
+    when = {"RAINS_LATE_DAYS", "RAINS_MAX_UNSEEN"}
+    names = [n for n in dir(C) if n.startswith(("RAINS_", "WOFS_")) and n not in when]
+    names += ["RADAR_AROUND_M", "S1_WATER_THRESHOLD_DB", "FLOOD_START"]
+    assert len(names) > 18
+    other = {"WOFS_LEFT_OUT": ("SL0301",), "FLOOD_START": "2016-01-01", "RAINS_MONTHS": (6, 10),
+             "RAINS_AIRFIELDS": (("Lungi", -13.0, 8.6, 2000),)}
+    for name in names:
+        with monkeypatch.context() as patch:
+            patch.setattr(C, name, other.get(name, 77))
+            assert module.settings() != before, name
+
+
 def test_flood_frequency_is_still_held_back(manifest):
-    """Where water has been seen went on the map without Freetown and under
-    another name, because its record does not show floods. That is no check of
-    the radar layer, which is to be published under this name. ROADMAP 3.7."""
+    """What was to be made under this name does not show the floods of towns, neither by
+    Landsat nor by radar. What the two do show is on the map under two other names, and
+    nothing about it makes this one ready. ROADMAP 3.7."""
     reasons = " ".join(publish.blocking_reasons(manifest, layer_of(manifest, FLOOD)))
     assert "TO BE WRITTEN" in reasons
     assert "citation" in reasons
-    assert publish.blocking_reasons(manifest, layer_of(manifest, WATER)) == []
+    for layer_id in (WATER, RAINS):
+        assert publish.blocking_reasons(manifest, layer_of(manifest, layer_id)) == []
 
 
 def test_in_the_repository_no_layer_has_been_made(manifest):

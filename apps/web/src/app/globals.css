@@ -16,6 +16,9 @@
   --ground: #d9dfe5;
   --land: #f6f5f1;
   --unknown: #7d8794;
+  /* The ground in the satellite pictures, a dark green: the middle one of what
+     five views of the country have. The legend's colours lie on it. */
+  --pictures: #353a1d;
   --radius: 8px;
   --shadow: 0 4px 16px rgb(0 0 0 / 12%);
   --sidebar: 340px;

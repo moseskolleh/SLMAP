@@ -47,7 +47,7 @@ describe("the layers, before any is published", () => {
     const { part, text } = read();
     expect(text).toContain("None is published yet");
     expect(text).toContain(
-      "Not built yet: Where water has been seen, Low ground, Vegetation health, Flood frequency and People in the flood zone.",
+      "Not built yet: Where water has been seen, Under water in the rains, Low ground, Vegetation health, Flood frequency and People in the flood zone.",
     );
     expect(part).toContain('href="/methods"');
     expect(part).not.toContain("<h3");
@@ -71,7 +71,7 @@ describe("a layer that is on the map and has no file here", () => {
     expect(part).toContain("<h3>Vegetation health</h3>");
     expect(text).toContain("The map shows November 2026.");
     expect(text).toContain("There is no file of it here");
-    expect(text).toContain("The numbers it was made from can be had from the source");
+    expect(text).toContain("how it was made says where to get the numbers behind it.");
     expect(part).toContain('href="/methods/vegetation-anomaly"');
     expect(text).toContain(`Cite as: ${l.citation}`);
     // Nothing is offered that is not there: the picture is not a download.
@@ -83,7 +83,7 @@ describe("a layer that is on the map and has no file here", () => {
     const { text } = read();
     expect(text).not.toContain("None is published yet");
     expect(text).toContain(
-      "Not built yet: Where water has been seen, Low ground, Flood frequency and People in the flood zone.",
+      "Not built yet: Where water has been seen, Under water in the rains, Low ground, Flood frequency and People in the flood zone.",
     );
   });
 
@@ -171,6 +171,29 @@ describe("the sources", () => {
     // As pipeline/vegetation/anomaly.py writes it into the tiles.
     expect(credit()).toContain(
       "“Contains modified Copernicus Sentinel data 2017-2026, and Landsat data courtesy of the U.S. Geological Survey”",
+    );
+  });
+
+  it("in use have the radar's, with the years that are on the map", () => {
+    const row = () => rows("Sources in use").get("Digital Earth Africa, Sentinel-1")!;
+    expect(row()).toContain("Under water in the rains");
+    expect(row()).toContain("Copernicus Sentinel data”, with the years on the map.");
+    layer("water-in-rains").period = "2018-2026";
+    // As pipeline/flood/rainy_seasons.py writes it into the tiles.
+    expect(row()).toContain("“Contains modified Copernicus Sentinel data 2018-2026”");
+    // It does not show the floods of towns, so nothing more is planned from it.
+    expect([...planned.keys()]).toEqual(["WorldPop"]);
+    expect(read().html).toContain("For flood frequency there is none yet.");
+  });
+
+  it("name whatever leaves ground blank, with its credit", () => {
+    for (const name of ["Digital Earth Africa, Water Observations from Space",
+      "World Settlement Footprint 2019", "ESA WorldCover 2021"]) {
+      expect(inUse.get(name), name).toMatch(/“Under water in the rains”|both maps of water/);
+    }
+    // As pipeline/landcover.py writes it into the tiles, and as its files have it.
+    expect(inUse.get("ESA WorldCover 2021")).toContain(
+      "“ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”",
     );
   });
 

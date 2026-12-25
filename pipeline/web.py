@@ -2,7 +2,8 @@
 
 Standard library only. When the other side says no (404, 403 and the like) that
 is reported at once: it will not change its mind while we wait. Anything else
-gets three more tries. Whatever goes wrong in the end is an OSError.
+gets three more tries, or as many as the caller has `waits` for. Whatever goes
+wrong in the end is an OSError.
 
 `Remote` is a file on a server that can be read here and there, which is what
 zipfile needs to take a few members out of a large archive without the rest.
@@ -24,8 +25,12 @@ TIMEOUT = 120
 WAITS = (2, 8, 20)
 
 
-def _tries(url: str, take, headers: dict[str, str] | None = None):
-    for wait in (*WAITS, None):
+class WrongFile(OSError):
+    """It came whole, and is not the one that was asked for."""
+
+
+def _tries(url: str, take, headers: dict[str, str] | None = None, waits: tuple | None = None):
+    for wait in (*(WAITS if waits is None else waits), None):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": CLIENT, **(headers or {})})
             with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
@@ -44,24 +49,25 @@ def _tries(url: str, take, headers: dict[str, str] | None = None):
     raise AssertionError("unreachable")
 
 
-def get(url: str) -> bytes:
+def get(url: str, waits: tuple | None = None) -> bytes:
     def take(answer):
         body = answer.read()
         return body, len(body)
 
-    return _tries(url, take)
+    return _tries(url, take, waits=waits)
 
 
-def _digest(path: Path) -> str:
+def digest(path: Path) -> str:
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def download(url: str, path: Path, sha256: str | None = None) -> Path:
+def download(url: str, path: Path, sha256: str | None = None,
+             waits: tuple | None = None) -> Path:
     """Put `url` at `path`, unless it is there already. The file appears whole
     or not at all, and only if it has the digest that was asked for. One that is
     there and has another digest is from another time, and is replaced."""
-    if path.exists() and sha256 in (None, _digest(path)):
+    if path.exists() and sha256 in (None, digest(path)):
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
@@ -72,11 +78,11 @@ def download(url: str, path: Path, sha256: str | None = None) -> Path:
         return None, part.stat().st_size
 
     try:
-        _tries(url, take)
+        _tries(url, take, waits=waits)
         if sha256 is not None:
-            got = _digest(part)
+            got = digest(part)
             if got != sha256:
-                raise OSError(f"{url} has sha256 {got}, not {sha256}")
+                raise WrongFile(f"{url} has sha256 {got}, not {sha256}")
         part.replace(path)
     finally:
         part.unlink(missing_ok=True)

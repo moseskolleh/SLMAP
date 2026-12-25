@@ -7,6 +7,7 @@ the real tiler, and read back the way publish.py and a browser read it.
 import hashlib
 import json
 import types
+from dataclasses import replace
 
 import config as C
 import fields
@@ -126,6 +127,31 @@ def test_the_colours_are_the_legends_and_in_their_place(made):
     assert seen(-12.5, 8.0) == (*brown, 255)
     assert seen(-11.0, 8.0) == (*green, 255)
     assert seen(-12.5, 9.5) == seen(-11.0, 9.5) == (0, 0, 0, 0)
+
+
+@pytest.mark.parametrize("cover", [None, 0.25])
+def test_from_afar_a_layer_says_itself_how_much_ground_makes_a_colour(tmp_path, cover):
+    """A third of this one has a value. Under the rule for all it is gone from the map of the
+    whole country, and a layer of small patches can ask for less."""
+    def stripes(work):
+        whole = field(work)
+        with rasterio.open(whole.path, "r+") as dst:
+            band = dst.read(1)
+            band[:, np.arange(band.shape[1]) % 3 > 0] = fields.NODATA
+            dst.write(band, 1)
+        return whole if cover is None else replace(whole, cover=cover)
+
+    assert 0.25 < 1 / 3 < C.OVERVIEW_MIN_VALID_FRACTION
+    path = S.make(layer_of(publish.load()), fields.Plan({}, stripes), RECIPE, tmp_path / "m").path
+    with path.open("rb") as f:
+        reader = Reader(MmapSource(f))
+        z = C.TILE_MIN_ZOOM
+        x, y = (int(v) // R.TILE for v in (R.px(-12.5, z), R.py(8.0, z)))
+        tile = reader.get(z, x, y)
+    drawn = 0 if tile is None else np.count_nonzero(R.decode_png(tile)[3])
+    assert bool(drawn) == (cover is not None)
+    assert accepted(path)["masking"]["overview_min_valid_fraction"] == (
+        cover or C.OVERVIEW_MIN_VALID_FRACTION)
 
 
 def test_a_number_beyond_the_legend_stops_it(tmp_path):

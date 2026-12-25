@@ -33,7 +33,7 @@ built yet instead of hiding it.
 | Sentinel/Landsat aggregation | Google Earth Engine | Petabyte archive, server-side, free for research |
 | Reprojection, COG packaging | GitHub Actions | Free unlimited minutes on public repos, 6h/job |
 | Vector tiling | GitHub Actions (tippecanoe) | Same |
-| Data layers | GitHub Actions, when their source or their settings have changed | Six minutes or more for the vegetation, seven for the water record, eight for low ground. Their sources are open files, read without an account |
+| Data layers | GitHub Actions, when their source or their settings have changed | Six minutes or more for the vegetation, seven for the water record, eight for low ground and for the radar. What the radar's is made from is counted before that: about an hour the first time, and some minutes each December. Their sources are open files, read without an account |
 | Background map | GitHub Actions, at every deployment | A hundred of the 140,000 MB of Protomaps' map of the world, read by range request. Drawing it ourselves would give the same tiles |
 | Zonal statistics | Actions, precomputed to JSON | Turns a query into a file read |
 | Arbitrary user-drawn area | Earth Engine via a Vercel function | The one live-compute path; ~5-15s, kept behind a loading state |
@@ -152,11 +152,11 @@ from day one.
 1. Basemap + admin boundaries + search. Proves the shell.
 2. Flood frequency from DE Africa WOfS. The headline layer, and mostly precomputed upstream.
    It turned out not to show floods in towns, and is on the map as "Where water has been
-   seen" ([`flood-check.md`](flood-check.md)). Radar does not show them either, but does show
-   those of open river plains, except in standing rice ([`radar-check.md`](radar-check.md)).
+   seen" ([`flood-check.md`](flood-check.md)). Radar does not show them either. What it shows of
+   open ground is on the map as "Under water in the rains" ([`radar-check.md`](radar-check.md)).
 3. Before/after slider. The single most journalist-usable feature here.
 4. Population exposure. Turns a pretty map into a number someone can quote.
 5. Vegetation anomaly. Built before its turn: Digital Earth Africa has the greenness of every month.
 
-Resist adding layers six through fourteen. Four layers that are trustworthy and
+Resist adding layers seven through fourteen. Four layers that are trustworthy and
 documented beat fourteen that nobody can source.

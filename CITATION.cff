@@ -7,9 +7,10 @@ authors:
     given-names: Moses Kolleh
 abstract: >-
   An open, versioned dataset and public interface describing where satellites
-  have seen water, which ground lies low beside a stream, and how green the land
-  is against earlier years in Sierra Leone, derived from Digital Earth Africa and
-  FABDEM inputs. It is not a flood map.
+  have seen water, in how many rainy seasons radar saw the ground under water,
+  which ground lies low beside a stream, and how green the land is against
+  earlier years in Sierra Leone, derived from Digital Earth Africa, Copernicus
+  Sentinel-1 and FABDEM inputs. It is not a flood map.
 keywords:
   - Sierra Leone
   - flood

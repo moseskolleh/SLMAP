@@ -1,5 +1,5 @@
 /**
- * The contrast audit of the three legend palettes, as a check rather than an
+ * The contrast audit of the legend palettes, as a check rather than an
  * opinion. ROADMAP 2.6.
  *
  * The reader this is built for is on a cheap phone, often in sunlight, and
@@ -9,7 +9,9 @@
  * lightness, which is the property that survives greyscale.
  */
 import { describe, expect, it } from "vitest";
+import { INK } from "@/lib/basemap";
 import {
+  LAYER_OPACITY,
   PALETTES,
   SEQUENTIAL,
   contrast,
@@ -67,6 +69,37 @@ describe("sequential palettes survive greyscale", () => {
     const rising = l.every((v, i) => i === 0 || v > l[i - 1]);
     const falling = l.every((v, i) => i === 0 || v < l[i - 1]);
     expect(rising || falling, `${id} lightness: ${l.map((v) => v.toFixed(3)).join(" ")}`).toBe(true);
+  });
+});
+
+describe("on the map, where the land comes through", () => {
+  const land = [INK.light.land, INK.dark.land];
+  /** A colour as the map paints it over another. */
+  const over = (colour: string, ground: string) => {
+    const part = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+    const mixed = [1, 3, 5].map((i) =>
+      Math.round(LAYER_OPACITY * part(colour, i) + (1 - LAYER_OPACITY) * part(ground, i)),
+    );
+    return `#${mixed.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  };
+
+  it.each(SEQUENTIAL)("%s still has two ends that can be told apart", (id) => {
+    // `seasons` cannot have the 3:1 here that is asked of the colours by themselves. A dark
+    // end that is far enough from the pale one on the light map is lost on the dark one, and
+    // there "all nine seasons" would look like no colour.
+    const least = id === "seasons" ? 2.4 : 3;
+    for (const ground of land) {
+      const ends = [PALETTES[id][0], PALETTES[id].at(-1)!].map((stop) => over(stop, ground));
+      expect(contrast(ends[0], ends[1]), ground).toBeGreaterThan(least);
+    }
+  });
+
+  it("has every end of seasons clear of the land, since both of them are water", () => {
+    for (const ground of land) {
+      for (const stop of [PALETTES.seasons[0], PALETTES.seasons.at(-1)!]) {
+        expect(contrast(over(stop, ground), ground), `${stop} on ${ground}`).toBeGreaterThan(1.5);
+      }
+    }
   });
 });
 

@@ -9,8 +9,9 @@ public and the press, versioned and citable for research.
 > **Status: pre-alpha.** The architecture is real and the documentation is
 > ahead of the code, which is the right way round. Phase 0 of the roadmap is
 > done — the build works, CI runs on every commit, and there are tests — and
-> **three of the five data layers are on the map**: where water has been seen,
-> low ground, and vegetation health, month by month. None has been checked on the
+> **four of the six data layers are on the map**: where water has been seen, in
+> how many rainy seasons radar saw the ground under water, low ground, and
+> vegetation health, month by month. None has been checked on the
 > ground in Sierra Leone, and their methods pages say so. The flood layer is not
 > built: [the first record we tried](docs/flood-check.md) does not show Freetown's
 > floods, and [neither does radar](docs/radar-check.md). Under
@@ -203,12 +204,13 @@ Verified by running it, not by reading it:
 | Vegetation health | ✅ the greenness of the newest month that cloud left enough of, against the same month in earlier years since 2017, at 90 m, from Digital Earth Africa — [`docs/methods/vegetation-anomaly.md`](docs/methods/vegetation-anomaly.md) |
 | Low ground | ✅ height above the nearest stream at 30 m, from FABDEM, **not for commercial use** — [`docs/methods/terrain-susceptibility.md`](docs/methods/terrain-susceptibility.md) |
 | Where water has been seen | ✅ how often each spot was water in a clear picture since 2015, at 30 m, from Digital Earth Africa, with the towns left blank — [`docs/methods/water-seen.md`](docs/methods/water-seen.md) |
-| `site_layers.py` | ✅ makes those three in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
-| `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested |
+| Under water in the rains | ✅ in how many of the last nine rainy seasons, July to November, radar saw each spot under water, at 22 m, from Digital Earth Africa's copy of Sentinel-1, and blank wherever it saw none — [`docs/methods/water-in-rains.md`](docs/methods/water-in-rains.md) |
+| `site_layers.py` | ✅ makes those four in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
+| `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested. The radar layer is made without it |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
 | Satellite and hybrid views | ✅ Sentinel-2 of 2025 at 10 m, from EOX, not for commercial use and so not in embeds — [`docs/hosting.md`](docs/hosting.md#the-satellite-pictures) |
-| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against floods in Freetown and in six other towns and does not show them ([`docs/flood-check.md`](docs/flood-check.md)). Radar does not either, but does show those of open river plains, except in standing rice ([`docs/radar-check.md`](docs/radar-check.md)). What is built from it is not decided. Exposure stays blocked whatever is chosen, because neither record shows the floods of towns (ROADMAP **3.7**) |
+| Flood and exposure layers | ⛔ `pending`: the Landsat record was checked against floods in Freetown and in six other towns and does not show them ([`docs/flood-check.md`](docs/flood-check.md)). Radar does not either ([`docs/radar-check.md`](docs/radar-check.md)). What it shows of open ground is on the map as Under water in the rains, which is not a flood map. Exposure stays blocked, because neither record shows the floods of towns (ROADMAP **3.7**) |
 | Scheduled runs | ✅ the site is made again on the 8th and the 22nd of each month, with the newest vegetation that can be shown · ⚠ GitHub stops that after sixty days without a commit — ROADMAP **10.1** |
 
 ### Two blockers you must not work around

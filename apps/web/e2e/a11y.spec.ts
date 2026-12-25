@@ -23,6 +23,7 @@ const PAGES = [
   "methods/",
   "methods/places/",
   "methods/water-seen/",
+  "methods/water-in-rains/",
   "methods/flood-frequency/",
   "data/",
   "about/",
