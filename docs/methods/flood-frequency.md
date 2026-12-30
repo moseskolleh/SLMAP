@@ -16,7 +16,9 @@ the map under another name, [Where water has been seen](water-seen.md). This pag
 what comes after it. Radar was [checked too](../radar-check.md), on 24 December 2026, and does
 not show the floods of towns either. What it shows of open ground is on the map under
 another name as well, [Under water in the rains](water-in-rains.md). We know of no
-satellite record yet that shows how often a town floods.
+satellite record yet that shows how often a town floods. [The floods that news and aid
+reports name](reported-floods.md) are on the map as points. They say that a place has flooded,
+and not how often.
 
 ## Source
 

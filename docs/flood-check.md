@@ -269,4 +269,5 @@ takes about half an hour, later ones about seven minutes.
 
 **What would settle more:** a list of floods with dates and places from the National
 Disaster Management Agency, and somebody who knows Culvert and Lumley to put them on the
-map.
+map. What news and aid reports say is [a list of its own](methods/reported-floods.md) since 25
+December 2026.

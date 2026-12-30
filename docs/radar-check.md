@@ -101,10 +101,10 @@ page](methods/water-in-rains.md) has the numbers. Four things are not as they ar
   are read. So it is a step of the run that makes the site, before the layers. The first time it
   took 17 minutes.
 
-**The floods that people report could go on the map too, as points.** For the towns the reports
-are the better record. We have 30 floods there with a source, and for nearly all of them the day.
-That is a choice of its own, and goes with any of the three. The disaster agency will know of many
-more.
+**The floods that people report are on the map too, as points.** For the towns the reports are the
+better record. That was a choice of its own, and the owner made it on 25 December 2026. We had 30
+floods in towns for this check. The [list that is on the map](methods/reported-floods.md) has some
+150 at 80 places. The disaster agency will know of many more.
 
 **"People in the flood zone" stays blocked, whatever is chosen.** People live in towns and
 villages, and there neither satellite sees the water.
@@ -407,7 +407,8 @@ is mostly missed, and some that stands for less than 24 days too.
   four stretches of river, which are about a twelfth of it.
 - **Whether every report is right.** Most floods have one source. We found the reports by
   searching in English, and there will be others. Of the 30 floods in towns 29 are from 2022 or
-  later, so for the years before that "no report" says little.
+  later, so for the years before that "no report" says little. The longer list that was made
+  afterwards goes back further. The radar has not been checked against what is new in it.
 - **What Earth Engine would give to the last digit.** Its pixels are 10 m and not 22 m, and it
   allows for slopes in another way.
 

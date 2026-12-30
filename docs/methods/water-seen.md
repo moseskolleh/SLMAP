@@ -177,7 +177,7 @@ water more often than it makes it up.
 
 - **Floods in towns, and floods that last hours, are mostly missing.** There is cloud over
   them, and they are gone before it clears. Water between houses can also be narrower than a
-  pixel.
+  pixel. For towns there is a list of [the floods that reports name](reported-floods.md).
 - **It hardly sees the rains.** In July and August there is next to no clear picture. The
   share is one of clear views, and most of those are from the dry season. A field that is
   under water for all of August, and dry when the sky clears, can read zero. [The other

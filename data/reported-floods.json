@@ -1,0 +1,1305 @@
+{
+  "title": "Reported floods in the towns of Sierra Leone",
+  "note": "Floods that news, the disaster agency and aid agencies reported. Many are missing: a place that is not in this list may flood too. Not a warning and not a forecast.",
+  "checked": "2026-12-25",
+  "licence": "ODbL-1.0",
+  "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "attribution": "© OpenStreetMap contributors",
+  "sources": {
+    "nh-2008-09-16": { "by": "The New Humanitarian (IRIN)", "date": "2008-09-16", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-dwellers-refuse-leave-flood-prone-slums" },
+    "st-2014-07-05": { "by": "Sierra Leone Telegraph", "date": "2014-07-05", "url": "https://www.thesierraleonetelegraph.com/our-annual-environmental-nemesis-is-with-us-again/" },
+    "st-2014-07-15": { "by": "Sierra Leone Telegraph", "date": "2014-07-15", "url": "https://www.thesierraleonetelegraph.com/streets-of-rivers-shall-we-ever-learn-from-experience/" },
+    "fl-2015-09-17": { "by": "FloodList", "date": "2015-09-17", "url": "https://floodlist.com/africa/sierra-leone-floods-in-freetown-leave-4-dead-many-homeless" },
+    "oc-2015-09-17": { "by": "United Nations (OCHA)", "date": "2015-09-17", "url": "https://reliefweb.int/report/sierra-leone/flash-update-no1-sierra-leone-flooding-freetown" },
+    "st-2015-09-17": { "by": "Sierra Leone Telegraph", "date": "2015-09-17", "url": "https://www.thesierraleonetelegraph.com/then-it-was-war-and-pestilence-and-now-floods-which-way-sierra-leone/" },
+    "sl-2015-09-18": { "by": "Sierraloaded", "date": "2015-09-18", "url": "https://sierraloaded.sl/news/freetown-flood-4-dead-many-injured-hundreds-homeless/" },
+    "rc-2015-09-19": { "by": "Red Cross (IFRC)", "date": "2015-09-19", "url": "https://reliefweb.int/report/sierra-leone/heavy-flooding-does-not-hamper-ebola-response-efforts-sierra-leone" },
+    "un-2015-10-06": { "by": "UNICEF", "date": "2015-10-06", "url": "https://reliefweb.int/report/sierra-leone/education-cannot-wait-even-during-emergencies" },
+    "sl-2016-08-23": { "by": "Sierraloaded", "date": "2016-08-23", "url": "https://sierraloaded.sl/news/heavy-rain-destroy-houses-properties-in-kabala/" },
+    "st-2017-05-04": { "by": "Sierra Leone Telegraph", "date": "2017-05-04", "url": "https://www.thesierraleonetelegraph.com/heavy-storm-devastates-communities-in-the-east-of-freetown/" },
+    "ac-2017-08-15": { "by": "ACAPS", "date": "2017-08-15", "url": "https://reliefweb.int/report/sierra-leone/acaps-briefing-note-sierra-leone-mudslide-and-flooding-greater-freetown-15" },
+    "fl-2017-08-15": { "by": "FloodList", "date": "2017-08-15", "url": "https://floodlist.com/africa/sierra-leone-mudslide-floods-freetown-august-2017" },
+    "st-2017-08-21": { "by": "Sierra Leone Telegraph", "date": "2017-08-21", "url": "https://www.thesierraleonetelegraph.com/president-koroma-visits-flood-affected-areas-amid-calls-for-government-to-do-more-for-victims/" },
+    "st-2017-08-26": { "by": "Sierra Leone Telegraph", "date": "2017-08-26", "url": "https://www.thesierraleonetelegraph.com/breaking-news-heavy-rains-in-freetown-tonight/" },
+    "st-2017-08-27": { "by": "Sierra Leone Telegraph", "date": "2017-08-27", "url": "https://www.thesierraleonetelegraph.com/another-torrential-downpour-causes-havoc-and-destruction-in-freetown/" },
+    "oc-2017-08-29": { "by": "United Nations (OCHA)", "date": "2017-08-29", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-landslide-and-floods-situation-update-no7-29-august-2017" },
+    "wb-2017-10-18": { "by": "World Bank", "date": "2017-10-18", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-rapid-damage-and-loss-assessment-august-14th-2017-landslides-and" },
+    "wb-2018-09-27": { "by": "World Bank", "date": "2018-09-27", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-multi-city-hazard-review-and-risk-assessment-final-report-volume-1" },
+    "st-2019-08-02": { "by": "Sierra Leone Telegraph", "date": "2019-08-02", "url": "https://www.thesierraleonetelegraph.com/freetown-hit-by-massive-rainfall-is-another-deadly-mudslide-imminent/" },
+    "fl-2019-08-03": { "by": "FloodList", "date": "2019-08-03", "url": "https://floodlist.com/africa/sierra-leone-flash-floods-freetown-august-2019" },
+    "rc-2019-08-13": { "by": "Red Cross (IFRC)", "date": "2019-08-13", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-floods-emergency-plan-action-epoa-dref-n-mdrsl008-psl049" },
+    "rc-2020-02-18": { "by": "Red Cross (IFRC)", "date": "2020-02-18", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-floods-emergency-plan-action-epoa-dref-n-mdrsl008-final-report" },
+    "sl-2021-08-14": { "by": "Sierraloaded", "date": "2021-08-14", "url": "https://sierraloaded.sl/news/4-years-sierra-leone-mourns-victims-mudslide/" },
+    "sl-2021-09-09": { "by": "Sierraloaded", "date": "2021-09-09", "url": "https://sierraloaded.sl/news/le4billion-slra-flood-mitigation-freetown-rain/" },
+    "sl-2022-06-17": { "by": "Sierraloaded", "date": "2022-06-17", "url": "https://sierraloaded.sl/news/heavy-rain-floods-kissy-road-freetown/" },
+    "sl-2022-07-02": { "by": "Sierraloaded", "date": "2022-07-02", "url": "https://sierraloaded.sl/local/rainfall-storms-and-flooding-destroys-houses/" },
+    "sl-2022-07-09": { "by": "Sierraloaded", "date": "2022-07-09", "url": "https://sierraloaded.sl/news/heavy-rain-floods-easter-part-freetown/" },
+    "wb-2022-07-20": { "by": "World Bank", "date": "2022-07-20", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-crisis-and-disaster-risk-finance-diagnostic" },
+    "sl-2022-08-16": { "by": "Sierraloaded", "date": "2022-08-16", "url": "https://sierraloaded.sl/news/flooding-freetown-video/" },
+    "sl-2022-08-17-congo": { "by": "Sierraloaded", "date": "2022-08-17", "url": "https://sierraloaded.sl/news/karafilo-looses-properties-flooding/" },
+    "sl-2022-08-17-mayor": { "by": "Sierraloaded", "date": "2022-08-17", "url": "https://sierraloaded.sl/news/amidst-flooding-crisis-freetown-yvonne-aki-sawyerr-visits-culvert-kroo-bay-communities/" },
+    "sl-2022-08-17-tombo": { "by": "Sierraloaded", "date": "2022-08-17", "url": "https://sierraloaded.sl/local/huge-losses-heavy-rains-left-tombo-park-market-waterlogged/" },
+    "st-2022-08-17": { "by": "Sierra Leone Telegraph", "date": "2022-08-17", "url": "https://www.thesierraleonetelegraph.com/torrential-rains-in-freetown/" },
+    "sl-2022-08-28-kanikay": { "by": "Sierraloaded", "date": "2022-08-28", "url": "https://sierraloaded.sl/news/flooding-engulfs-freetown/" },
+    "sl-2022-08-28-kroobay": { "by": "Sierraloaded", "date": "2022-08-28", "url": "https://sierraloaded.sl/news/mudslide-disaster-people-reported-dead/" },
+    "sl-2022-08-28-ons": { "by": "Sierraloaded", "date": "2022-08-28", "url": "https://sierraloaded.sl/news/updates-received-from-national-situation-room-ons/" },
+    "sl-2022-08-29": { "by": "Sierraloaded", "date": "2022-08-29", "url": "https://sierraloaded.sl/opinion/flooding-mudslides-crisis-late-sierra-leone/" },
+    "st-2022-08-29-mayor": { "by": "Sierra Leone Telegraph", "date": "2022-08-29", "url": "https://www.thesierraleonetelegraph.com/lives-lost-and-homes-destroyed-as-freetown-experiences-heavy-rains/" },
+    "sl-2022-09-05": { "by": "Sierraloaded", "date": "2022-09-05", "url": "https://sierraloaded.sl/news/freetown-cheshire-home-supports-flood-victims/" },
+    "sl-2022-09-10": { "by": "Sierraloaded", "date": "2022-09-10", "url": "https://sierraloaded.sl/news/slra-road-construction-destroys-houses-leicester-road-residents-call-compensation/" },
+    "sl-2022-09-28": { "by": "Sierraloaded", "date": "2022-09-28", "url": "https://sierraloaded.sl/news/freetowns-mayor-yvonne-aki-sawyerr-visits-bereaved-families-of-spur-loop-and-sea-view-communities/" },
+    "nd-2022-10-24": { "by": "National Disaster Management Agency", "date": "2022-10-24", "url": "https://ndma.gov.sl/2022/10/24/freetown-flood-mitigation-ndma-partners-embark-on-cleaning-of-major-drainages-engage-stakeholders-in-prone-communities/" },
+    "sl-2023-05-10": { "by": "Sierraloaded", "date": "2023-05-10", "url": "https://sierraloaded.sl/news/breaking-flooding-freetown/" },
+    "fl-2023-05-11": { "by": "FloodList", "date": "2023-05-11", "url": "https://floodlist.com/africa/sierra-leone-floods-freetown-may-2023" },
+    "sl-2023-05-11": { "by": "Sierraloaded", "date": "2023-05-11", "url": "https://sierraloaded.sl/news/slrsa-suspends-operations/" },
+    "sl-2023-06-07": { "by": "Sierraloaded", "date": "2023-06-07", "url": "https://sierraloaded.sl/local/residents-appeal-help/" },
+    "sl-2023-07-29": { "by": "Sierraloaded", "date": "2023-07-29", "url": "https://sierraloaded.sl/local/rains-business-waterloo/" },
+    "sl-2023-08-12": { "by": "Sierraloaded", "date": "2023-08-12", "url": "https://sierraloaded.sl/news/slmet-heavy-rains/" },
+    "sl-2023-08-14": { "by": "Sierraloaded", "date": "2023-08-14", "url": "https://sierraloaded.sl/local/part-connaught-hospital-floods/" },
+    "sl-2023-09-27": { "by": "Sierraloaded", "date": "2023-09-27", "url": "https://sierraloaded.sl/local/heavy-rains-kailahun-floods/" },
+    "sl-2023-10-07": { "by": "Sierraloaded", "date": "2023-10-07", "url": "https://sierraloaded.sl/local/flash-floods-disrupt-shellmingo-bo-rainfall/" },
+    "sl-2024-07-02": { "by": "Sierraloaded", "date": "2024-07-02", "url": "https://sierraloaded.sl/local/regent-park-flooded-heavy-rains-freetown/" },
+    "nd-2024-07-09": { "by": "National Disaster Management Agency", "date": "2024-07-08", "url": "https://ndma.gov.sl/2024/07/09/4191-yqmkuh/" },
+    "sl-2024-07-14": { "by": "Sierraloaded", "date": "2024-07-14", "url": "https://sierraloaded.sl/news/ndma-rslaf-clear-waterway-flooding-regent/" },
+    "sl-2024-07-17": { "by": "Sierraloaded", "date": "2024-07-17", "url": "https://sierraloaded.sl/local/three-drown-heavy-rainstorm-waterloo/" },
+    "sl-2024-07-19": { "by": "Sierraloaded", "date": "2024-07-19", "url": "https://sierraloaded.sl/local/authorities-zero-deaths-waterloo-flood/" },
+    "sl-2024-07-21": { "by": "Sierraloaded", "date": "2024-07-21", "url": "https://sierraloaded.sl/news/aki-sawyerr-flood-mitigation-efforts-heavy-rainfall-freetown/" },
+    "sl-2024-07-23": { "by": "Sierraloaded", "date": "2024-07-23", "url": "https://sierraloaded.sl/news/ndma-demolish-flood-prone-structures-sierra-leone/" },
+    "sl-2024-07-24": { "by": "Sierraloaded", "date": "2024-07-24", "url": "https://sierraloaded.sl/news/connaught-hospital-flooded-again/" },
+    "st-2024-07-24": { "by": "Sierra Leone Telegraph", "date": "2024-07-24", "url": "https://www.thesierraleonetelegraph.com/freetown-hospital-wards-submerged-after-heavy-downpour/" },
+    "sl-2024-08-14-kailahun": { "by": "Sierraloaded", "date": "2024-08-14", "url": "https://sierraloaded.sl/local/flooding-wreaks-havoc-kailahun/" },
+    "sl-2024-08-14-makeni": { "by": "Sierraloaded", "date": "2024-08-14", "url": "https://sierraloaded.sl/news/heavy-rains-trigger-severe-flooding-makeni/" },
+    "sl-2024-08-15": { "by": "Sierraloaded", "date": "2024-08-15", "url": "https://sierraloaded.sl/news/kailahun-district-council-neglect-flood-market/" },
+    "sl-2024-09-10": { "by": "Sierraloaded", "date": "2024-09-10", "url": "https://sierraloaded.sl/local/flooding-ahmadiyya-school-moyamba/" },
+    "sl-2024-09-17": { "by": "Sierraloaded", "date": "2024-09-17", "url": "https://sierraloaded.sl/local/jawah-sesay-frustration-kalanthuba-bumbuna/" },
+    "sl-2024-09-22": { "by": "Sierraloaded", "date": "2024-09-22", "url": "https://sierraloaded.sl/local/flooding-leaves-many-homeless-kailahun/" },
+    "sl-2024-10-02": { "by": "Sierraloaded", "date": "2024-10-02", "url": "https://sierraloaded.sl/local/rainfall-floods-gbense-market-koidu-city/" },
+    "sl-2024-10-25": { "by": "Sierraloaded", "date": "2024-10-25", "url": "https://sierraloaded.sl/local/heavy-flood-two-dead-mellon-street/" },
+    "nd-2024-10-30": { "by": "National Disaster Management Agency", "date": "2024-10-30", "url": "https://ndma.gov.sl/2024/10/30/4335-pehymh/" },
+    "sl-2025-07-24": { "by": "Sierraloaded", "date": "2025-07-24", "url": "https://sierraloaded.sl/news/ndma-dead-child-missing-new-england/" },
+    "nd-2025-07-28": { "by": "National Disaster Management Agency", "date": "2025-07-28", "url": "https://ndma.gov.sl/2025/07/28/4595-dzsfpe/" },
+    "sl-2025-07-31-kroobay": { "by": "Sierraloaded", "date": "2025-07-31", "url": "https://sierraloaded.sl/local/flooding-kroo-bay-community-properties-damage/" },
+    "sl-2025-07-31-regent": { "by": "Sierraloaded", "date": "2025-07-31", "url": "https://sierraloaded.sl/local/rainfall-floods-regent-vehicles-pedestrians/" },
+    "sl-2026-05-23": { "by": "Sierraloaded", "date": "2026-05-23", "url": "https://sierraloaded.sl/local/rain-floods-susans-bay-gutter-overflows-homes/" },
+    "sl-2026-06-12": { "by": "Sierraloaded", "date": "2026-06-12", "url": "https://sierraloaded.sl/local/residents-drainage-clearance-flooding/" },
+    "sl-2026-06-24": { "by": "Sierraloaded", "date": "2026-06-24", "url": "https://sierraloaded.sl/local/flooding-hits-waterloo-market/" },
+    "sl-2026-08-03-femi": { "by": "Sierraloaded", "date": "2026-08-03", "url": "https://sierraloaded.sl/local/flooding-mama-wurie-masjid-femin-tunner/" },
+    "sl-2026-08-03-majay": { "by": "Sierraloaded", "date": "2026-08-03", "url": "https://sierraloaded.sl/local/rains-damage-majay-town-femi-turner/" },
+    "sl-2026-08-03-ndma": { "by": "Sierraloaded", "date": "2026-08-03", "url": "https://sierraloaded.sl/news/ndma-three-dead-two-missing-300-houses-flood/" },
+    "rc-2026-08-18": { "by": "Red Cross (IFRC)", "date": "2026-08-18", "url": "https://reliefweb.int/report/sierra-leone/sierra-leone-freetown-flash-floods-2026-dref-operation-mdrsl022" },
+    "sl-2026-09-02": { "by": "Sierraloaded", "date": "2026-09-02", "url": "https://sierraloaded.sl/local/heavy-rains-serious-flooding-in-makeni/" },
+    "nd-2026-09-09": { "by": "National Disaster Management Agency", "date": "2026-09-09", "url": "https://ndma.gov.sl/2026/12/01/5336-jzyhxn/" },
+    "sl-2026-10-03": { "by": "Sierraloaded", "date": "2026-10-03", "url": "https://sierraloaded.sl/local/flooding-gbereh-junction-residents-cholera/" }
+  },
+  "places": [
+    {
+      "id": "docoty",
+      "name": "Docoty",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2758,
+      "lat": 8.4781,
+      "position": "place",
+      "note": "One report writes Dokorty.",
+      "ref": "n3354297179",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "aberdeen",
+      "name": "Aberdeen",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2867,
+      "lat": 8.4955,
+      "position": "place",
+      "ref": "n370495917",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "cockle-bay",
+      "name": "Cockle Bay",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2732,
+      "lat": 8.4873,
+      "position": "place",
+      "ref": "n12752760058",
+      "floods": [
+        { "reported": "2014-07-05", "flooded": ["homes"], "sources": ["st-2014-07-05"] }
+      ]
+    },
+    {
+      "id": "wilkinson-road",
+      "name": "Wilkinson Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2745,
+      "lat": 8.4753,
+      "position": "road",
+      "ref": "w32916523",
+      "floods": [
+        { "day": "2022-08-15", "flooded": ["streets"], "sources": ["sl-2022-08-16"] },
+        { "day": "2017-08-26", "flooded": ["streets"], "sources": ["st-2017-08-27", "st-2017-08-26"] },
+        { "day": "2015-09-16", "flooded": ["streets"], "sources": ["sl-2015-09-18", "st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "spur-road",
+      "name": "Spur Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2697,
+      "lat": 8.4699,
+      "position": "road",
+      "ref": "w33547188",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "spur-loop",
+      "name": "Spur Loop",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2582,
+      "lat": 8.4559,
+      "position": "place",
+      "ref": "n3371590675",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "lumley",
+      "name": "Lumley",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2714,
+      "lat": 8.456,
+      "position": "place",
+      "ref": "n370751807",
+      "floods": [
+        { "day": "2026-08-03", "where": "Regent Road", "sources": ["rc-2026-08-18"] },
+        { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["ac-2017-08-15", "wb-2017-10-18"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] },
+        { "month": "2006-09", "flooded": ["homes"], "sources": ["wb-2018-09-27"] }
+      ]
+    },
+    {
+      "id": "wallace-johnson-bridge",
+      "name": "Wallace Johnson Bridge",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2728,
+      "lat": 8.4524,
+      "position": "place",
+      "ref": "w28392679",
+      "floods": [
+        { "day": "2017-08-26", "flooded": ["streets"], "sources": ["st-2017-08-27", "st-2017-08-26"] }
+      ]
+    },
+    {
+      "id": "malama",
+      "name": "Malama and Kamayama",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2514,
+      "lat": 8.4487,
+      "position": "place",
+      "note": "Position from OCHA's administrative boundaries, section Malama/Kamayama (CC BY-IGO).",
+      "ref": "SL04020807",
+      "floods": [
+        { "day": "2019-08-02", "where": "Kamayama", "flooded": ["cut-off"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
+        { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["wb-2017-10-18"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Malama", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "kaningo",
+      "name": "Kaningo",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2642,
+      "lat": 8.4485,
+      "position": "place",
+      "ref": "n3354053198",
+      "floods": [
+        { "day": "2022-08-28", "flooded": ["homes", "streets"], "sources": ["sl-2022-08-28-ons", "sl-2022-08-29"] },
+        { "day": "2019-08-02", "flooded": ["cut-off"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
+        { "day": "2017-08-14", "where": "Juba, Sheriff Drive", "flooded": ["homes", "school", "river"], "sources": ["wb-2017-10-18", "sl-2021-08-14"] }
+      ]
+    },
+    {
+      "id": "cain-water",
+      "name": "Cain Water",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2742,
+      "lat": 8.4628,
+      "position": "road",
+      "ref": "w300557822",
+      "floods": [
+        { "day": "2026-08-03", "flooded": ["homes", "shops"], "sources": ["rc-2026-08-18"] }
+      ]
+    },
+    {
+      "id": "portor",
+      "name": "Portor",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2757,
+      "lat": 8.4437,
+      "position": "place",
+      "ref": "n12752760052",
+      "floods": [
+        { "day": "2026-08-03", "flooded": ["homes", "school"], "sources": ["sl-2026-08-03-ndma", "rc-2026-08-18"] },
+        { "day": "2024-07-23", "sources": ["sl-2024-07-23"] }
+      ]
+    },
+    {
+      "id": "levuma-beach",
+      "name": "Levuma Beach",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2809,
+      "lat": 8.4383,
+      "position": "place",
+      "ref": "w205848716",
+      "floods": [
+        { "day": "2024-07-23", "flooded": ["homes"], "sources": ["sl-2024-07-23"] },
+        { "reported": "2024-07-14", "flooded": ["homes", "shops"], "sources": ["sl-2024-07-14"] }
+      ]
+    },
+    {
+      "id": "majay-town",
+      "name": "Majay Town",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2735,
+      "lat": 8.4382,
+      "position": "place",
+      "ref": "n3359291369",
+      "floods": [
+        { "day": "2026-08-03", "flooded": ["homes"], "sources": ["sl-2026-08-03-majay"] }
+      ]
+    },
+    {
+      "id": "femi-turner",
+      "name": "Femi Turner Drive",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2758,
+      "lat": 8.4369,
+      "position": "road",
+      "ref": "w205847735",
+      "floods": [
+        { "day": "2026-08-03", "where": "around the Mama Wurie mosque", "where_kri": "rawnd di Mama Wurie mɔski", "flooded": ["homes", "school", "mosque"], "sources": ["sl-2026-08-03-majay", "sl-2026-08-03-femi", "rc-2026-08-18"] }
+      ]
+    },
+    {
+      "id": "goderich",
+      "name": "Goderich",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2889,
+      "lat": 8.433,
+      "position": "place",
+      "ref": "n370327499",
+      "floods": [
+        { "reported": "2017-08-15", "flooded": ["homes"], "sources": ["fl-2017-08-15"] }
+      ]
+    },
+    {
+      "id": "dodo",
+      "name": "Dodo",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2549,
+      "lat": 8.4161,
+      "position": "place",
+      "note": "OpenStreetMap has this place as Upper Dodoo.",
+      "ref": "n3359505391",
+      "floods": [
+        { "day": "2019-08-02", "flooded": ["cut-off"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] }
+      ]
+    },
+    {
+      "id": "ogoo-farm",
+      "name": "Ogoo Farm",
+      "district": "SL0401",
+      "lng": -13.2639,
+      "lat": 8.4034,
+      "position": "place",
+      "ref": "n3063740657",
+      "search": "n3063740657",
+      "floods": [
+        { "day": "2019-08-02", "where": "Camp Charlie, Turay Drive", "sources": ["rc-2020-02-18", "rc-2019-08-13"] }
+      ]
+    },
+    {
+      "id": "lakka",
+      "name": "Lakka",
+      "district": "SL0401",
+      "lng": -13.2656,
+      "lat": 8.3981,
+      "position": "place",
+      "ref": "n3063740656",
+      "floods": [
+        { "month": "2019-09", "sources": ["wb-2022-07-20"] },
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "hamilton",
+      "name": "Hamilton",
+      "district": "SL0401",
+      "lng": -13.2595,
+      "lat": 8.3827,
+      "position": "place",
+      "ref": "n685200253",
+      "search": "n685200253",
+      "floods": [
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] },
+        { "month": "2019-07", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "congo-town",
+      "name": "Congo Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2571,
+      "lat": 8.4842,
+      "position": "place",
+      "ref": "n370496518",
+      "floods": [
+        { "reported": "2024-07-08", "flooded": ["homes"], "sources": ["nd-2024-07-09"] },
+        { "from": "2022-08-15", "to": "2022-08-16", "sources": ["sl-2022-08-17-congo"] },
+        { "day": "2017-09-03", "where": "along the Congo River", "where_kri": "nia di Kɔngo Riva", "sources": ["wb-2017-10-18"] },
+        { "day": "2017-08-26", "flooded": ["homes"], "sources": ["st-2017-08-27"] }
+      ]
+    },
+    {
+      "id": "bonga-town",
+      "name": "Bonga Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2515,
+      "lat": 8.4825,
+      "position": "place",
+      "ref": "n3341886575",
+      "floods": [
+        { "day": "2026-08-03", "flooded": ["homes"], "sources": ["rc-2026-08-18"] }
+      ]
+    },
+    {
+      "id": "crab-town",
+      "name": "Crab Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2508,
+      "lat": 8.4836,
+      "position": "place",
+      "note": "The one by Ascension Town. There is another in Lumley.",
+      "ref": "n3341886579",
+      "floods": [
+        { "day": "2017-08-26", "flooded": ["homes"], "sources": ["st-2017-08-27", "st-2017-08-26"] }
+      ]
+    },
+    {
+      "id": "grey-bush",
+      "name": "Grey Bush and Kolleh Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2488,
+      "lat": 8.485,
+      "position": "place",
+      "ref": "n12752760053",
+      "floods": [
+        { "reported": "2024-07-08", "flooded": ["homes"], "sources": ["nd-2024-07-09"] },
+        { "month": "2016-09", "where": "Grey Bush", "sources": ["wb-2022-07-20"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Grey Bush", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "tengbeh-town",
+      "name": "Tengbeh Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2547,
+      "lat": 8.472,
+      "position": "place",
+      "ref": "n3355627113",
+      "floods": [
+        { "day": "2022-08-28", "flooded": ["homes", "streets"], "sources": ["sl-2022-08-28-ons"] }
+      ]
+    },
+    {
+      "id": "hill-cot-road",
+      "name": "Hill Cot Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2511,
+      "lat": 8.4643,
+      "position": "road",
+      "ref": "w1566593466",
+      "floods": [
+        { "day": "2015-09-16", "flooded": ["streets"], "sources": ["sl-2015-09-18"] }
+      ]
+    },
+    {
+      "id": "king-harman-road",
+      "name": "King Harman Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2474,
+      "lat": 8.4716,
+      "position": "road",
+      "ref": "w512962601",
+      "floods": [
+        { "day": "2015-09-16", "flooded": ["streets"], "sources": ["sl-2015-09-18"] }
+      ]
+    },
+    {
+      "id": "brookfields",
+      "name": "Brookfields, by the old railway line",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2435,
+      "lat": 8.4781,
+      "position": "place",
+      "ref": "w261176833",
+      "floods": [
+        { "day": "2017-08-26", "flooded": ["homes", "streets"], "sources": ["st-2017-08-27", "st-2017-08-26"] }
+      ]
+    },
+    {
+      "id": "new-england-ville",
+      "name": "Pratt Street, New England Ville",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2376,
+      "lat": 8.4658,
+      "position": "road",
+      "ref": "w298814076",
+      "search": "new-england",
+      "floods": [
+        { "day": "2025-07-23", "flooded": ["homes"], "sources": ["nd-2025-07-28", "sl-2025-07-24"] }
+      ]
+    },
+    {
+      "id": "dwarzark",
+      "name": "Dwarzark",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2302,
+      "lat": 8.4642,
+      "position": "place",
+      "ref": "n12752655255",
+      "search": "dworzark",
+      "floods": [
+        { "day": "2017-08-14", "flooded": ["homes", "school"], "sources": ["ac-2017-08-15", "wb-2017-10-18"] }
+      ]
+    },
+    {
+      "id": "dwarzark-junction",
+      "name": "Dwarzark Junction",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2367,
+      "lat": 8.473,
+      "position": "place",
+      "ref": "w318738854",
+      "floods": [
+        { "day": "2014-07-13", "flooded": ["streets"], "sources": ["st-2014-07-15"] }
+      ]
+    },
+    {
+      "id": "somalia-town",
+      "name": "Somalia Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2297,
+      "lat": 8.4678,
+      "position": "place",
+      "note": "OpenStreetMap has this place as Sumalia Town.",
+      "ref": "n3121502524",
+      "floods": [
+        { "reported": "2022-09-28", "sources": ["sl-2022-09-28"] }
+      ]
+    },
+    {
+      "id": "kroo-town-road",
+      "name": "Kroo Town Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2417,
+      "lat": 8.4835,
+      "position": "road",
+      "ref": "w37438153",
+      "floods": [
+        { "day": "2017-08-26", "flooded": ["homes"], "sources": ["st-2017-08-27"] },
+        { "day": "2015-09-16", "flooded": ["streets"], "sources": ["sl-2015-09-18", "st-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "kroo-bay",
+      "name": "Kroo Bay",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.241,
+      "lat": 8.4864,
+      "position": "place",
+      "ref": "n12752745943",
+      "floods": [
+        { "day": "2025-07-31", "flooded": ["homes"], "sources": ["sl-2025-07-31-kroobay"] },
+        { "from": "2023-08-06", "to": "2023-08-12", "sources": ["sl-2023-08-12"] },
+        { "day": "2022-08-28", "sources": ["sl-2022-08-28-kroobay"] },
+        { "day": "2022-08-14", "flooded": ["river"], "sources": ["st-2022-08-17", "sl-2022-08-17-mayor"] },
+        { "day": "2019-08-02", "where": "Kroo Bay Spain", "flooded": ["homes"], "sources": ["st-2019-08-02", "rc-2020-02-18", "rc-2019-08-13"] },
+        { "day": "2017-08-26", "flooded": ["homes", "school", "hospital", "streets"], "sources": ["st-2017-08-26", "st-2017-08-27", "oc-2017-08-29"] },
+        { "month": "2016-09", "sources": ["wb-2022-07-20"] },
+        { "day": "2015-09-16", "flooded": ["homes", "school"], "sources": ["rc-2015-09-19", "un-2015-10-06", "fl-2015-09-17", "oc-2015-09-17", "st-2015-09-17"] },
+        { "month": "2013-08", "sources": ["wb-2018-09-27"] },
+        { "from": "2009-08-13", "to": "2009-08-20", "sources": ["wb-2018-09-27"] },
+        { "day": "2008-09-11", "flooded": ["homes"], "sources": ["nh-2008-09-16", "wb-2018-09-27"] },
+        { "month": "2007-08", "sources": ["wb-2018-09-27"] }
+      ]
+    },
+    {
+      "id": "berwick-street",
+      "name": "Berwick Street and Bololo",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2439,
+      "lat": 8.4813,
+      "position": "road",
+      "ref": "w28429859",
+      "floods": [
+        { "day": "2019-08-02", "where": "Syke Street, Jamaica Bololo", "sources": ["rc-2020-02-18", "rc-2019-08-13"] }
+      ]
+    },
+    {
+      "id": "sanders-street",
+      "name": "Sanders Street",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2412,
+      "lat": 8.4814,
+      "position": "road",
+      "note": "The report of 9 September 2021 writes Sanda Street.",
+      "ref": "w32638126",
+      "floods": [
+        { "day": "2024-07-21", "flooded": ["streets"], "sources": ["sl-2024-07-21"] },
+        { "reported": "2021-09-09", "flooded": ["streets"], "sources": ["sl-2021-09-09"] },
+        { "day": "2015-09-16", "flooded": ["streets"], "sources": ["sl-2015-09-18"] }
+      ]
+    },
+    {
+      "id": "pademba-road",
+      "name": "Pademba Road and Dundas Street",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2364,
+      "lat": 8.4773,
+      "position": "road",
+      "ref": "w5032953",
+      "floods": [
+        { "day": "2024-07-21", "flooded": ["streets"], "sources": ["sl-2024-07-21"] },
+        { "day": "2023-05-10", "where": "PWD Junction, Pademba Road, Campbell Street, Dundas Street, Circular Road", "flooded": ["streets"], "sources": ["sl-2023-05-10"] },
+        { "day": "2022-08-28", "where": "Dundas Street", "flooded": ["streets"], "sources": ["sl-2022-08-29"] },
+        { "reported": "2021-09-09", "flooded": ["streets"], "sources": ["sl-2021-09-09"] },
+        { "day": "2017-08-26", "where": "PWD Junction, Pademba Road, Dundas Street, Campbell Street, West Street, Samba Gutter, Charles Street", "flooded": ["homes", "streets"], "sources": ["st-2017-08-27", "st-2017-08-26"] },
+        { "day": "2015-09-16", "where": "Pademba Road, Dundas Street, Robert Street, Samba Gutter", "flooded": ["streets"], "sources": ["sl-2015-09-18", "st-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "brook-street",
+      "name": "Brook Street",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2378,
+      "lat": 8.4822,
+      "position": "road",
+      "ref": "w5032947",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "connaught-hospital",
+      "name": "Connaught Hospital",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2378,
+      "lat": 8.4887,
+      "position": "place",
+      "ref": "n4540110886",
+      "floods": [
+        { "reported": "2024-07-24", "where": "the wards", "where_kri": "di wɔd dɛn", "flooded": ["hospital"], "sources": ["st-2024-07-24", "sl-2024-07-24"] },
+        { "day": "2023-08-14", "where": "the triage unit", "where_kri": "di triaj yunit", "flooded": ["hospital"], "sources": ["sl-2023-08-14"] },
+        { "day": "2014-07-13", "where": "the entrance", "where_kri": "di get", "sources": ["st-2014-07-15"] }
+      ]
+    },
+    {
+      "id": "susans-bay",
+      "name": "Susan's Bay",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2272,
+      "lat": 8.4899,
+      "position": "place",
+      "ref": "n3353877718",
+      "floods": [
+        { "day": "2026-05-23", "flooded": ["homes", "streets"], "sources": ["sl-2026-05-23"] },
+        { "day": "2019-08-02", "where": "Susan's Bay Banking", "sources": ["rc-2020-02-18"] },
+        { "month": "2019-06", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "mabella",
+      "name": "Mabella",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2265,
+      "lat": 8.4911,
+      "position": "place",
+      "ref": "n12752720580",
+      "floods": [
+        { "day": "2019-08-02", "sources": ["rc-2020-02-18", "rc-2019-08-13"] }
+      ]
+    },
+    {
+      "id": "mountain-cut",
+      "name": "Mountain Cut",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.226,
+      "lat": 8.4848,
+      "position": "road",
+      "ref": "w33076772",
+      "floods": [
+        { "day": "2017-08-14", "sources": ["wb-2017-10-18", "st-2017-08-21"] }
+      ]
+    },
+    {
+      "id": "eastern-police",
+      "name": "Eastern Police and Magazine Cut",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2265,
+      "lat": 8.488,
+      "position": "place",
+      "ref": "n3341855660",
+      "search": "magazine",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] },
+        { "day": "2014-07-13", "where": "from Holy Trinity Church to Eastern Police", "where_kri": "frɔm Holy Trinity Chɔch to Eastern Police", "flooded": ["streets"], "sources": ["st-2014-07-15"] }
+      ]
+    },
+    {
+      "id": "cottage-hospital",
+      "name": "Cottage Hospital",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2193,
+      "lat": 8.4899,
+      "position": "place",
+      "ref": "n3212073781",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "leicester-road",
+      "name": "Leicester Road",
+      "town": "Freetown",
+      "district": "SL0401",
+      "lng": -13.2147,
+      "lat": 8.47,
+      "position": "road",
+      "ref": "w34584392",
+      "floods": [
+        { "reported": "2022-09-10", "flooded": ["homes"], "sources": ["sl-2022-09-10"] }
+      ]
+    },
+    {
+      "id": "hill-side-bye-pass",
+      "name": "Hill Side Bye-Pass at Easton Street",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2197,
+      "lat": 8.4834,
+      "position": "road",
+      "ref": "w512798095",
+      "floods": [
+        { "from": "2026-05-29", "to": "2026-06-12", "flooded": ["streets"], "sources": ["sl-2026-06-12"] }
+      ]
+    },
+    {
+      "id": "moa-wharf",
+      "name": "Moa Wharf",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2183,
+      "lat": 8.4913,
+      "position": "place",
+      "ref": "n12752720577",
+      "floods": [
+        { "day": "2015-09-16", "sources": ["sl-2015-09-18", "st-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "fourah-bay-road",
+      "name": "Fourah Bay Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2178,
+      "lat": 8.4897,
+      "position": "road",
+      "ref": "w206590590",
+      "floods": [
+        { "reported": "2021-09-09", "flooded": ["streets"], "sources": ["sl-2021-09-09"] }
+      ]
+    },
+    {
+      "id": "kissy-road",
+      "name": "Kissy Road",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2159,
+      "lat": 8.4844,
+      "position": "road",
+      "ref": "w299120904",
+      "floods": [
+        { "day": "2023-05-10", "where": "offices of the Road Safety Authority", "where_kri": "di Road Safety Authority dɛn ɔfis", "flooded": ["offices"], "sources": ["sl-2023-05-11"] },
+        { "reported": "2022-06-17", "where": "Manfred Lane", "flooded": ["streets"], "sources": ["sl-2022-06-17"] },
+        { "reported": "2021-09-09", "flooded": ["streets"], "sources": ["sl-2021-09-09"] }
+      ]
+    },
+    {
+      "id": "cline-town",
+      "name": "Cline Town",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2129,
+      "lat": 8.4921,
+      "position": "place",
+      "ref": "w206445990",
+      "floods": [
+        { "day": "2019-08-02", "where": "the quay", "where_kri": "di ki", "flooded": ["port"], "sources": ["st-2019-08-02", "fl-2019-08-03", "rc-2019-08-13", "rc-2020-02-18"] }
+      ]
+    },
+    {
+      "id": "culvert",
+      "name": "Culvert and Race Course",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2078,
+      "lat": 8.4848,
+      "position": "place",
+      "ref": "n12752760054",
+      "floods": [
+        { "day": "2022-08-28", "where": "Culvert", "flooded": ["homes", "streets", "river"], "sources": ["sl-2022-08-28-ons", "st-2022-08-29-mayor", "sl-2022-09-05"] },
+        { "day": "2022-08-14", "where": "Culvert", "flooded": ["river"], "sources": ["st-2022-08-17", "sl-2022-08-17-mayor"] },
+        { "day": "2019-08-02", "where": "Culvert", "flooded": ["homes"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
+        { "day": "2017-08-26", "where": "Culvert", "sources": ["wb-2017-10-18"] },
+        { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["wb-2017-10-18", "st-2017-08-21", "sl-2021-08-14"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Culvert", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "kanikay",
+      "name": "Kanikay",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2056,
+      "lat": 8.4877,
+      "position": "place",
+      "ref": "n12752687231",
+      "floods": [
+        { "day": "2022-08-28", "flooded": ["homes", "streets"], "sources": ["sl-2022-08-28-ons", "sl-2022-08-28-kanikay"] }
+      ]
+    },
+    {
+      "id": "kissy",
+      "name": "Kissy",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1893,
+      "lat": 8.4686,
+      "position": "place",
+      "ref": "n372618813",
+      "floods": [
+        { "month": "2005-07", "where": "a quarry", "where_kri": "wan kwori", "sources": ["wb-2018-09-27"] }
+      ]
+    },
+    {
+      "id": "kissy-brook",
+      "name": "Kissy Brook",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.2083,
+      "lat": 8.4763,
+      "position": "place",
+      "ref": "w670756581",
+      "floods": [
+        { "reported": "2017-08-15", "sources": ["ac-2017-08-15"] },
+        { "day": "2017-05-04", "flooded": ["homes"], "sources": ["st-2017-05-04"] },
+        { "month": "2016-09", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "blackhall",
+      "name": "Blackhall, Kissy",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1964,
+      "lat": 8.4685,
+      "position": "place",
+      "ref": "n3342222116",
+      "floods": [
+        { "day": "2019-08-02", "sources": ["st-2019-08-02"] }
+      ]
+    },
+    {
+      "id": "lower-parsonage",
+      "name": "Lower Parsonage Street, Kissy",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.189,
+      "lat": 8.4757,
+      "position": "road",
+      "note": "The report calls it Lower Personage.",
+      "ref": "w206499138",
+      "floods": [
+        { "reported": "2023-06-07", "flooded": ["homes"], "sources": ["sl-2023-06-07"] }
+      ]
+    },
+    {
+      "id": "texaco-old-road",
+      "name": "Old Road, Texaco",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1838,
+      "lat": 8.4663,
+      "position": "road",
+      "ref": "w37061588",
+      "floods": [
+        { "day": "2024-10-24", "where": "the SDA church and school", "where_kri": "di SDA chɔch ɛn skul", "flooded": ["school", "church"], "sources": ["nd-2024-10-30"] }
+      ]
+    },
+    {
+      "id": "kuntolor",
+      "name": "Kuntolor",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1825,
+      "lat": 8.4518,
+      "position": "place",
+      "ref": "n12752602966",
+      "floods": [
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "lower-kuntolor",
+      "name": "Lower Kuntolor",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1834,
+      "lat": 8.4608,
+      "position": "road",
+      "ref": "w37085026",
+      "floods": [
+        { "day": "2024-10-24", "flooded": ["homes"], "sources": ["nd-2024-10-30"] }
+      ]
+    },
+    {
+      "id": "brima-lane",
+      "name": "Brima Lane",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1795,
+      "lat": 8.4654,
+      "position": "road",
+      "ref": "w270613637",
+      "floods": [
+        { "day": "2022-07-09", "flooded": ["streets"], "sources": ["sl-2022-07-09"] }
+      ]
+    },
+    {
+      "id": "mellon-street",
+      "name": "Mellon Street",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1747,
+      "lat": 8.4511,
+      "position": "road",
+      "ref": "w298825584",
+      "floods": [
+        { "day": "2024-10-24", "where": "Upper Mellon Street", "flooded": ["homes"], "sources": ["sl-2024-10-25", "nd-2024-10-30"] }
+      ]
+    },
+    {
+      "id": "wellington",
+      "name": "Wellington",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1706,
+      "lat": 8.4476,
+      "position": "place",
+      "ref": "n391448586",
+      "floods": [
+        { "day": "2022-08-28", "where": "Water Street", "sources": ["nd-2022-10-24"] },
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] },
+        { "reported": "2017-08-21", "sources": ["st-2017-08-21"] }
+      ]
+    },
+    {
+      "id": "peacock-farm",
+      "name": "Peacock Farm",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.169,
+      "lat": 8.4438,
+      "position": "place",
+      "ref": "n4353233318",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "id": "bottom-oku",
+      "name": "Bottom Oku",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1607,
+      "lat": 8.4513,
+      "position": "place",
+      "ref": "n12752745945",
+      "floods": [
+        { "day": "2019-08-02", "sources": ["rc-2020-02-18"] }
+      ]
+    },
+    {
+      "id": "old-wharf",
+      "name": "Old Wharf, Wellington",
+      "town": "Freetown",
+      "district": "SL0402",
+      "lng": -13.1581,
+      "lat": 8.445,
+      "position": "place",
+      "ref": "n3065143463",
+      "search": "n3065143463",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17", "rc-2015-09-19"] }
+      ]
+    },
+    {
+      "id": "bathurst",
+      "name": "Bathurst",
+      "district": "SL0401",
+      "lng": -13.1999,
+      "lat": 8.4312,
+      "position": "place",
+      "ref": "n401475643",
+      "search": "n401475643",
+      "floods": [
+        { "day": "2019-08-02", "flooded": ["homes"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] }
+      ]
+    },
+    {
+      "id": "regent",
+      "name": "Regent",
+      "district": "SL0401",
+      "lng": -13.2185,
+      "lat": 8.4355,
+      "position": "place",
+      "ref": "n384359233",
+      "floods": [
+        { "day": "2025-07-31", "flooded": ["streets"], "sources": ["sl-2025-07-31-regent"] },
+        { "reported": "2024-07-14", "flooded": ["homes", "shops"], "sources": ["sl-2024-07-14"] },
+        { "day": "2024-07-01", "where": "Regent Park, Regent Road", "flooded": ["streets"], "sources": ["sl-2024-07-02"] },
+        { "day": "2022-08-28", "sources": ["sl-2022-08-29"] },
+        { "day": "2019-08-02", "sources": ["rc-2020-02-18"] },
+        { "day": "2017-08-14", "where": "the lower part, before the landslide", "where_kri": "di dɔŋ pat, bifo di land slayd", "flooded": ["homes", "river"], "sources": ["wb-2017-10-18"] }
+      ]
+    },
+    {
+      "id": "tombo",
+      "name": "Tombo",
+      "district": "SL0401",
+      "lng": -13.0976,
+      "lat": 8.2177,
+      "position": "town",
+      "ref": "n401475961",
+      "search": "n401475961",
+      "floods": [
+        { "month": "2019-08", "sources": ["rc-2019-08-13", "wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "waterloo-tombo-park",
+      "name": "Tombo Park",
+      "town": "Waterloo",
+      "district": "SL0401",
+      "lng": -13.0695,
+      "lat": 8.3305,
+      "position": "place",
+      "ref": "n3379671846",
+      "floods": [
+        { "reported": "2022-08-17", "flooded": ["market", "shops"], "sources": ["sl-2022-08-17-tombo"] }
+      ]
+    },
+    {
+      "id": "waterloo-old-road-market",
+      "name": "Old Road market",
+      "town": "Waterloo",
+      "district": "SL0401",
+      "lng": -13.0666,
+      "lat": 8.3254,
+      "position": "place",
+      "ref": "w309356704",
+      "floods": [
+        { "day": "2023-07-29", "flooded": ["market", "shops"], "sources": ["sl-2023-07-29"] }
+      ]
+    },
+    {
+      "id": "waterloo",
+      "name": "Waterloo",
+      "district": "SL0401",
+      "lng": -13.0696,
+      "lat": 8.339,
+      "position": "town",
+      "ref": "n2132436578",
+      "floods": [
+        { "day": "2026-06-23", "where": "the market", "where_kri": "di makit", "flooded": ["market"], "sources": ["sl-2026-06-24"] },
+        { "day": "2024-07-17", "where": "Tombo Park", "sources": ["sl-2024-07-19", "sl-2024-07-17"] },
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "makeni",
+      "name": "Makeni",
+      "district": "SL0201",
+      "lng": -12.0442,
+      "lat": 8.8882,
+      "position": "town",
+      "ref": "n11541295208",
+      "floods": [
+        { "day": "2026-09-01", "where": "Azzolini Highway, Lunsar Road, Yikes, Agriculture Road, Frontier Road", "flooded": ["streets", "shops"], "sources": ["sl-2026-09-02"] },
+        { "day": "2026-08-14", "where": "Lower and Upper John Street, Magburaka Road, MCA Road", "flooded": ["homes", "streets"], "sources": ["sl-2026-09-02"] },
+        { "day": "2024-08-13", "where": "Lower John Street, Molala Road, Magburaka Road, Agriculture Road, Kojo Street, Teko Road, Milton Street, Rogbaneh Road, Savage Square", "sources": ["sl-2024-08-14-makeni"] },
+        { "day": "2022-06-28", "where": "Lower John Street, Station Road, Mabanta Road, Magburaka Road, Rogbaneh Road, Kabala highway, Masuba, Talent Town, Makama", "flooded": ["homes", "shops"], "sources": ["sl-2022-07-02"] },
+        { "day": "2014-08-16", "flooded": ["homes"], "sources": ["wb-2018-09-27"] }
+      ]
+    },
+    {
+      "id": "bo-shellmingo",
+      "name": "Shellmingo",
+      "town": "Bo",
+      "district": "SL0301",
+      "lng": -11.7284,
+      "lat": 7.9446,
+      "position": "place",
+      "ref": "n3589640118",
+      "floods": [
+        { "day": "2023-10-06", "flooded": ["streets", "shops"], "sources": ["sl-2023-10-07"] }
+      ]
+    },
+    {
+      "id": "kailahun",
+      "name": "Kailahun",
+      "district": "SL0101",
+      "lng": -10.5723,
+      "lat": 8.2783,
+      "position": "town",
+      "note": "The mark is at the town market.",
+      "ref": "n4513732522",
+      "floods": [
+        { "from": "2024-08-13", "to": "2024-08-14", "where": "the town market", "where_kri": "di tɔŋ makit", "flooded": ["market", "river"], "sources": ["sl-2024-08-14-kailahun", "sl-2024-08-15"] },
+        { "day": "2023-09-27", "where": "the town market, Kissi Town, Panguma Kebawana, Kissi Kenema Masakpa", "where_kri": "di tɔŋ makit, Kissi Town, Panguma Kebawana, Kissi Kenema Masakpa", "flooded": ["homes", "market", "cut-off"], "sources": ["sl-2023-09-27"] }
+      ]
+    },
+    {
+      "id": "koidu",
+      "name": "Koidu",
+      "district": "SL0103",
+      "lng": -10.9716,
+      "lat": 8.6423,
+      "position": "town",
+      "ref": "n314007819",
+      "floods": [
+        { "day": "2024-10-01", "where": "Gbense Market", "flooded": ["market"], "sources": ["sl-2024-10-02"] }
+      ]
+    },
+    {
+      "id": "kabala",
+      "name": "Kabala",
+      "district": "SL0203",
+      "lng": -11.5501,
+      "lat": 9.5877,
+      "position": "town",
+      "ref": "n5814036080",
+      "floods": [
+        { "day": "2016-08-22", "where": "One Mile, Yembeh Street, the Makeni road", "where_kri": "One Mile, Yembeh Street, di rod fɔ go Makeni", "flooded": ["homes", "shops"], "sources": ["sl-2016-08-23"] }
+      ]
+    },
+    {
+      "id": "daru",
+      "name": "Daru",
+      "district": "SL0101",
+      "lng": -10.8459,
+      "lat": 7.9915,
+      "position": "town",
+      "ref": "n491411731",
+      "floods": [
+        { "day": "2024-09-13", "flooded": ["homes", "river"], "sources": ["sl-2024-09-22"] },
+        { "month": "2019-08", "where": "Buwaama Section, Nyawama Section, Ngayama Section, Police Barracks, Benduma Road, New London, Joyama", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "sullima",
+      "name": "Sulima",
+      "district": "SL0304",
+      "lng": -11.5753,
+      "lat": 6.9694,
+      "position": "town",
+      "note": "OpenStreetMap writes Sullima.",
+      "ref": "n1848488667",
+      "floods": [
+        { "from": "2019-07-01", "to": "2019-08-31", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "id": "taiama",
+      "name": "Taiama",
+      "district": "SL0303",
+      "lng": -12.0614,
+      "lat": 8.1999,
+      "position": "town",
+      "ref": "n379432200",
+      "floods": [
+        { "reported": "2024-09-10", "where": "the Ahmadiyya school", "where_kri": "di Ahmadiyya skul", "flooded": ["school"], "sources": ["sl-2024-09-10"] }
+      ]
+    },
+    {
+      "id": "bumbuna",
+      "name": "Bumbuna",
+      "district": "SL0205",
+      "lng": -11.7441,
+      "lat": 9.0451,
+      "position": "town",
+      "ref": "w43317204",
+      "floods": [
+        { "reported": "2024-09-17", "where": "Norenda", "flooded": ["homes"], "sources": ["sl-2024-09-17"] }
+      ]
+    },
+    {
+      "id": "rogbere",
+      "name": "Rogbere Junction (Gbereh Junction)",
+      "district": "SL0503",
+      "lng": -12.6794,
+      "lat": 8.7087,
+      "position": "place",
+      "ref": "n544375262",
+      "search": "n544375262",
+      "floods": [
+        { "day": "2026-09-21", "flooded": ["homes"], "sources": ["sl-2026-10-03"] }
+      ]
+    },
+    {
+      "id": "blama",
+      "name": "Blama",
+      "district": "SL0102",
+      "lng": -11.3448,
+      "lat": 7.8742,
+      "position": "town",
+      "ref": "n379438219",
+      "floods": [
+        { "month": "2019-06", "sources": ["wb-2022-07-20"] }
+      ]
+    }
+  ],
+  "not_on_map": [
+    {
+      "name": "Moyiba",
+      "town": "Freetown",
+      "floods": [
+        { "day": "2019-08-02", "flooded": ["homes"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
+        { "day": "2015-09-16", "sources": ["sl-2015-09-18", "st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "name": "Leone Oil facility, Kissy",
+      "town": "Freetown",
+      "floods": [
+        { "from": "2023-05-09", "to": "2023-05-10", "flooded": ["shops"], "sources": ["fl-2023-05-11"] }
+      ]
+    },
+    {
+      "name": "Cockerill Bay",
+      "town": "Freetown",
+      "why": "It is the name of a bay, and the report does not say where by it the water was.",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["oc-2015-09-17"] }
+      ]
+    },
+    {
+      "name": "Falcon Bridge",
+      "town": "Freetown",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "name": "Bai Bureh Road",
+      "town": "Freetown",
+      "why": "It is about 10 km long, and the reports do not say where along it the water was.",
+      "floods": [
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+      ]
+    },
+    {
+      "name": "The highway between Freetown and Waterloo, from the PK Oil mill",
+      "town": "Freetown",
+      "why": "We did not find the mill.",
+      "floods": [
+        { "day": "2014-07-13", "flooded": ["streets"], "sources": ["st-2014-07-15"] }
+      ]
+    },
+    {
+      "name": "Pentagon",
+      "town": "Freetown",
+      "floods": [
+        { "day": "2017-08-14", "sources": ["sl-2021-08-14"] }
+      ]
+    },
+    {
+      "name": "Metchem",
+      "town": "Freetown",
+      "floods": [
+        { "day": "2026-08-03", "sources": ["rc-2026-08-18", "nd-2026-09-09"] }
+      ]
+    },
+    {
+      "name": "Walter Street",
+      "town": "Freetown",
+      "floods": [
+        { "month": "2019-08", "sources": ["wb-2022-07-20"] }
+      ]
+    },
+    {
+      "name": "Coker Town, Kpetewoma Section",
+      "town": "Kenema",
+      "floods": [
+        { "month": "2019-06", "sources": ["wb-2022-07-20"] }
+      ]
+    }
+  ]
+}
