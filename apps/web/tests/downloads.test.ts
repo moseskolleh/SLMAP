@@ -82,7 +82,7 @@ describe("the tables", () => {
       expect(r.licence).toBe("ODbL-1.0");
       expect(r.read_first).toContain("Not a warning");
       expect(r.report_links, r.place).toMatch(/^https?:\/\//);
-      expect(r.date_to, r.place).toMatch(/^20\d\d-\d\d-\d\d$/);
+      expect(r.latest_day, r.place).toMatch(/^20\d\d-\d\d-\d\d$/);
     }
 
     const at = (id: string) => table.filter((r) => r.id === id);
@@ -103,18 +103,45 @@ describe("the tables", () => {
     for (const r of lost) expect([r.id, r.lat, r.lng, r.osm_id, r.source]).toEqual(["", "", "", "", ""]);
   });
 
+  it("says of each reported flood what the list says", () => {
+    const { places, sources } = floodFile();
+    const table = rows("/downloads/reported-floods.csv").filter((r) => r.position !== "none");
+    const floods = places.flatMap((p) => p.floods.map((f) => ({ p, f })));
+    expect(table).toHaveLength(floods.length);
+    for (const [i, { p, f }] of floods.entries()) {
+      const reports = f.sources.map((s) => sources[s]);
+      expect(table[i]).toMatchObject({
+        id: p.id,
+        place: p.name,
+        town: p.town ?? "",
+        lat: String(p.lat),
+        lng: String(p.lng),
+        position: p.position,
+        position_note: p.note ?? "",
+        latest_day: f.day ?? f.reported ?? f.to ?? expect.stringContaining(f.month!),
+        flooded: (f.flooded ?? []).join("; "),
+        parts_named: f.where ?? "",
+        reported_by: reports.map((r) => r.by).join("; "),
+        report_dates: reports.map((r) => r.date).join("; "),
+        report_links: reports.map((r) => r.url).join(" "),
+      });
+    }
+  });
+
   it("does not make a day out of a month, or out of the day of a report", () => {
     const table = rows("/downloads/reported-floods.csv");
     const kinds = new Set(table.map((r) => r.date_kind));
     expect(kinds).toEqual(new Set(["day", "month", "between", "reported"]));
     for (const r of table) {
-      const [from, to] = [r.date_from, r.date_to];
+      const [from, to] = [r.earliest_day, r.latest_day];
       // The day of a report is not the day of the flood, which may be any before it.
       if (r.date_kind === "reported") expect(from, r.place).toBe("");
       else if (r.date_kind === "day") expect(from, r.place).toBe(to);
       else expect(from < to, r.place).toBe(true);
       if (r.date_kind === "month") {
         expect([from.slice(0, 7), from.slice(8)]).toEqual([to.slice(0, 7), "01"]);
+        // And to its last day, be it the 30th or the 31st.
+        expect(new Date(Date.parse(to) + 864e5).getUTCDate(), to).toBe(1);
       }
     }
   });

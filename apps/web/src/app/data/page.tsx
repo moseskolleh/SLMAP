@@ -12,7 +12,7 @@ import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
 
 const DESCRIPTION =
-  "The districts and provinces of Sierra Leone, the names of its towns and villages, and the floods in towns that reports name, as GeoJSON and CSV, with their sources and licences and how to cite them.";
+  "The districts and provinces of Sierra Leone, the names of its towns and villages, and the floods reported in towns, as GeoJSON and CSV, with their sources and licences and how to cite them.";
 
 export const metadata = pageMeta({
   title: "Download the data",
@@ -73,7 +73,7 @@ const IN_USE: Source[] = [
   {
     name: "OCHA COD-AB",
     url: "https://data.humdata.org/dataset/cod-ab-sle",
-    use: "The borders, their p-codes, and the neighbourhoods of Freetown. Credit OCHA and the Government of Sierra Leone.",
+    use: "The borders, their p-codes, the neighbourhoods of Freetown, and the position of Malama among the reported floods. Credit OCHA and the Government of Sierra Leone.",
     licence: link(CC_BY_IGO),
   },
   {
@@ -85,7 +85,7 @@ const IN_USE: Source[] = [
   {
     name: "News sites, the disaster agency and aid agencies",
     url: pageUrl("/floods"),
-    use: "The floods reported in towns: the place, the day and what was flooded. Each flood in the list has the links to its reports.",
+    use: "The floods reported in towns: the place, the day and what was flooded, as far as the reports say. Each flood in the list has the links to its reports.",
     licence: "Each report belongs to those who wrote it",
   },
   {

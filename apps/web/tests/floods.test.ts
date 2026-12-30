@@ -69,8 +69,8 @@ describe("what was flooded", () => {
       { flooded: ["cut-off", "homes"], where: "Mango Street" },
       "Flooded: homes. People were cut off by the water. Named in the reports: Mango Street.",
     ],
-    // Without the first sentence the reader would think that we had left it out.
-    [{ where: "Mango Street" }, "No details of what was flooded. Named in the reports: Mango Street."],
+    [{ where: "Mango Street" }, "Named in the reports: Mango Street."],
+    // Without a word the reader would think that we had left it out.
     [{}, "No details of what was flooded."],
   ])("%o", (f, en) => expect(what(flood(f), "en")).toBe(en));
 
@@ -82,8 +82,9 @@ describe("what was flooded", () => {
   });
 
   it("has a word for everything in the list", () => {
-    const said = floodFile().places.flatMap((p) => p.floods.flatMap((f) => f.flooded ?? []));
-    expect(new Set(said)).toEqual(new Set(Object.keys(FLOODED)));
+    const { places, not_on_map } = floodFile();
+    const said = [...places, ...not_on_map].flatMap((p) => p.floods.flatMap((f) => f.flooded ?? []));
+    for (const word of said) expect(Object.keys(FLOODED)).toContain(word);
   });
 });
 
@@ -110,6 +111,13 @@ describe("the list the map gets", () => {
     expect(new Set(Object.keys(list.sources))).toEqual(new Set(linked));
   });
 
+  it("leaves out what only the table has", () => {
+    for (const p of list.places) {
+      expect(Object.keys(p)).not.toContain("ref");
+      expect(Object.keys(p)).not.toContain("note");
+    }
+  });
+
   it("puts every flood into words in both languages, and no two of a place the same", () => {
     for (const p of list.places) {
       for (const lang of both) {
@@ -134,7 +142,7 @@ describe("the list the map gets", () => {
 
   it("has an id for each that a link and a page can use", () => {
     for (const { id } of list.places) {
-      expect(id).toMatch(/^[a-z][a-z-]*[a-z]$/);
+      expect(id).toMatch(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
       // What the link means with none of them open, and the ids that the page
       // with the list has already.
       expect([ALL_FLOODS, "content", "places", "not-on-the-map"]).not.toContain(id);

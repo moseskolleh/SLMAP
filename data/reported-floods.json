@@ -1,7 +1,7 @@
 {
   "title": "Reported floods in the towns of Sierra Leone",
-  "note": "Floods that news, the disaster agency and aid agencies reported. Many are missing: a place that is not in this list may flood too. Not a warning and not a forecast.",
-  "checked": "2026-12-25",
+  "note": "Floods that news, the disaster agency and aid agencies reported. Many are missing: a place that is not in this list may flood too. Not a warning and not a forecast. AI models made this list from the reports and checked it against them. No person has checked it yet.",
+  "checked": "2026-12-30",
   "licence": "ODbL-1.0",
   "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
   "attribution": "© OpenStreetMap contributors",
@@ -100,10 +100,10 @@
       "lng": -13.2758,
       "lat": 8.4781,
       "position": "place",
-      "note": "One report writes Dokorty.",
+      "note": "The Sierra Leone Telegraph writes Dokorty.",
       "ref": "n3354297179",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -157,7 +157,7 @@
       "position": "road",
       "ref": "w33547188",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -170,7 +170,7 @@
       "position": "place",
       "ref": "n3371590675",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -185,7 +185,7 @@
       "floods": [
         { "day": "2026-08-03", "where": "Regent Road", "sources": ["rc-2026-08-18"] },
         { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["ac-2017-08-15", "wb-2017-10-18"] },
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] },
         { "month": "2006-09", "flooded": ["homes"], "sources": ["wb-2018-09-27"] }
       ]
     },
@@ -215,7 +215,7 @@
       "floods": [
         { "day": "2019-08-02", "where": "Kamayama", "flooded": ["cut-off"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
         { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["wb-2017-10-18"] },
-        { "from": "2015-09-15", "to": "2015-09-16", "where": "Malama", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Malama", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -334,6 +334,7 @@
       "lng": -13.2639,
       "lat": 8.4034,
       "position": "place",
+      "note": "The reports write Ogu Farm and Ogo Farm.",
       "ref": "n3063740657",
       "search": "n3063740657",
       "floods": [
@@ -418,11 +419,12 @@
       "lng": -13.2488,
       "lat": 8.485,
       "position": "place",
+      "note": "The report of July 2024 writes Gray Bush and Kolloh Town.",
       "ref": "n12752760053",
       "floods": [
         { "reported": "2024-07-08", "flooded": ["homes"], "sources": ["nd-2024-07-09"] },
         { "month": "2016-09", "where": "Grey Bush", "sources": ["wb-2022-07-20"] },
-        { "from": "2015-09-15", "to": "2015-09-16", "where": "Grey Bush", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Grey Bush", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -513,6 +515,7 @@
       "lng": -13.2367,
       "lat": 8.473,
       "position": "place",
+      "note": "The report writes Dworzak.",
       "ref": "w318738854",
       "floods": [
         { "day": "2014-07-13", "flooded": ["streets"], "sources": ["st-2014-07-15"] }
@@ -528,6 +531,7 @@
       "position": "place",
       "note": "OpenStreetMap has this place as Sumalia Town.",
       "ref": "n3121502524",
+      "search": "n3121502524",
       "floods": [
         { "reported": "2022-09-28", "sources": ["sl-2022-09-28"] }
       ]
@@ -561,7 +565,7 @@
         { "day": "2022-08-28", "sources": ["sl-2022-08-28-kroobay"] },
         { "day": "2022-08-14", "flooded": ["river"], "sources": ["st-2022-08-17", "sl-2022-08-17-mayor"] },
         { "day": "2019-08-02", "where": "Kroo Bay Spain", "flooded": ["homes"], "sources": ["st-2019-08-02", "rc-2020-02-18", "rc-2019-08-13"] },
-        { "day": "2017-08-26", "flooded": ["homes", "school", "hospital", "streets"], "sources": ["st-2017-08-26", "st-2017-08-27", "oc-2017-08-29"] },
+        { "day": "2017-08-26", "flooded": ["homes", "school", "health-centre", "streets"], "sources": ["st-2017-08-26", "st-2017-08-27", "oc-2017-08-29"] },
         { "month": "2016-09", "sources": ["wb-2022-07-20"] },
         { "day": "2015-09-16", "flooded": ["homes", "school"], "sources": ["rc-2015-09-19", "un-2015-10-06", "fl-2015-09-17", "oc-2015-09-17", "st-2015-09-17"] },
         { "month": "2013-08", "sources": ["wb-2018-09-27"] },
@@ -627,7 +631,7 @@
       "position": "road",
       "ref": "w5032947",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -697,7 +701,7 @@
       "ref": "n3341855660",
       "search": "magazine",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] },
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] },
         { "day": "2014-07-13", "where": "from Holy Trinity Church to Eastern Police", "where_kri": "frɔm Holy Trinity Chɔch to Eastern Police", "flooded": ["streets"], "sources": ["st-2014-07-15"] }
       ]
     },
@@ -711,7 +715,7 @@
       "position": "place",
       "ref": "n3212073781",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -734,7 +738,7 @@
       "district": "SL0402",
       "lng": -13.2197,
       "lat": 8.4834,
-      "position": "road",
+      "position": "place",
       "ref": "w512798095",
       "floods": [
         { "from": "2026-05-29", "to": "2026-06-12", "flooded": ["streets"], "sources": ["sl-2026-06-12"] }
@@ -791,7 +795,7 @@
       "position": "place",
       "ref": "w206445990",
       "floods": [
-        { "day": "2019-08-02", "where": "the quay", "where_kri": "di ki", "flooded": ["port"], "sources": ["st-2019-08-02", "fl-2019-08-03", "rc-2019-08-13", "rc-2020-02-18"] }
+        { "day": "2019-08-02", "flooded": ["port"], "sources": ["st-2019-08-02", "fl-2019-08-03", "rc-2019-08-13", "rc-2020-02-18"] }
       ]
     },
     {
@@ -809,7 +813,7 @@
         { "day": "2019-08-02", "where": "Culvert", "flooded": ["homes"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
         { "day": "2017-08-26", "where": "Culvert", "sources": ["wb-2017-10-18"] },
         { "day": "2017-08-14", "flooded": ["homes", "school", "river"], "sources": ["wb-2017-10-18", "st-2017-08-21", "sl-2021-08-14"] },
-        { "from": "2015-09-15", "to": "2015-09-16", "where": "Culvert", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "where": "Culvert", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -901,6 +905,7 @@
       "lng": -13.1825,
       "lat": 8.4518,
       "position": "place",
+      "note": "The report writes Kuntorloh.",
       "ref": "n12752602966",
       "floods": [
         { "month": "2019-08", "sources": ["wb-2022-07-20"] }
@@ -914,6 +919,7 @@
       "lng": -13.1834,
       "lat": 8.4608,
       "position": "road",
+      "note": "OpenStreetMap has no Lower Kuntolor. The mark is on the road that it calls Kuntolor Main Junction.",
       "ref": "w37085026",
       "floods": [
         { "day": "2024-10-24", "flooded": ["homes"], "sources": ["nd-2024-10-30"] }
@@ -970,7 +976,7 @@
       "position": "place",
       "ref": "n4353233318",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -997,7 +1003,7 @@
       "ref": "n3065143463",
       "search": "n3065143463",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17", "rc-2015-09-19"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "rc-2015-09-19"] }
       ]
     },
     {
@@ -1051,8 +1057,10 @@
       "lng": -13.0695,
       "lat": 8.3305,
       "position": "place",
+      "note": "The report of 17 August 2022 does not say that it is in Waterloo. That of 17 July 2024 does.",
       "ref": "n3379671846",
       "floods": [
+        { "day": "2024-07-17", "sources": ["sl-2024-07-19", "sl-2024-07-17"] },
         { "reported": "2022-08-17", "flooded": ["market", "shops"], "sources": ["sl-2022-08-17-tombo"] }
       ]
     },
@@ -1078,8 +1086,7 @@
       "position": "town",
       "ref": "n2132436578",
       "floods": [
-        { "day": "2026-06-23", "where": "the market", "where_kri": "di makit", "flooded": ["market"], "sources": ["sl-2026-06-24"] },
-        { "day": "2024-07-17", "where": "Tombo Park", "sources": ["sl-2024-07-19", "sl-2024-07-17"] },
+        { "day": "2026-06-23", "where": "Waterloo Market", "flooded": ["market"], "sources": ["sl-2026-06-24"] },
         { "month": "2019-08", "sources": ["wb-2022-07-20"] }
       ]
     },
@@ -1192,10 +1199,10 @@
       "id": "bumbuna",
       "name": "Bumbuna",
       "district": "SL0205",
-      "lng": -11.7441,
-      "lat": 9.0451,
+      "lng": -11.7466,
+      "lat": 9.0432,
       "position": "town",
-      "ref": "w43317204",
+      "ref": "n543568184",
       "floods": [
         { "reported": "2024-09-17", "where": "Norenda", "flooded": ["homes"], "sources": ["sl-2024-09-17"] }
       ]
@@ -1230,6 +1237,7 @@
     {
       "name": "Moyiba",
       "town": "Freetown",
+      "why": "Not found on a map. The reports of 2 August 2019 write Moiba.",
       "floods": [
         { "day": "2019-08-02", "flooded": ["homes"], "sources": ["rc-2019-08-13", "rc-2020-02-18"] },
         { "day": "2015-09-16", "sources": ["sl-2015-09-18", "st-2015-09-17", "oc-2015-09-17"] }
@@ -1254,7 +1262,7 @@
       "name": "Falcon Bridge",
       "town": "Freetown",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -1262,7 +1270,7 @@
       "town": "Freetown",
       "why": "It is about 10 km long, and the reports do not say where along it the water was.",
       "floods": [
-        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17", "oc-2015-09-17"] }
+        { "from": "2015-09-15", "to": "2015-09-16", "sources": ["st-2015-09-17"] }
       ]
     },
     {
@@ -1296,7 +1304,7 @@
     },
     {
       "name": "Coker Town, Kpetewoma Section",
-      "town": "Kenema",
+      "why": "Not found on a map. It is in Nongowa Chiefdom, Kenema District. The report does not name a town.",
       "floods": [
         { "month": "2019-06", "sources": ["wb-2022-07-20"] }
       ]

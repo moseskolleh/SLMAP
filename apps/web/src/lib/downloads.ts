@@ -160,7 +160,7 @@ function floodsCsv(): string {
     [
       ...["id", "place", "town", "district_pcode", "district", "lat", "lng", "position"],
       ...["position_note", "osm_id"],
-      ...["date_kind", "date_from", "date_to", "flooded", "parts_named"],
+      ...["date_kind", "earliest_day", "latest_day", "flooded", "parts_named"],
       ...["reported_by", "report_dates", "report_links", "read_first", "source", "licence"],
     ],
     places.flatMap((p) =>
@@ -266,13 +266,14 @@ export function downloads(): Download[] {
       href: "/downloads/reported-floods.csv",
       saveAs: "sierra-leone-reported-town-floods.csv",
       format: "CSV",
-      title: "Floods in towns that reports name",
+      title: "Floods reported in towns",
       about:
-        "A row to each flood at each place, with its day, what was flooded, who reported it and " +
-        "the link. What you make from it carries the same licence.",
+        "One row for each flood at each place: the day, or the days between which it was, what " +
+        "was flooded where the report says so, who reported it, and the link. What you make " +
+        "from it carries the same licence.",
       warning: floodFile().note,
       licence: ODBL,
-      credit: "© OpenStreetMap contributors",
+      credit: `© OpenStreetMap contributors, and for one position ${OCHA}`,
       body: floodsCsv(),
     },
   ];

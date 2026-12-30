@@ -18,9 +18,10 @@ import { ALL_FLOODS, mapLink } from "@/lib/url-state";
  * neither a map nor JavaScript.
  */
 export const metadata = pageMeta({
-  title: "Floods reported in the towns of Sierra Leone",
+  // All that many a chat shows of a link. Without the years it would read as today's news.
+  title: `Past floods in the towns of Sierra Leone, ${allYears()}`,
   description:
-    "Past floods in Freetown and other towns, place by place: the day, what was flooded, and a link to the news or aid report that says so. Many floods are missing.",
+    "Place by place, from news and aid reports: when it was, what was flooded where the report says so, and a link to the report. Many floods are missing. This is not a warning.",
   path: "/floods",
 });
 
@@ -29,6 +30,11 @@ const WHERE: Record<Position, string | null> = {
   road: tr("floodAlong", "en"),
   town: tr("floodInTown", "en"),
 };
+
+/** From the first flood on the map to the last. */
+function allYears(): string {
+  return years(floodFile().places.flatMap((p) => p.floods));
+}
 
 /** One place. Those that are on no map have no id to be linked by. */
 function Place({ name, id, children }: { name: string; id?: string; children: ReactNode }) {
@@ -65,11 +71,11 @@ export default function ReportedFloods() {
       <h1>Floods reported in towns</h1>
       <p className="lede">
         Places in towns that a news site, the disaster agency or an aid agency says were flooded,{" "}
-        {years(file.places.flatMap((p) => p.floods))}, with the day and a link to the report.
+        {allYears()}, with a link to the report, and with the day where the report gives it.
       </p>
       <p className="note">
-        Many floods are missing. A place that is not here may flood too. And a place with more
-        entries is not more at risk: more was written about it. This is not a warning and not a
+        Many floods are missing. A place that is not here may flood too. More entries do not mean
+        more risk: some places are written about more than others. This is not a warning and not a
         forecast.
       </p>
       <p>
@@ -81,8 +87,8 @@ export default function ReportedFloods() {
         <a href={withBase(table.href)} download={table.saveAs}>
           Take the list as a table
         </a>
-        , or read <Link href="/methods/reported-floods">how it was made</Link>. Satellites miss
-        nearly all of these floods, so{" "}
+        , or read <Link href="/methods/reported-floods">how it was made</Link>. The satellites that
+        we checked do not show floods in towns, so{" "}
         <Link href="/methods/water-seen">the maps of water leave towns blank</Link>.
       </p>
 

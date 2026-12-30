@@ -14,10 +14,26 @@ import pytest
 from places.geometry import Locator, distance_km
 
 FLOODED = [
-    "homes", "shops", "market", "school", "hospital", "church", "mosque", "offices", "port",
-    "streets", "river", "cut-off",
+    "homes", "shops", "market", "school", "hospital", "health-centre", "church", "mosque",
+    "offices", "port", "streets", "river", "cut-off",
 ]
 WHEN = ({"day"}, {"reported"}, {"month"}, {"from", "to"})
+
+#: Every key that is read. One that is misspelt would be passed over, and the site
+#: would say of the flood that no more is known.
+OF_A_PLACE = {
+    "id", "name", "town", "district", "lng", "lat", "position", "note", "ref", "search", "floods",
+}
+OF_ONE_ON_NO_MAP = {"name", "town", "why", "floods"}
+OF_A_FLOOD = {
+    "day", "reported", "month", "from", "to", "where", "where_kri", "flooded", "sources",
+}
+
+#: The studies and appeals that come months or years after a flood. News comes within days,
+#: so a longer gap is a mistyped year.
+LOOKING_BACK = {
+    "wb-2017-10-18", "wb-2018-09-27", "rc-2020-02-18", "sl-2021-08-14", "wb-2022-07-20",
+}
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +76,18 @@ def test_the_file_says_what_it_is(floods):
     assert floods["licence"] == "ODbL-1.0"
     assert "OpenStreetMap" in floods["attribution"]
     assert "may flood too" in floods["note"] and "warning" in floods["note"]
+    # Whoever has the file or the table has nothing else to go by.
+    assert "No person has checked it yet" in floods["note"]
     assert dt.date.fromisoformat(floods["checked"])
+
+
+def test_it_has_no_key_that_nobody_reads(floods, entries):
+    for p in floods["places"]:
+        assert set(p) <= OF_A_PLACE, (p["name"], set(p) - OF_A_PLACE)
+    for p in floods["not_on_map"]:
+        assert set(p) <= OF_ONE_ON_NO_MAP, (p["name"], set(p) - OF_ONE_ON_NO_MAP)
+    for name, f in entries:
+        assert set(f) <= OF_A_FLOOD, (name, set(f) - OF_A_FLOOD)
 
 
 def test_every_place_has_an_id_of_its_own(floods):
@@ -87,8 +114,11 @@ def test_every_place_is_in_the_district_it_is_listed_under(floods, root):
 
 def test_a_place_that_the_search_box_knows_too_is_the_same_place(floods, searched):
     """With the marks on, a search for one opens the other."""
+    objects = {p.get("osm") for p in searched.values()}
     for p in floods["places"]:
         same = searched.get(p.get("search", p["id"]))
+        # What OpenStreetMap has as one place is one here, whatever it is called.
+        assert same or p["ref"] not in objects, p["id"]
         if "search" in p:
             assert same, p["id"]
             assert p["id"] not in searched, p["id"]
@@ -110,6 +140,8 @@ def test_every_flood_has_one_date_that_can_be(floods, entries):
         # Nobody reports a flood before it happens.
         reports = [dt.date.fromisoformat(floods["sources"][s]["date"]) for s in f["sources"]]
         assert min(reports) >= (first or last), (name, f)
+        if not LOOKING_BACK & set(f["sources"]):
+            assert (min(reports) - last).days <= 60, (name, f)
         if "reported" in f:
             assert last in reports, (name, f)
 
@@ -145,7 +177,8 @@ def test_every_report_is_named_and_linked_and_used(floods, entries):
     assert len(set(urls)) == len(urls)
     for i, s in floods["sources"].items():
         assert set(s) == {"by", "date", "url"}, i  # no headline: many name the dead
-        assert s["url"].startswith("https://"), i
+        # An article, and not the front page of a newspaper.
+        assert re.fullmatch(r"https://[^/\s]+/\S{4,}", s["url"]), i
         assert dt.date.fromisoformat(s["date"]), i
     for name, f in entries:
         assert f["sources"] and len(set(f["sources"])) == len(f["sources"]), name
@@ -177,6 +210,19 @@ def test_the_methods_page_says_what_the_file_holds(floods, entries, root):
         assert f"**{p['name']}**" in page, p["name"]
     day = dt.date.fromisoformat(floods["checked"])
     assert f"{day.day} {day:%B %Y}" in page
+
+    def in_words(some):
+        return f"{', '.join(some[:-1])} and {some[-1]}"
+
+    # What it says that the list has nothing of.
+    years = {d.year for _, f in entries for d in first_and_last(f) if d}
+    empty = [str(y) for y in range(min(years), max(years)) if y not in years]
+    assert f"{in_words(empty)} have no entry" in page
+    units = json.loads((root / "data" / "sle-adm2.geojson").read_text(encoding="utf-8"))
+    there = {p["district"] for p in floods["places"]}
+    names = [u["properties"] for u in units["features"]]
+    none = sorted(u["name"] for u in names if u["pcode"] not in there)
+    assert f"have no place in the list:** {in_words(none)}." in page
 
 
 POSITIONS = {

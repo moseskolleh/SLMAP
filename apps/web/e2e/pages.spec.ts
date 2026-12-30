@@ -109,7 +109,7 @@ test("a file is saved under a name that says what it is", async ({ page }) => {
   for (const [link, name] of [
     ["Districts, as a table", "sierra-leone-districts.csv"],
     ["Chiefdoms before 2017, as a map", "sierra-leone-chiefdoms-before-2017.geojson"],
-    ["Floods in towns that reports name", "sierra-leone-reported-town-floods.csv"],
+    ["Floods reported in towns", "sierra-leone-reported-town-floods.csv"],
   ]) {
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: link }).click();

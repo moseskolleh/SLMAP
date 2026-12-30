@@ -100,8 +100,8 @@ export default function About() {
       <p>
         It is not a forecast, and it is not a flood model.{" "}
         <Water seen={isReady("water-seen")} rains={isReady("water-in-rains")} /> For towns there is a
-        list of <Link href="/floods">floods that news and aid reports name</Link>. They can be
-        switched on over the map. Many are missing there too.
+        list of <Link href="/floods">floods that news sites and aid agencies reported</Link>. They
+        can be switched on over the map. Many are missing there too.
         {isReady("terrain-susceptibility") && (
           <>
             {" "}

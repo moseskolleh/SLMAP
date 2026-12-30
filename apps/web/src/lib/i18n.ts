@@ -129,14 +129,15 @@ export const t = {
     en: "Not a warning. A place with no mark may flood too.",
     kri: "I nɔ to wɔnin. Flod ebul fɔ apin bak na ples we nɔ gɛt mak.",
   },
-  // A report may name a junction or two of it, so not "the reports do not say".
+  // It may be a road or a stream, and a report may name a junction or two of it, so
+  // neither "the whole road" nor "the reports do not say".
   floodAlong: {
-    en: "The mark is for the whole road. It does not show where along it the water was.",
-    kri: "Di mak na fɔ di ol rod. I nɔ de sho usai na di rod di wata bin de.",
+    en: "The mark stands for all of it. It does not show where along it the water was.",
+    kri: "Di mak na fɔ ɔl am. I nɔ de sho usai pan am di wata bin de.",
   },
   floodInTown: {
-    en: "The mark is in the middle of the town. It does not show where the water was.",
-    kri: "Di mak de midul di tɔŋ. I nɔ de sho usai di wata bin de.",
+    en: "The mark stands for the whole town. It does not show where in it the water was.",
+    kri: "Di mak na fɔ di ol tɔŋ. I nɔ de sho usai na di tɔŋ di wata bin de.",
   },
   floodThere: {
     en: "The mark shows the place, and not how far the water came.",
@@ -152,6 +153,7 @@ export const t = {
   flooded_market: { en: "a market", kri: "makit" },
   flooded_school: { en: "a school", kri: "skul" },
   flooded_hospital: { en: "a hospital", kri: "ɔspitul" },
+  flooded_health_centre: { en: "a health centre", kri: "ɛlt sɛnta" },
   flooded_church: { en: "a church", kri: "chɔch" },
   flooded_mosque: { en: "a mosque", kri: "mɔski" },
   flooded_offices: { en: "offices", kri: "ɔfis dɛn" },
@@ -165,9 +167,10 @@ export const t = {
   },
   floodedWhere: { en: "Named in the reports: {where}.", kri: "Di ripɔt dɛn kɔl: {where}." },
   reportedBy: { en: "Reported by", kri: "Na dɛn ripɔt am:" },
+  // Not "we found no other reports". Some were left out, and the methods page says why.
   otherFloods: {
-    en: "We found no other reports. There may have been more floods.",
-    kri: "Wi nɔ si ɔda ripɔt. Ɔda flod dɛn bin ebul fɔ de.",
+    en: "The list has no other floods for this place. There may have been more.",
+    kri: "Di list nɔ gɛt ɔda flod fɔ dis ples. Ɔda flod dɛn bin ebul fɔ de.",
   },
   /** Only where there are several. */
   longerList: {

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import sitemap from "@/app/sitemap";
 import Link from "@/components/Link";
 import { DATA_DIR } from "@/lib/server-data";
 import { ISSUES, KRIO_ISSUES, pageMeta, pagePath } from "@/lib/site";
@@ -40,6 +41,17 @@ describe("the path of a page", () => {
     // For another site there is <a>, which leaves the address as it is.
     expect(() => leadsTo("https://example.org/")).toThrow(/root-relative/);
   });
+});
+
+it("tells the search engines of every page", () => {
+  const app = path.join(__dirname, "..", "src", "app");
+  const pages = fs.readdirSync(app).filter((d) => fs.existsSync(path.join(app, d, "page.tsx")));
+  const told = sitemap().map(({ url }) => new URL(url).pathname.split("/").filter(Boolean).at(-1));
+  for (const page of pages) {
+    // One is for a frame on another site, and one for when there is no connection.
+    if (["embed", "offline"].includes(page)) expect(told).not.toContain(page);
+    else expect(told).toContain(page);
+  }
 });
 
 it("gives every page a picture, its own words and its own address", () => {

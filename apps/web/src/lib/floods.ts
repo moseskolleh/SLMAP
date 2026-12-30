@@ -16,6 +16,7 @@ const THINGS = {
   market: "flooded_market",
   school: "flooded_school",
   hospital: "flooded_hospital",
+  "health-centre": "flooded_health_centre",
   church: "flooded_church",
   mosque: "flooded_mosque",
   offices: "flooded_offices",
@@ -52,8 +53,8 @@ export interface Flood {
   sources: string[];
 }
 
-/** What a mark stands on: the place itself, somewhere along a road, or the
- *  middle of a town because the reports or our maps have no more. */
+/** What a mark stands on: the place itself, somewhere along a road or a stream, or
+ *  the middle of a town because the reports or our maps have no more. */
 export type Position = "place" | "road" | "town";
 
 export interface FloodPlace {
@@ -114,7 +115,8 @@ export function what(f: Flood, lang: Lang): string {
   return [
     ...(things.length ? [tr("floodedWhat", lang, { what: things.join(", ") })] : []),
     ...events,
-    ...(flooded.length ? [] : [tr("floodedNoMore", lang)]),
+    // Not before the name of a part either. "No details", and then one, reads wrong.
+    ...(flooded.length || where ? [] : [tr("floodedNoMore", lang)]),
     ...(where ? [tr("floodedWhere", lang, { where })] : []),
   ].join(" ");
 }
