@@ -10,7 +10,8 @@ abstract: >-
   have seen water, in how many rainy seasons radar saw the ground under water,
   which ground lies low beside a stream, and how green the land is against
   earlier years in Sierra Leone, derived from Digital Earth Africa, Copernicus
-  Sentinel-1 and FABDEM inputs. It is not a flood map.
+  Sentinel-1 and FABDEM inputs. It also lists the floods in towns that news and
+  aid reports name, since 2005. It is not a flood map.
 keywords:
   - Sierra Leone
   - flood

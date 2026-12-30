@@ -1,11 +1,13 @@
 name: Something is wrong
-description: A border, a name, a figure or a sentence on Salone Watch
+description: A border, a name, a figure or a sentence on Salone Watch, or a flood that is missing
 body:
   - type: textarea
     id: what
     attributes:
       label: What is wrong, and what should it be?
-      description: In English or in Krio, as you like.
+      description: >-
+        In English or in Krio, as you like. For a flood: the place, the day, and what was under
+        water. Everyone can read this, so please leave out the names of people.
     validations:
       required: true
   - type: input
@@ -17,4 +19,6 @@ body:
     id: how
     attributes:
       label: How do you know?
-      description: You live there, you have a document, there is an official list. With that it can be corrected at the source as well.
+      description: >-
+        You live there, you have a document, there is an official list, or a newspaper wrote about
+        it. With that, and with the link, it can be corrected at the source as well.
