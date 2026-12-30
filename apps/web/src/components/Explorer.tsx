@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import AdminSwitcher from "./AdminSwitcher";
 import BackgroundSwitcher from "./BackgroundSwitcher";
@@ -110,7 +111,7 @@ export default function Explorer({
   const all = useMemo(() => [...core, ...villages], [core, villages]);
   const placeById = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
   const floodById = useMemo(() => new Map(floods.places.map((p) => [p.id, p])), [floods]);
-  const search = useMemo(() => createSearch(units, all), [units, all]);
+  const search = useMemo(() => createSearch(units, all, floods.places), [units, all, floods]);
 
   const unit = (view.unit && unitByCode.get(view.unit)) || null;
   const place = (view.place && placeById.get(view.place)) || null;
@@ -307,26 +308,34 @@ export default function Explorer({
     [change, look],
   );
 
-  /** The same for a mark that the reader tapped, which they are looking at. When
-   *  the tap was on several of them, go closer. */
+  /** The same for a mark that the reader tapped, which they are looking at. When it
+   *  stands for several places, go closer, and away from what the card was about. */
   const tapFloods = useCallback(
     (found: FloodPlace[]) => {
       if (found.length > 1 && position.current.zoom < APART) {
-        movedOn.current = true;
+        change({ floods: ALL_FLOODS, unit: null, place: null });
         setPositioned(true);
-        look({ bounds: around(found), besideCard: true, zoom: [OWN_MARKS, CLOSE.place] });
-        return;
-      }
-      const [p] = found;
-      change({ floods: p.id, unit: null, place: null });
-      look({ mark: [p.lng, p.lat] });
+        look({ bounds: around(found), zoom: [OWN_MARKS, CLOSE.place] });
+      } else change({ floods: found[0].id, unit: null, place: null });
     },
     [change, look],
+  );
+
+  /** Put the marks on the map, or take them off. A map that still has the whole
+   *  country on it makes room for the legend, which is larger with them. */
+  const showFloods = useCallback(
+    (on: boolean) => {
+      const { unit, place } = position.current;
+      change({ floods: on ? ALL_FLOODS : null });
+      if (on && !positioned && !unit && !place) look({ bounds: COUNTRY });
+    },
+    [change, look, positioned],
   );
 
   const pick = useCallback(
     (hit: Hit) => {
       if (hit.type === "unit") return goToUnit(hit.unit.pcode);
+      if (hit.type === "flood") return goToFlood(hit.flood);
       const { id } = hit.place;
       // With the marks on the map, a place that has one opens its reports.
       const marked = floods.places.find((p) => p.id === id || p.search === id);
@@ -390,18 +399,33 @@ export default function Explorer({
     [change, look],
   );
 
-  // The reports are in a card that is far from the panel's list of places, for
-  // whoever goes through the page from one control to the next. So the panel has a
-  // way to it, and closing it leads back. To the switch, and not to the list, which
-  // a telephone may open when it is given the focus. A frame has no panel, but it
-  // has the map.
-  const reports = useRef<HTMLHeadingElement>(null);
+  // The card is far from the panels, for whoever goes through the page from one
+  // control to the next. So the panel of the floods has a way to it, and closing it
+  // leads back. To the switch, and not to the list, which a telephone may open when it
+  // is given the focus. A frame has no panel, but it has the map.
+  //
+  // And a button that goes away when it is pressed takes the focus with it, unless
+  // that is put on what came in its place.
+  const heading = useRef<HTMLHeadingElement>(null);
   const floodSwitch = useRef<HTMLInputElement>(null);
-  const closeFlood = useCallback(() => {
+  const focusOn = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
+  const theMap = () => document.querySelector<HTMLElement>(".map canvas");
+  const closeFlood = () => {
     change({ floods: noFlood() });
-    const back = floodSwitch.current ?? document.querySelector<HTMLElement>(".map canvas");
-    back?.focus({ preventScroll: true });
-  }, [change, noFlood]);
+    focusOn(floodSwitch.current ?? theMap());
+  };
+  const closeCard = () => {
+    change({ unit: null, place: null });
+    focusOn(theMap());
+  };
+  const toDistrict = (pcode: string) => {
+    flushSync(() => goToUnit(pcode));
+    focusOn(heading.current);
+  };
+  const floodsFromLegend = () => {
+    showFloods(true);
+    focusOn(floodSwitch.current);
+  };
 
   const { lang } = view;
   // A link followed inside a frame would put a whole page into it.
@@ -471,8 +495,9 @@ export default function Explorer({
           district={place ? unitByCode.get(place.district) : undefined}
           lang={lang}
           newTab={newTab}
-          onDistrict={goToUnit}
-          onClose={() => change({ unit: null, place: null })}
+          heading={heading}
+          onDistrict={toDistrict}
+          onClose={closeCard}
         />
         {flood && (
           <FloodCard
@@ -482,8 +507,8 @@ export default function Explorer({
             district={unitByCode.get(flood.district)}
             lang={lang}
             newTab={newTab}
-            heading={reports}
-            onDistrict={goToUnit}
+            heading={heading}
+            onDistrict={toDistrict}
             onClose={closeFlood}
           />
         )}
@@ -529,7 +554,7 @@ export default function Explorer({
         lang={lang}
         onPictures={view.background !== "map"}
         framed={embed}
-        onShowFloods={() => change({ floods: ALL_FLOODS })}
+        onShowFloods={floodsFromLegend}
       />
     </main>
   );
@@ -600,9 +625,9 @@ export default function Explorer({
               on={view.floods !== null}
               open={flood}
               control={floodSwitch}
-              onSwitch={(on) => change({ floods: on ? ALL_FLOODS : null })}
+              onSwitch={showFloods}
               onChoose={goToFlood}
-              onRead={() => reports.current?.focus()}
+              onRead={() => heading.current?.focus()}
             />
             <BackgroundSwitcher lang={lang} active={view.background} onSelect={lay} />
             <AdminSwitcher

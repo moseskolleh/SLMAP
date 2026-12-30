@@ -16,6 +16,8 @@
  * visual unit — so the number cannot be screenshotted away from its caveats
  * (ROADMAP 5.5).
  */
+import type { RefObject } from "react";
+
 import Link from "./Link";
 
 import { levelBlocked } from "@/lib/manifest";
@@ -24,11 +26,23 @@ import { tr, type Lang } from "@/lib/i18n";
 import type { Place } from "@/lib/places";
 import type { Unit } from "@/lib/units";
 
-function AboutUnit({ unit, lang, newTab }: { unit: Unit; lang: Lang; newTab?: "_blank" }) {
+function AboutUnit({
+  unit,
+  lang,
+  newTab,
+  heading,
+}: {
+  unit: Unit;
+  lang: Lang;
+  newTab?: "_blank";
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
   const manifest = useManifest();
   return (
     <>
-      <h2>{unit.name}</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        {unit.name}
+      </h2>
       <p className="unit-level">
         {tr(unit.level, lang)}
         {/* The p-code is what a journalist needs in order to join this to an
@@ -86,6 +100,7 @@ export default function Readout({
   district,
   lang,
   newTab,
+  heading,
   onDistrict,
   onClose,
 }: {
@@ -96,6 +111,8 @@ export default function Readout({
   lang: Lang;
   /** Where links go, when not here. */
   newTab?: "_blank";
+  /** Of an area, which the card of a place leads to. */
+  heading: RefObject<HTMLHeadingElement | null>;
   onDistrict: (pcode: string) => void;
   onClose: () => void;
 }) {
@@ -117,7 +134,7 @@ export default function Readout({
               ×
             </button>
             {unit ? (
-              <AboutUnit unit={unit} lang={lang} newTab={newTab} />
+              <AboutUnit unit={unit} lang={lang} newTab={newTab} heading={heading} />
             ) : (
               place && (
                 <AboutPlace place={place} district={district} lang={lang} onDistrict={onDistrict} />

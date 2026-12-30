@@ -70,10 +70,12 @@ export const DEFAULT_VIEW: ViewState = {
 /** The country, as the map frames it when a link says nothing else. */
 export const COUNTRY: Bounds = bundledManifest.basemap.bounds;
 
-/** How far past the border the map can be dragged, in degrees. */
+/** How far past the border the map can be dragged, in degrees. Further over the sea:
+ *  that is where the legend is, and in a small frame the country is beside it. */
 const MARGIN = 1.5;
+const SEA_MARGIN = 3;
 export const PAN_BOUNDS: Bounds = [
-  COUNTRY[0] - MARGIN,
+  COUNTRY[0] - SEA_MARGIN,
   COUNTRY[1] - MARGIN,
   COUNTRY[2] + MARGIN,
   COUNTRY[3] + MARGIN,

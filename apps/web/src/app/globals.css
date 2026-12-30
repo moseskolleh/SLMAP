@@ -292,6 +292,9 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   position: absolute; inset: 24px 24px 36px;
   background: center / contain no-repeat;
 }
+@container (min-width: 481px) {
+  .map-wrap:has(.legend) .sketch { inset: 24px 56px 36px 272px; }
+}
 /* MapLibre's stylesheet gives its container `position: relative`. It arrives
    with the map's own chunk, after this file, so at equal specificity it won:
    the map collapsed to 0px tall and a production build drew nothing at all.
@@ -529,6 +532,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .unit-empty { color: var(--muted); background: var(--panel); }
 /* The reports of one place can be many. Its name and the way to close it stay
    where they are while they scroll. */
+.report-all { display: flex; flex-direction: column; min-height: 0; }
 .report-head { flex: none; position: relative; padding: 11px 15px 8px; border-bottom: 1px solid var(--line); }
 .report-head .unit-level { margin: 0; }
 .report .unit-body { padding-top: 9px; }
@@ -583,6 +587,7 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
   }
   /* A legend with a note is a line taller. That comes off the sheet too. */
   .map-wrap:has(.legend-note) { flex-grow: 150; }
+  .map-wrap:has(.legend) .sketch { inset: 24px 24px 36px; }
   .map-wrap:has(.legend) .map-top { position: absolute; inset: 8px auto 12px 8px; }
   /* As tall as its column of buttons, or the last of them is cut off. */
   .map-wrap:has(.legend) .map { position: relative; inset: auto; flex: 1 0 200px; min-height: 0; }
@@ -628,6 +633,12 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
    the layer are a scroll away from what the marks mean. */
 @media (max-width: 860px) and (orientation: portrait), (max-width: 560px), (max-height: 500px) {
   .map-wrap:has(.report) .legend { max-height: 92px; }
+}
+/* And in a window that is lower still, all of the card scrolls, or its name would
+   leave no room for anything under it. */
+@media (max-height: 400px), (max-height: 480px) and (max-width: 560px) {
+  .report-all { display: block; overflow-y: auto; }
+  .report-all .unit-body { overflow-y: visible; }
 }
 
 /* Touch targets. 24px is the WCAG 2.2 minimum; these are the controls a

@@ -39,6 +39,8 @@ const properties = (body: string) =>
 
 const PAIRS: [card: string, scroller: string][] = [
   [".unit-readout", ".unit-body"],
+  // In a low window all of the card scrolls: the head with the body.
+  [".unit-readout", ".report-all"],
   [".search-results", ".search-results ul"],
   [".legend", ".legend-body"],
   [".map .maplibregl-ctrl.maplibregl-ctrl-attrib", ".map .maplibregl-ctrl-bottom-right"],

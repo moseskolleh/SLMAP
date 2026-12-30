@@ -110,6 +110,37 @@ export async function middle(page: Page, theme: "light" | "dark" = "light"): Pro
   return { [water]: "sea", [homes]: "houses", [land]: "no background" }[colour] ?? colour;
 }
 
+/** All that lies on the map. */
+const OVER = ".unit-readout, .notices, .legend, .pin, .maplibregl-control-container";
+
+/** Where on the map a colour is, in pixels from its top left corner, also under what
+ *  lies on the map. Letters are thin, and most of their colour is a little off. */
+export async function spots(
+  page: Page,
+  colour: string,
+  { letters = false } = {},
+): Promise<[x: number, y: number][]> {
+  const picture = await page.locator(".map").screenshot({
+    scale: "css",
+    style: `${OVER} { visibility: hidden !important; }`,
+  });
+  return page.evaluate(
+    async ([data, colour, off]) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const { width, height } = image;
+      const canvas = new OffscreenCanvas(width, height).getContext("2d")!;
+      canvas.drawImage(image, 0, 0);
+      const { data: rgba } = canvas.getImageData(0, 0, width, height);
+      const rgb = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+      return Array.from({ length: width * height }, (_, i) => i)
+        .filter((i) => rgb.every((c, at) => Math.abs(rgba[i * 4 + at] - c) < off))
+        .map((i): [number, number] => [i % width, Math.floor(i / width)]);
+    },
+    [picture.toString("base64"), colour, letters ? 80 : 12] as const,
+  );
+}
+
 /** The one colour that the satellite pictures have in the tests. */
 export const PICTURE = "#336622";
 const TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGMwTlOCIwbiOAAxMwux9EKazQAAAABJRU5ErkJggg==", "base64");

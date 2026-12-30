@@ -17,6 +17,12 @@ export interface Mark {
   /** How far below its point it is drawn, in pixels. Where a town has its name the
    *  mark is over it, or the one would hide the other. */
   down: number;
+  /** The town whose name is to be under it. The background map does not name every
+   *  town, and a name that it has gives way to the mark. */
+  town?: string;
+  /** The background map has that name elsewhere, and will show both of them once
+   *  they are apart. */
+  apart?: boolean;
   places: FloodPlace[];
 }
 
@@ -30,6 +36,8 @@ export const OWN_MARKS = 10;
 /** From this one, a tap on several marks means the nearest. Before it, the map
  *  goes closer, until they are apart. */
 export const APART = 14;
+/** And from this one, a mark is free of the name that its town has elsewhere. */
+export const FREE_OF_THE_NAME = 11;
 /** How close the map goes to a place that was chosen: less where we only know the
  *  road or the town. */
 export const CLOSE = { place: 14.5, road: 14, town: 13 } as const;
@@ -47,13 +55,19 @@ const FREETOWN: Position = [-13.2681, 8.4792];
 
 /** What is this close to a town goes with it. */
 const ONE_TOWN_KM = 12;
+/** And further than this from its name, a mark is somewhere else in the town. */
+const ON_THE_NAME_KM = 1;
 
-export const ownMarks = (places: FloodPlace[]): Mark[] =>
-  places.map((p) => ({
-    at: [p.lng, p.lat],
-    down: p.position === "town" ? OVER : 0,
-    places: [p],
-  }));
+export function ownMarks(places: FloodPlace[], towns: Place[]): Mark[] {
+  return places.map((p) => {
+    const at: Position = [p.lng, p.lat];
+    if (p.position !== "town") return { at, down: 0, places: [p] };
+    const town = towns.find((t) => t.name === p.name);
+    // Kailahun's is at the market, 2 km from its name.
+    const apart = town && distanceKm(at, [town.lng, town.lat]) > ON_THE_NAME_KM;
+    return { at, down: OVER, town: p.name, ...(apart && { apart }), places: [p] };
+  });
+}
 
 /**
  * One mark to a town, for as long as the map shows much of the country. Freetown's

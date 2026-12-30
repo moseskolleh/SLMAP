@@ -7,13 +7,15 @@
  */
 import { describe, expect, it } from "vitest";
 import { createSearch, editDistance, nearestTown, normalise, type Hit } from "@/lib/search";
-import { freetownPlaces, osmPlaces, unitIndex } from "@/lib/server-data";
+import { floodList, freetownPlaces, isCore, osmPlaces, unitIndex } from "@/lib/server-data";
 
 const units = unitIndex();
 const places = [...freetownPlaces(), ...osmPlaces()];
-const search = createSearch(units, places);
+const { places: floods } = floodList();
+const search = createSearch(units, places, floods);
 
-const label = (h: Hit) => (h.type === "unit" ? h.unit.pcode : h.place.id);
+const label = (h: Hit) =>
+  h.type === "unit" ? h.unit.pcode : h.type === "flood" ? `floods=${h.flood.id}` : h.place.id;
 const found = (q: string, limit?: number) => search(q, limit).hits.map(label);
 const first = (q: string) => found(q)[0];
 
@@ -83,6 +85,33 @@ describe("what a reader types and what they get", () => {
 
   it("finds a neighbourhood by the city people say it is in", () => {
     expect(first("kroo bay freetown")).toBe("kroo-bay");
+  });
+});
+
+describe("the places of the reported floods", () => {
+  // The villages come later, and one of these is in their list.
+  const early = createSearch(units, places.filter(isCore), floods);
+
+  it.each(floods.map((f) => [f.name, f] as const))("%s is found by its name", (name, f) => {
+    for (const find of [search, early]) {
+      const [hit] = find(name).hits;
+      expect([`floods=${f.id}`, f.id, f.search]).toContain(label(hit));
+    }
+  });
+
+  it("are not there twice when the lists have them under the same name", () => {
+    expect(found("Kroo Bay")).toEqual(["kroo-bay"]);
+    expect(found("Rogbere Junction")).toContain("floods=rogbere");
+  });
+
+  it.each([
+    ["race course", "floods=culvert"],
+    ["dundas street", "floods=pademba-road"],
+    ["gbereh junction", "floods=rogbere"],
+    ["tombo park waterloo", "floods=waterloo-tombo-park"],
+    ["docoti", "floods=docoty"],
+  ])("%s finds %s", (q, id) => {
+    expect(first(q)).toBe(id);
   });
 });
 

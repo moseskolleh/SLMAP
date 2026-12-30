@@ -26,7 +26,7 @@ const towns = [...core.freetown, ...core.osm].filter((p) => p.kind === "city" ||
 const ids = (some: FloodPlace[]) => some.map((p) => p.id).sort();
 
 describe("a mark for each place", () => {
-  const marks = ownMarks(places);
+  const marks = ownMarks(places, towns);
 
   it("is on the point that the list has", () => {
     expect(marks.map((m) => m.places.map((p) => p.id))).toEqual(places.map((p) => [p.id]));
@@ -39,6 +39,16 @@ describe("a mark for each place", () => {
       else expect(down, p.id).toBe(0);
     }
   });
+
+  it("has the name of a town with it, and knows when the map has that elsewhere", () => {
+    for (const { town, places: [p] } of marks) {
+      expect(town, p.id).toBe(p.position === "town" ? p.name : undefined);
+    }
+    const apart = marks.filter((m) => m.apart).map((m) => m.town);
+    // At its market, 2 km from the name. The mark of Bumbuna is on the name.
+    expect(apart).toContain("Kailahun");
+    expect(apart).not.toContain("Bumbuna");
+  });
 });
 
 describe("a mark for each town, seen from afar", () => {
@@ -50,23 +60,11 @@ describe("a mark for each town, seen from afar", () => {
   });
 
   it("is there for each town with a place in the list, by its name", () => {
-    expect(marks.map((m) => m.town).sort()).toEqual([
-      "Blama",
-      "Bo",
-      "Bumbuna",
-      "Daru",
-      "Freetown",
-      "Kabala",
-      "Kailahun",
-      "Koidu",
-      "Makeni",
-      // It has two names in the list, and room for one on the map.
-      "Rogbere Junction",
-      "Sulima",
-      "Taiama",
-      "Tombo",
-      "Waterloo",
-    ]);
+    const names = marks.map((m) => m.town);
+    expect(new Set(names).size).toBe(names.length);
+    for (const p of places) if (p.town) expect(names, p.id).toContain(p.town);
+    // It has two names in the list, and room for one on the map.
+    expect(names).toContain("Rogbere Junction");
   });
 
   it("does not lie on the next town's", () => {
