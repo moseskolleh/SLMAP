@@ -53,8 +53,10 @@ function listItem(lines: string[], i: number, marker: RegExp): [string, number] 
 export function renderMarkdown(md: string, follow: Follow = (href) => href): string {
   const inline = inlineWith(follow);
   const out: string[] = [];
-  /** The heading we are under, which is what a table here is about. */
+  /** The heading we are under, which is what a table here is about, and how many
+   *  tables each has had. */
   let topic = "";
+  const tables = new Map<string, number>();
   const lines = md.split("\n");
   let i = 0;
 
@@ -71,11 +73,15 @@ export function renderMarkdown(md: string, follow: Follow = (href) => href): str
         i++;
       }
       // On a phone it is wider than the page, so it scrolls by itself. That
-      // makes it a stop for the keyboard, and a stop needs a name.
+      // makes it a stop for the keyboard, and a stop needs a name of its own.
+      const nth = (tables.get(topic) ?? 0) + 1;
+      tables.set(topic, nth);
+      const name = `Table${nth > 1 ? ` ${nth}` : ""}: ${topic}`;
       out.push(
-        `<div class="table-scroll" role="region" tabindex="0" aria-label="${esc(`Table: ${topic}`)}">` +
+        `<div class="table-scroll" role="region" tabindex="0" aria-label="${esc(name)}">` +
           "<table><thead><tr>" +
-          head.map((h) => `<th>${inline(h)}</th>`).join("") +
+          // The corner over the names of the rows is empty, and heads nothing.
+          head.map((h) => (h ? `<th>${inline(h)}</th>` : "<td></td>")).join("") +
           "</tr></thead><tbody>" +
           rows
             .map((r) => "<tr>" + r.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>")
