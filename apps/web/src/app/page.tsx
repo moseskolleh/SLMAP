@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import Explorer from "@/components/Explorer";
-import { corePlaces, unitIndex } from "@/lib/server-data";
+import { corePlaces, floodList, unitIndex } from "@/lib/server-data";
 
 /** Every view of the map is this page with something after the "?". */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -12,10 +12,11 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
  * GitHub Pages export ship this page as a plain index.html, and on a server it
  * means the shell comes from a cache instead of a render per visit.
  *
- * What it does carry is the names, bounds and p-codes of the areas, and the
- * towns, so that search, the district list and a shared link work before
- * anything else has been downloaded, and without a network at all.
+ * What it does carry is the names, bounds and p-codes of the areas, the towns,
+ * and the floods that reports name, so that search, the district list and a
+ * shared link work before anything else has been downloaded, and without a
+ * network at all.
  */
 export default function Home() {
-  return <Explorer units={unitIndex()} places={corePlaces()} />;
+  return <Explorer units={unitIndex()} places={corePlaces()} floods={floodList()} />;
 }

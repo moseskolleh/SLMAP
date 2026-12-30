@@ -104,6 +104,82 @@ export const t = {
     kri: "Sɔm pan di satɛlayt pikchɔ nɔ ebul fɔ kam.",
   },
 
+  // --- floods in towns that reports name (ROADMAP 3.7) ---------------------
+  reportedFloods: { en: "Reported floods", kri: "Flod dɛn we dɛn ripɔt" },
+  showFloods: {
+    en: "Show floods reported in towns",
+    kri: "Sho di flod dɛn we dɛn ripɔt na tɔŋ",
+  },
+  floodsBlurb: {
+    en: "Past floods, {years}, from news and aid reports. Many are missing. This is not a warning.",
+    kri: "Flod dɛn we dɔn pas, {years}, frɔm nyuz ɛn ɛd ripɔt dɛn. Bɔku nɔ de ya. Dis nɔ to wɔnin.",
+  },
+  goToFlood: { en: "Go to a reported place", kri: "Go na wan ples we dɛn ripɔt" },
+  chooseFlood: { en: "Choose a place", kri: "Pik wan ples" },
+  floodsFreetown: { en: "Freetown", kri: "Fritɔŋ" },
+  floodsWesternArea: { en: "The rest of the Western Area", kri: "Di ɔda say dɛn na Western Area" },
+  floodsElsewhere: { en: "Other towns", kri: "Ɔda tɔŋ dɛn" },
+  readFloods: { en: "Read the reports: {name}", kri: "Rid di ripɔt dɛn: {name}" },
+  allFloods: { en: "See the list, with sources", kri: "Si di list, wit usai i kɔmɔt" },
+  floodMark: { en: "Flood reported, {years}", kri: "Dɛn ripɔt flod, {years}" },
+  floodNear: { en: "Somewhere near", kri: "Sɔmsay nia ya" },
+  /** The one sentence that must not be missed. "Ebul fɔ" is "can"; "kin" would
+   *  say that it happens often. */
+  floodsNote: {
+    en: "Not a warning. A place with no mark may flood too.",
+    kri: "I nɔ to wɔnin. Flod ebul fɔ apin bak na ples we nɔ gɛt mak.",
+  },
+  // A report may name a junction or two of it, so not "the reports do not say".
+  floodAlong: {
+    en: "The mark is for the whole road. It does not show where along it the water was.",
+    kri: "Di mak na fɔ di ol rod. I nɔ de sho usai na di rod di wata bin de.",
+  },
+  floodInTown: {
+    en: "The mark is in the middle of the town. It does not show where the water was.",
+    kri: "Di mak de midul di tɔŋ. I nɔ de sho usai di wata bin de.",
+  },
+  floodThere: {
+    en: "The mark shows the place, and not how far the water came.",
+    kri: "Di mak de sho di ples, i nɔ de sho aw fa di wata rich.",
+  },
+  floodReportedOn: { en: "Reported on {day}, day not given", kri: "Dɛn ripɔt am {day}, dɛn nɔ tɔk di de" },
+  floodEitherDay: { en: "{from} or {to}", kri: "{from} ɔ {to}" },
+  floodBetween: { en: "Between {from} and {to}", kri: "Bitwin {from} ɛn {to}" },
+  floodedWhat: { en: "Flooded: {what}.", kri: "Wata bin de na: {what}." },
+  // They follow that colon, or a comma.
+  flooded_homes: { en: "homes", kri: "os dɛn" },
+  flooded_shops: { en: "shops or businesses", kri: "shɔp ɔ biznɛs dɛn" },
+  flooded_market: { en: "a market", kri: "makit" },
+  flooded_school: { en: "a school", kri: "skul" },
+  flooded_hospital: { en: "a hospital", kri: "ɔspitul" },
+  flooded_church: { en: "a church", kri: "chɔch" },
+  flooded_mosque: { en: "a mosque", kri: "mɔski" },
+  flooded_offices: { en: "offices", kri: "ɔfis dɛn" },
+  flooded_port: { en: "the port", kri: "di pɔt" },
+  flooded_streets: { en: "streets", kri: "strit dɛn" },
+  flooded_river: { en: "The river came over its banks.", kri: "Di riva bin ful ɛn pas in bank." },
+  flooded_cut_off: { en: "People were cut off by the water.", kri: "Di wata bin lɔk pipul dɛn rod." },
+  floodedNoMore: {
+    en: "No details of what was flooded.",
+    kri: "Dɛn nɔ tɔk wetin di wata bin kɔba.",
+  },
+  floodedWhere: { en: "Named in the reports: {where}.", kri: "Di ripɔt dɛn kɔl: {where}." },
+  reportedBy: { en: "Reported by", kri: "Na dɛn ripɔt am:" },
+  otherFloods: {
+    en: "We found no other reports. There may have been more floods.",
+    kri: "Wi nɔ si ɔda ripɔt. Ɔda flod dɛn bin ebul fɔ de.",
+  },
+  /** Only where there are several. */
+  longerList: {
+    en: "A longer list does not mean that a place floods more often. Some places are in the news more.",
+    kri: "If di list lɔng, dat nɔ min se di ples de flod mɔ. Sɔm ples dɛn de na nyuz mɔ.",
+  },
+  floodInList: { en: "{name} in the list", kri: "{name} na di list" },
+  floodCard: {
+    en: "{name}: the reports are in the card on the map.",
+    kri: "{name}: di ripɔt dɛn de na di kad na di map.",
+  },
+
   // --- administrative boundaries (ROADMAP 2.4) ---------------------------
   boundaries: { en: "Boundaries", kri: "Di badas dɛn" },
   boundariesOff: { en: "None", kri: "Nɔn" },
@@ -235,4 +311,9 @@ export function periodName(period: string, lang: Lang): string {
   if (!second) return year;
   if (second.length === 4) return `${year}–${second}`;
   return `${tr("months", lang).split(" ")[Number(second) - 1]} ${year}`;
+}
+
+/** "2025-07-31" as "31 July 2025". */
+export function dayName(day: string, lang: Lang): string {
+  return `${Number(day.slice(8))} ${periodName(day.slice(0, 7), lang)}`;
 }

@@ -10,8 +10,16 @@ import path from "node:path";
 
 import { csv } from "./csv";
 import { districts, thousands } from "./districts";
+import type { Flood } from "./floods";
 import { bundledManifest, levelBlocker } from "./manifest";
-import { DATA_DIR, freetownPlaces, osmPlaces, placeFile, type UnitFeature } from "./server-data";
+import {
+  DATA_DIR,
+  floodFile,
+  freetownPlaces,
+  osmPlaces,
+  placeFile,
+  type UnitFeature,
+} from "./server-data";
 import type { AdminLevelId } from "./url-state";
 
 export const CC_BY_IGO = {
@@ -83,8 +91,6 @@ function osmCsv(): string {
   return csv(
     [...PLACE_COLUMNS, "osm_id", "source", "licence"],
     osmPlaces().map((p, i) => {
-      // "n3072025742" is node/3072025742: openstreetmap.org has a page for it.
-      const id = file.places[i][ref] as string;
       return [
         p.name,
         (p.also ?? []).join("; "),
@@ -93,7 +99,7 @@ function osmCsv(): string {
         names.get(p.district) ?? "",
         p.lat,
         p.lng,
-        `${id[0] === "n" ? "node" : "way"}/${id.slice(1)}`,
+        osmId(file.places[i][ref] as string),
         file.attribution,
         file.licence,
       ];
@@ -118,6 +124,75 @@ function freetownCsv(): string {
       file.places[i][from] as string,
       file.licence,
     ]),
+  );
+}
+
+/** "n3072025742" is node/3072025742: openstreetmap.org has a page for it. */
+const osmId = (ref: string) => `${ref[0] === "n" ? "node" : "way"}/${ref.slice(1)}`;
+
+/** The first and the last day on which a flood can have been. A report that
+ *  does not say when leaves the first one open: it may have been any day before. */
+function span(f: Flood): [kind: string, from: string, to: string] {
+  if (f.day) return ["day", f.day, f.day];
+  if (f.reported) return ["reported", "", f.reported];
+  if (f.month) {
+    const [y, m] = f.month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return ["month", `${f.month}-01`, `${f.month}-${last}`];
+  }
+  return ["between", f.from!, f.to!];
+}
+
+/** A row to a flood, with the places that are on no map as well. What a reader
+ *  must know is in every row, since rows are what gets copied. */
+function floodsCsv(): string {
+  const names = districtNames();
+  const file = floodFile();
+  const places = [
+    ...file.places,
+    ...file.not_on_map.map(({ why, ...p }) => ({
+      ...p,
+      position: "none",
+      note: why ?? "Not found on a map.",
+    })),
+  ];
+  return csv(
+    [
+      ...["id", "place", "town", "district_pcode", "district", "lat", "lng", "position"],
+      ...["position_note", "osm_id"],
+      ...["date_kind", "date_from", "date_to", "flooded", "parts_named"],
+      ...["reported_by", "report_dates", "report_links", "read_first", "source", "licence"],
+    ],
+    places.flatMap((p) =>
+      p.floods.map((f) => {
+        const reports = f.sources.map((id) => file.sources[id]);
+        const { id = "", district = "", lat = "", lng = "", ref = "" } = p as Partial<
+          (typeof file.places)[number]
+        >;
+        const ocha = ref.startsWith("SL");
+        return [
+          id,
+          p.name,
+          p.town ?? "",
+          district,
+          names.get(district) ?? "",
+          lat,
+          lng,
+          p.position,
+          p.note ?? "",
+          ref && !ocha ? osmId(ref) : "",
+          ...span(f),
+          (f.flooded ?? []).join("; "),
+          f.where ?? "",
+          reports.map((r) => r.by).join("; "),
+          reports.map((r) => r.date).join("; "),
+          reports.map((r) => r.url).join(" "),
+          file.note,
+          ref ? (ocha ? OCHA : file.attribution) : "",
+          file.licence,
+        ];
+      }),
+    ),
   );
 }
 
@@ -186,6 +261,19 @@ export function downloads(): Download[] {
       about: `${freetownPlaces().length} of them, with their position. Each row names its source.`,
       ...ocha,
       body: freetownCsv(),
+    },
+    {
+      href: "/downloads/reported-floods.csv",
+      saveAs: "sierra-leone-reported-town-floods.csv",
+      format: "CSV",
+      title: "Floods in towns that reports name",
+      about:
+        "A row to each flood at each place, with its day, what was flooded, who reported it and " +
+        "the link. What you make from it carries the same licence.",
+      warning: floodFile().note,
+      licence: ODBL,
+      credit: "© OpenStreetMap contributors",
+      body: floodsCsv(),
     },
   ];
   return made;

@@ -10,17 +10,19 @@ import { describe, expect, it } from "vitest";
 import { GET, generateStaticParams } from "@/app/downloads/[file]/route";
 import { CITATION } from "@/lib/citation";
 import { downloads, size } from "@/lib/downloads";
-import { DATA_DIR } from "@/lib/server-data";
+import { DATA_DIR, floodFile } from "@/lib/server-data";
 
 const all = downloads();
 const at = (href: string) => all.find((d) => d.href === href)!;
 
-/** Good enough for these files: the only quoted commas are in `source`. */
+/** Good enough for these files: what is in quotes has no line break in it. */
 const rows = (href: string) => {
   const [head, ...lines] = at(href).body.replace("\uFEFF", "").trimEnd().split("\r\n");
   const columns = head.split(",");
   return lines.map((line) => {
-    const cells = [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) => m[1]);
+    const cells = [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(?:,|$)/g)].map((m) =>
+      m[1].replace(/^"|"$/g, ""),
+    );
     return Object.fromEntries(columns.map((c, i) => [c, cells[i]]));
   });
 };
@@ -68,6 +70,52 @@ describe("the tables", () => {
     for (const r of freetown) {
       expect(r.source, r.name).toBeTruthy();
       expect(r.source).not.toContain("OpenStreetMap");
+    }
+  });
+
+  it("has a row to each reported flood, which says by itself what it is worth", () => {
+    const file = floodFile();
+    const table = rows("/downloads/reported-floods.csv");
+    const floods = [...file.places, ...file.not_on_map].flatMap((p) => p.floods);
+    expect(table).toHaveLength(floods.length);
+    for (const r of table) {
+      expect(r.licence).toBe("ODbL-1.0");
+      expect(r.read_first).toContain("Not a warning");
+      expect(r.report_links, r.place).toMatch(/^https?:\/\//);
+      expect(r.date_to, r.place).toMatch(/^20\d\d-\d\d-\d\d$/);
+    }
+
+    const at = (id: string) => table.filter((r) => r.id === id);
+    expect(at("wilkinson-road")[0]).toMatchObject({
+      place: "Wilkinson Road",
+      town: "Freetown",
+      district_pcode: "SL0402",
+      district: "Western Area Urban",
+      position: "road",
+      osm_id: "way/32916523",
+      source: "© OpenStreetMap contributors",
+    });
+    // The one position that is not from OpenStreetMap says where it is from.
+    expect(at("malama")[0]).toMatchObject({ osm_id: "", source: expect.stringContaining("OCHA") });
+    // A place on no map is in the table too, with nothing where a position is.
+    const lost = table.filter((r) => r.position === "none");
+    expect(new Set(lost.map((r) => r.place))).toEqual(new Set(file.not_on_map.map((p) => p.name)));
+    for (const r of lost) expect([r.id, r.lat, r.lng, r.osm_id, r.source]).toEqual(["", "", "", "", ""]);
+  });
+
+  it("does not make a day out of a month, or out of the day of a report", () => {
+    const table = rows("/downloads/reported-floods.csv");
+    const kinds = new Set(table.map((r) => r.date_kind));
+    expect(kinds).toEqual(new Set(["day", "month", "between", "reported"]));
+    for (const r of table) {
+      const [from, to] = [r.date_from, r.date_to];
+      // The day of a report is not the day of the flood, which may be any before it.
+      if (r.date_kind === "reported") expect(from, r.place).toBe("");
+      else if (r.date_kind === "day") expect(from, r.place).toBe(to);
+      else expect(from < to, r.place).toBe(true);
+      if (r.date_kind === "month") {
+        expect([from.slice(0, 7), from.slice(8)]).toEqual([to.slice(0, 7), "01"]);
+      }
     }
   });
 

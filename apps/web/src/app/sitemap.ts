@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/",
     "/districts",
     ...districts().map((d) => `/districts/${d.unit.pcode}`),
+    "/floods",
     "/data",
     "/methods",
     ...methodsPages().map((m) => `/methods/${m.slug}`),

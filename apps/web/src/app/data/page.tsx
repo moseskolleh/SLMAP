@@ -12,7 +12,7 @@ import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
 
 const DESCRIPTION =
-  "The districts and provinces of Sierra Leone and the names of its towns and villages, as GeoJSON and CSV, with where they come from, their licences and how to cite them.";
+  "The districts and provinces of Sierra Leone, the names of its towns and villages, and the floods in towns that reports name, as GeoJSON and CSV, with their sources and licences and how to cite them.";
 
 export const metadata = pageMeta({
   title: "Download the data",
@@ -79,8 +79,14 @@ const IN_USE: Source[] = [
   {
     name: "OpenStreetMap",
     url: "https://www.openstreetmap.org/copyright",
-    use: "Towns and villages, and the background map, which is drawn from it by Protomaps. Credit “© OpenStreetMap contributors”.",
+    use: "Towns and villages, where the reported floods are, and the background map, which is drawn from it by Protomaps. Credit “© OpenStreetMap contributors”.",
     licence: <>{link(ODBL)}. What you make from it carries the same licence</>,
+  },
+  {
+    name: "News sites, the disaster agency and aid agencies",
+    url: pageUrl("/floods"),
+    use: "The floods reported in towns: the place, the day and what was flooded. Each flood in the list has the links to its reports.",
+    licence: "Each report belongs to those who wrote it",
   },
   {
     name: "GEOnet Names Server",
@@ -235,13 +241,13 @@ function structuredData(): string {
   return JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Dataset",
-    name: "Districts, provinces and place names of Sierra Leone",
+    name: "Districts, place names and reported town floods of Sierra Leone",
     description: DESCRIPTION,
     url: pageUrl("/data"),
     isAccessibleForFree: true,
     creator: person,
     license: [CC_BY_IGO.url, ODBL.url],
-    keywords: ["Sierra Leone", "administrative boundaries", "p-code", "districts", "gazetteer"],
+    keywords: ["Sierra Leone", "administrative boundaries", "p-code", "districts", "gazetteer", "floods"],
     spatialCoverage: {
       "@type": "Place",
       name: "Sierra Leone",

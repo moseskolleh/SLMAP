@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminSwitcher from "./AdminSwitcher";
 import BackgroundSwitcher from "./BackgroundSwitcher";
 import EmbedCode from "./EmbedCode";
+import FloodCard from "./FloodCard";
+import FloodPanel from "./FloodPanel";
 import LayerPanel from "./LayerPanel";
 import Legend from "./Legend";
 import Link from "./Link";
@@ -14,6 +16,8 @@ import Readout from "./Readout";
 import SearchBox from "./SearchBox";
 import ShareButton from "./ShareButton";
 import { withBase } from "@/lib/base-path";
+import { APART, around, CLOSE, OWN_MARKS } from "@/lib/flood-marks";
+import { fullPlace, type FloodList, type FloodPlace } from "@/lib/floods";
 import { LANGS, tr, type Lang } from "@/lib/i18n";
 import { bundledManifest, type Layer } from "@/lib/manifest";
 import { ManifestProvider } from "@/lib/manifest-context";
@@ -23,6 +27,7 @@ import type { CorePlaces } from "@/lib/server-data";
 import { KRIO_ISSUES } from "@/lib/site";
 import type { Unit } from "@/lib/units";
 import {
+  ALL_FLOODS,
   COUNTRY,
   DEFAULT_VIEW,
   parsePosition,
@@ -54,14 +59,20 @@ const notForBusiness = (id: string | null): Layer | undefined =>
   bundledManifest.layers.find((l) => l.id === id && l.commercialUse === false);
 
 const aim = (p: Place): Camera["to"] => ({ center: [p.lng, p.lat], zoom: ZOOM[p.kind] });
+const aimAtFlood = (p: FloodPlace): Camera["to"] => ({
+  mark: [p.lng, p.lat],
+  zoom: CLOSE[p.position],
+});
 
 export default function Explorer({
   units,
   places,
+  floods,
   embed = false,
 }: {
   units: Unit[];
   places: CorePlaces;
+  floods: FloodList;
   /** In a frame on somebody else's page: the map, what is on it, and the way
    *  here. Nothing that belongs to the site around it. */
   embed?: boolean;
@@ -98,10 +109,12 @@ export default function Explorer({
   const towns = useMemo(() => core.filter((p) => p.kind === "city" || p.kind === "town"), [core]);
   const all = useMemo(() => [...core, ...villages], [core, villages]);
   const placeById = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
+  const floodById = useMemo(() => new Map(floods.places.map((p) => [p.id, p])), [floods]);
   const search = useMemo(() => createSearch(units, all), [units, all]);
 
   const unit = (view.unit && unitByCode.get(view.unit)) || null;
   const place = (view.place && placeById.get(view.place)) || null;
+  const flood = (view.floods && floodById.get(view.floods)) || null;
 
   const look = useCallback((to: Camera["to"]) => {
     setCamera((last) => ({ id: (last?.id ?? 0) + 1, to }));
@@ -123,6 +136,12 @@ export default function Explorer({
     const sp = new URLSearchParams(window.location.search);
     const v = parseView(sp);
     const at = parsePosition(sp);
+    const flooded = v.floods ? floodById.get(v.floods) : undefined;
+    if (flooded) v.unit = v.place = null; // there is one card
+    else if (v.floods && v.floods !== ALL_FLOODS) {
+      setLinkProblem({ type: "unknown", what: v.floods });
+      v.floods = ALL_FLOODS;
+    }
     // A link that says nothing about language opens in the reader's own. In a
     // frame, whoever wrote the page around it has chosen.
     if (!sp.has("lang") && !embed) v.lang = savedLang() ?? v.lang;
@@ -159,12 +178,13 @@ export default function Explorer({
 
     // A position in the link is where the sender was looking. It comes first.
     if (at) look({ center: [at.lng, at.lat], zoom: at.zoom });
+    else if (flooded) look(aimAtFlood(flooded));
     else if (known) look(aim(known));
     else if (area) look({ bounds: area.bounds, besideCard: true });
     else look({ bounds: COUNTRY });
     setPositioned(at !== null);
     setView(v);
-  }, [core, embed, look, loadVillages, unitByCode]);
+  }, [core, embed, floodById, look, loadVillages, unitByCode]);
 
   // --- keep the URL in step ------------------------------------------------------
   // replaceState, so that a pan does not add a step to the back button.
@@ -252,56 +272,98 @@ export default function Explorer({
     setView((v) => ({ ...v, ...patch }));
   }, []);
 
+  /** The marks of the floods as they are, and the card of none: there is one card,
+   *  and something else is to be on it. */
+  const noFlood = useCallback(() => position.current.floods && ALL_FLOODS, []);
+
   /** Select an area and frame it. */
   const goToUnit = useCallback(
     (pcode: string) => {
       const u = unitByCode.get(pcode);
       if (!u) return;
-      change({ unit: u.pcode, admin: u.level, place: null });
+      change({ unit: u.pcode, admin: u.level, place: null, floods: noFlood() });
       setPositioned(false);
       look({ bounds: u.bounds, besideCard: true });
     },
-    [change, look, unitByCode],
+    [change, look, noFlood, unitByCode],
   );
 
   /** Select the area the reader tapped. They are looking at it already. */
   const tapUnit = useCallback(
     (pcode: string | null) => {
       const u = pcode ? unitByCode.get(pcode) : undefined;
-      change(u ? { unit: u.pcode, place: null } : { unit: null });
+      change({ unit: u?.pcode ?? null, floods: noFlood(), ...(u && { place: null }) });
     },
-    [change, unitByCode],
+    [change, noFlood, unitByCode],
+  );
+
+  /** Open the reports of one place, and go there. */
+  const goToFlood = useCallback(
+    (p: FloodPlace) => {
+      change({ floods: p.id, unit: null, place: null });
+      setPositioned(false);
+      look(aimAtFlood(p));
+    },
+    [change, look],
+  );
+
+  /** The same for a mark that the reader tapped, which they are looking at. When
+   *  the tap was on several of them, go closer. */
+  const tapFloods = useCallback(
+    (found: FloodPlace[]) => {
+      if (found.length > 1 && position.current.zoom < APART) {
+        movedOn.current = true;
+        setPositioned(true);
+        look({ bounds: around(found), besideCard: true, zoom: [OWN_MARKS, CLOSE.place] });
+        return;
+      }
+      const [p] = found;
+      change({ floods: p.id, unit: null, place: null });
+      look({ mark: [p.lng, p.lat] });
+    },
+    [change, look],
   );
 
   const pick = useCallback(
     (hit: Hit) => {
       if (hit.type === "unit") return goToUnit(hit.unit.pcode);
-      change({ place: hit.place.id, unit: null });
+      const { id } = hit.place;
+      // With the marks on the map, a place that has one opens its reports.
+      const marked = floods.places.find((p) => p.id === id || p.search === id);
+      if (marked && position.current.floods) return goToFlood(marked);
+      change({ place: id, unit: null, floods: noFlood() });
       setPositioned(false);
       look(aim(hit.place));
     },
-    [change, goToUnit, look],
+    [change, floods, goToFlood, goToUnit, look, noFlood],
   );
 
   const goHome = useCallback(() => {
-    change({ place: null, unit: null });
+    change({ place: null, unit: null, floods: noFlood() });
     setPositioned(false);
     look({ bounds: COUNTRY });
-  }, [change, look]);
+  }, [change, look, noFlood]);
 
   const moved = useCallback(
     (m: MapMove) => {
       setView((v) => {
         // Once the place is off the screen the link is no longer about it.
-        const p = v.place ? placeById.get(v.place) : undefined;
-        const left = m.byReader && p !== undefined && !m.shows([p.lng, p.lat]);
-        return { ...v, lng: m.lng, lat: m.lat, zoom: m.zoom, place: left ? null : v.place };
+        const left = (p: { lng: number; lat: number } | undefined) =>
+          m.byReader && p !== undefined && !m.shows([p.lng, p.lat]);
+        return {
+          ...v,
+          lng: m.lng,
+          lat: m.lat,
+          zoom: m.zoom,
+          place: v.place && left(placeById.get(v.place)) ? null : v.place,
+          floods: v.floods && left(floodById.get(v.floods)) ? ALL_FLOODS : v.floods,
+        };
       });
       if (!m.byReader) return;
       movedOn.current = true;
       setPositioned(true);
     },
-    [placeById],
+    [floodById, placeById],
   );
 
   const speak = useCallback(
@@ -327,6 +389,19 @@ export default function Explorer({
     },
     [change, look],
   );
+
+  // The reports are in a card that is far from the panel's list of places, for
+  // whoever goes through the page from one control to the next. So the panel has a
+  // way to it, and closing it leads back. To the switch, and not to the list, which
+  // a telephone may open when it is given the focus. A frame has no panel, but it
+  // has the map.
+  const reports = useRef<HTMLHeadingElement>(null);
+  const floodSwitch = useRef<HTMLInputElement>(null);
+  const closeFlood = useCallback(() => {
+    change({ floods: noFlood() });
+    const back = floodSwitch.current ?? document.querySelector<HTMLElement>(".map canvas");
+    back?.focus({ preventScroll: true });
+  }, [change, noFlood]);
 
   const { lang } = view;
   // A link followed inside a frame would put a whole page into it.
@@ -372,6 +447,8 @@ export default function Explorer({
           unit={view.unit}
           layer={view.layer}
           place={place}
+          floods={view.floods ? floods.places : null}
+          flood={flood}
           units={units}
           towns={towns}
           lang={lang}
@@ -381,6 +458,7 @@ export default function Explorer({
           framed={embed}
           onMove={moved}
           onSelectUnit={tapUnit}
+          onTapFloods={tapFloods}
           onHome={goHome}
           onLayerRead={layerRead}
           onTrouble={report}
@@ -396,6 +474,24 @@ export default function Explorer({
           onDistrict={goToUnit}
           onClose={() => change({ unit: null, place: null })}
         />
+        {flood && (
+          <FloodCard
+            key={flood.id}
+            place={flood}
+            sources={floods.sources}
+            district={unitByCode.get(flood.district)}
+            lang={lang}
+            newTab={newTab}
+            heading={reports}
+            onDistrict={goToUnit}
+            onClose={closeFlood}
+          />
+        )}
+        {/* Always here, so that a screen reader is listening when it is filled.
+            It says where the card is, and does not read all of it out. */}
+        <p className="sr-only" role="status">
+          {flood && tr("floodCard", lang, { name: fullPlace(flood) })}
+        </p>
         <Notices
           lang={lang}
           offline={offline}
@@ -418,12 +514,23 @@ export default function Explorer({
               <Link href="/data" target={newTab}>
                 the data
               </Link>{" "}
-              can be read without it.
+              can be read without it, and so can{" "}
+              <Link href="/floods" target={newTab}>
+                the floods that reports name
+              </Link>
+              .
             </p>
           </div>
         </noscript>
       </div>
-      <Legend layerId={view.layer} lang={lang} onPictures={view.background !== "map"} />
+      <Legend
+        layerId={view.layer}
+        floods={view.floods ? floods.places : null}
+        lang={lang}
+        onPictures={view.background !== "map"}
+        framed={embed}
+        onShowFloods={() => change({ floods: ALL_FLOODS })}
+      />
     </main>
   );
 
@@ -487,6 +594,16 @@ export default function Explorer({
         <div className="body">
           <aside className="sidebar" aria-label={tr("layers", lang)}>
             {draft}
+            <FloodPanel
+              lang={lang}
+              places={floods.places}
+              on={view.floods !== null}
+              open={flood}
+              control={floodSwitch}
+              onSwitch={(on) => change({ floods: on ? ALL_FLOODS : null })}
+              onChoose={goToFlood}
+              onRead={() => reports.current?.focus()}
+            />
             <BackgroundSwitcher lang={lang} active={view.background} onSelect={lay} />
             <AdminSwitcher
               lang={lang}

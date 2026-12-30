@@ -99,7 +99,9 @@ export default function About() {
       <h2>What it is not</h2>
       <p>
         It is not a forecast, and it is not a flood model.{" "}
-        <Water seen={isReady("water-seen")} rains={isReady("water-in-rains")} />
+        <Water seen={isReady("water-seen")} rains={isReady("water-in-rains")} /> For towns there is a
+        list of <Link href="/floods">floods that news and aid reports name</Link>. They can be
+        switched on over the map. Many are missing there too.
         {isReady("terrain-susceptibility") && (
           <>
             {" "}
@@ -153,6 +155,11 @@ export default function About() {
           <a href={KRIO_ISSUES}>Correct the Krio</a>. A machine drafted it, and no Krio speaker has
           checked it yet. <a href={`${REPO}/blob/main/docs/krio-review.md`}>Every phrase is on this
           sheet</a>.
+        </li>
+        <li>
+          <a href={ISSUES}>Tell us of a flood in a town</a> that is not in{" "}
+          <Link href="/floods">the list</Link>, or is wrong there: which place, which day, and how you
+          know.
         </li>
         <li>
           Add a village that is missing, or its houses.{" "}

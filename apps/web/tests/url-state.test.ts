@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { bundledManifest } from "@/lib/manifest";
 import {
+  ALL_FLOODS,
   DEFAULT_VIEW,
   mapLink,
   parsePosition,
@@ -25,12 +26,13 @@ describe("parseView", () => {
 
   it("reads every parameter", () => {
     expect(
-      parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&place=kroo-bay&adm=adm3&unit=SL0101&bg=hybrid&lang=kri"),
+      parse("lng=-13.239&lat=8.487&z=15&layer=flood-frequency&floods=makeni&place=kroo-bay&adm=adm3&unit=SL0101&bg=hybrid&lang=kri"),
     ).toEqual({
       lng: -13.239,
       lat: 8.487,
       zoom: 15,
       layer: "flood-frequency",
+      floods: "makeni",
       place: "kroo-bay",
       admin: "adm3",
       unit: "SL0101",
@@ -95,8 +97,8 @@ describe("parseView", () => {
 describe("round trip", () => {
   const views: ViewState[] = [
     DEFAULT_VIEW,
-    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", place: "kroo-bay", admin: "adm3", unit: "SL0101", background: "satellite", lang: "kri" },
-    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, place: null, admin: null, unit: null, background: "hybrid", lang: "en" },
+    { lng: -13.239, lat: 8.487, zoom: 15, layer: "flood-frequency", floods: "makeni", place: "kroo-bay", admin: "adm3", unit: "SL0101", background: "satellite", lang: "kri" },
+    { lng: -11.188, lat: 7.877, zoom: 13.5, layer: null, floods: ALL_FLOODS, place: null, admin: null, unit: null, background: "hybrid", lang: "en" },
   ];
 
   it.each(views)("survives serialise -> parse ($place)", (v) => {
@@ -107,6 +109,7 @@ describe("round trip", () => {
     expect(back.lat).toBeCloseTo(v.lat, 4);
     expect(back.zoom).toBeCloseTo(v.zoom, 1);
     expect(back.layer).toBe(v.layer);
+    expect(back.floods).toBe(v.floods);
     expect(back.place).toBe(v.place);
     expect(back.admin).toBe(v.admin);
     expect(back.unit).toBe(v.unit);
@@ -117,6 +120,7 @@ describe("round trip", () => {
   it("omits null layer and place rather than writing the string 'null'", () => {
     const qs = serialiseView(DEFAULT_VIEW);
     expect(qs).not.toContain("layer=");
+    expect(qs).not.toContain("floods=");
     expect(qs).not.toContain("place=");
     expect(qs).not.toContain("null");
   });
