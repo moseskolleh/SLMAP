@@ -148,7 +148,8 @@ us](https://github.com/moseskolleh/slmap/issues/new?template=mistake.yml).
 ### Adding a flood
 
 Copy an entry of the file that is like yours, and change it by the rules above. What each key
-means is in `apps/web/src/lib/floods.ts`. The report goes under `sources`, and the flood under its
+means is in `apps/web/src/lib/floods.ts`. `ref` is the place's number in OpenStreetMap, with `n`
+before it for a node and `w` for a way. The report goes under `sources`, and the flood under its
 place, the newest first. Leave `checked` as it is: that is the day on which the whole list was last
 compared with its reports.
 

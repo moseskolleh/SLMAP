@@ -173,7 +173,7 @@ export const t = {
     kri: "Di list nɔ gɛt ɔda flod wit dis nem. Ɔda flod dɛn bin ebul fɔ de.",
   },
   /** Before the names of places, on the card of the town that they are in. */
-  floodParts: { en: "Also in the list, in {name}:", kri: "Na di list bak, na {name}:" },
+  floodParts: { en: "Also on the map, in {name}:", kri: "Na di map bak, na {name}:" },
   /** Only where there are several. */
   longerList: {
     en: "A longer list does not mean that a place floods more often. Some places are in the news more.",

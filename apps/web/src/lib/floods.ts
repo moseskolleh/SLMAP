@@ -58,7 +58,10 @@ export interface Flood {
 export type Position = "place" | "road" | "town";
 
 export interface FloodPlace {
+  /** In small letters, as links have it: "kroo-bay". It stays when the name changes. */
   id: string;
+  /** With the larger place that it is in, when that is in the list too: "Blackhall,
+   *  Kissy". The card of that one then leads to it. */
   name: string;
   /** The town it is in, when it is not one itself. */
   town?: string;

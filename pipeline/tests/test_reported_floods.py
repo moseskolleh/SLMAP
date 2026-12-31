@@ -24,6 +24,8 @@ WHEN = ({"day"}, {"reported"}, {"month"}, {"from", "to"})
 OF_A_PLACE = {
     "id", "name", "town", "district", "lng", "lat", "position", "note", "ref", "search", "floods",
 }
+#: What a place on the map cannot be without.
+ALWAYS = OF_A_PLACE - {"town", "note", "search"}
 OF_ONE_ON_NO_MAP = {"name", "town", "why", "floods"}
 OF_A_FLOOD = {
     "day", "reported", "month", "from", "to", "where", "where_kri", "flooded", "sources",
@@ -86,6 +88,7 @@ def test_the_file_says_what_it_is(floods):
 def test_it_has_no_key_that_nobody_reads(floods, entries):
     for p in floods["places"]:
         assert set(p) <= OF_A_PLACE, (p["name"], set(p) - OF_A_PLACE)
+        assert set(p) >= ALWAYS, (p["name"], "has no", ALWAYS - set(p))
     for p in floods["not_on_map"]:
         assert set(p) <= OF_ONE_ON_NO_MAP, (p["name"], set(p) - OF_ONE_ON_NO_MAP)
     for name, f in entries:
@@ -116,13 +119,12 @@ def test_every_place_is_in_the_district_it_is_listed_under(floods, root):
 
 def test_a_place_that_the_search_box_knows_too_is_the_same_place(floods, searched):
     """With the marks on, a search for one opens the other."""
-    objects = {p.get("osm") for p in searched.values()}
+    objects = {p["osm"]: key for key, p in searched.items() if "osm" in p}
     for p in floods["places"]:
         same = searched.get(p.get("search", p["id"]))
         # What OpenStreetMap has as one place is one here, whatever it is called.
         assert same or p["ref"] not in objects, (
-            f'{p["id"]}: the search box has this place. Add "search": "{p["ref"]}", or the id it '
-            "has there"
+            f'{p["id"]}: the search box has this place. Add "search": "{objects[p["ref"]]}"'
         )
         if "search" in p:
             assert same, f'{p["id"]}: the search box has no {p["search"]}'
@@ -233,8 +235,8 @@ def test_the_methods_page_says_what_the_file_holds(floods, entries, root):
         assert f"**{p['name']}**" in page, p["name"]
         # Its floods are in the brackets behind it.
         in_brackets = page.split(f"**{p['name']}**")[1].split("(", 1)[1].split(")")[0]
-        for f in p["floods"]:
-            assert in_short(f) in in_brackets, (p["name"], in_short(f), in_brackets)
+        there = set(re.split(" and |, ", in_brackets))
+        assert there == {in_short(f) for f in p["floods"]}, (p["name"], in_brackets)
     day = dt.date.fromisoformat(floods["checked"])
     assert f"{day.day} {day:%B %Y}" in page
 
@@ -278,7 +280,10 @@ def in_short(f):
     first, last = first_and_last(f)
     if "month" in f:
         return f"{last:%B %Y}"
-    return f"{first.day}–{last.day} {last:%B %Y}" if "from" in f else f"{last.day} {last:%B %Y}"
+    day = f"{last.day} {last:%B %Y}"
+    if "from" not in f:
+        return day
+    return f"{first.day}{'' if first.month == last.month else f' {first:%B}'}–{day}"
 
 
 NUMBERS = [

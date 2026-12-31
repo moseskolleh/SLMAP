@@ -89,7 +89,7 @@ in `apps/web`, which writes this page from them.
 | 69 | Named in the reports: {where}. | Di ripɔt dɛn kɔl: {where}. |
 | 70 | Reported by | Na dɛn ripɔt am: |
 | 71 | The list has no other floods under this name. There may have been more. | Di list nɔ gɛt ɔda flod wit dis nem. Ɔda flod dɛn bin ebul fɔ de. |
-| 72 | Also in the list, in {name}: | Na di list bak, na {name}: |
+| 72 | Also on the map, in {name}: | Na di map bak, na {name}: |
 | 73 | A longer list does not mean that a place floods more often. Some places are in the news more. | If di list lɔng, dat nɔ min se di ples de flod mɔ. Sɔm ples dɛn de na nyuz mɔ. |
 | 74 | {name} in the list | {name} na di list |
 | 75 | {name}: the reports are in the card on the map. | {name}: di ripɔt dɛn de na di kad na di map. |

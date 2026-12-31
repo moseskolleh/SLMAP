@@ -119,7 +119,14 @@ export interface FloodFile extends FloodList {
   licence: string;
   licence_url: string;
   attribution: string;
-  places: (FloodPlace & { ref: string; note?: string })[];
+  places: (FloodPlace & {
+    /** What its position is from: the object in OpenStreetMap, with `n` before the
+     *  number of a node and `w` before that of a way. For one place it is the p-code
+     *  of a section in OCHA's boundaries. */
+    ref: string;
+    /** For the reader, where the report or the position needs a word. */
+    note?: string;
+  })[];
   /** Places that reports name and that have no mark. `why` is there when it is
    *  not that we did not find the name on a map. */
   not_on_map: (Pick<FloodPlace, "name" | "town" | "floods"> & { why?: string })[];

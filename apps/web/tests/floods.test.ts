@@ -162,6 +162,8 @@ describe("the list the map gets", () => {
       partsOf(list.places.find((p) => p.id === id)!, list.places).map((p) => p.name);
     expect(parts("waterloo")).toContain("Tombo Park");
     expect(parts("kissy")).toContain("Blackhall");
+    expect(parts("wellington")).toContain("Bottom Oku");
+    expect(parts("goderich")).toContain("Femi Turner Drive");
     expect(parts("tombo")).not.toContain("Tombo Park");
     for (const p of list.places) {
       for (const { name, place } of partsOf(p, list.places)) {

@@ -289,7 +289,7 @@
     },
     {
       "id": "femi-turner",
-      "name": "Femi Turner Drive",
+      "name": "Femi Turner Drive, Goderich",
       "town": "Freetown",
       "district": "SL0401",
       "lng": -13.2758,
@@ -982,7 +982,7 @@
     },
     {
       "id": "bottom-oku",
-      "name": "Bottom Oku",
+      "name": "Bottom Oku, Wellington",
       "town": "Freetown",
       "district": "SL0402",
       "lng": -13.1607,
@@ -1058,7 +1058,7 @@
       "lng": -13.0695,
       "lat": 8.3305,
       "position": "place",
-      "note": "The report of August 2022 speaks of the Tombo community and does not name Waterloo. That of July 2024 says Tombo Park, Waterloo, but has a trader's words from the one of 2022.",
+      "note": "The report of 17 August 2022 speaks of the Tombo community and does not name Waterloo. That of 17 July 2024 says Tombo Park, Waterloo, but has a trader's words from the one of 2022.",
       "ref": "n3379671846",
       "floods": [
         { "day": "2024-07-17", "flooded": ["market", "shops"], "sources": ["sl-2024-07-19", "sl-2024-07-17"] },

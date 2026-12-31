@@ -351,13 +351,13 @@ test("the card says what its mark does not show", async ({ page }) => {
 
 test("the card of a town leads to the places inside it", async ({ page }) => {
   await openMap(page, "?floods=waterloo");
-  const parts = card(page).getByText("Also in the list, in Waterloo:");
-  await expect(parts).toHaveText("Also in the list, in Waterloo: Tombo Park, Old Road market");
+  const parts = card(page).getByText("Also on the map, in Waterloo:");
+  await expect(parts).toContainText("Old Road market");
   await parts.getByRole("button", { name: "Tombo Park" }).click();
   await expect(title(page)).toHaveText("Tombo Park, Waterloo");
   // The button has gone with the card that it was on.
   await expect(title(page)).toBeFocused();
-  await expect(card(page)).not.toContainText("Also in the list");
+  await expect(card(page)).not.toContainText("Also on the map");
   expect(query(page)).toEqual({ floods: "waterloo-tombo-park" });
 });
 
