@@ -76,6 +76,16 @@ async function onMarks(page: Page): Promise<string[]> {
   }, found);
 }
 
+/** The credit is open for the first few seconds, and where there is no room beside it, the
+ *  mark comes before its name. It folds by itself too, and a tap after that opens it. */
+async function foldCredit(page: Page) {
+  const open = ".maplibregl-ctrl-attrib.maplibregl-compact-show";
+  await page.evaluate((open) => {
+    document.querySelector<HTMLElement>(`${open} .maplibregl-ctrl-attrib-button`)?.click();
+  }, open);
+  await expect(page.locator(open)).toHaveCount(0);
+}
+
 /** Clicks the middle of the map, or so many pixels under it. */
 async function tapMiddle(page: Page, down = 0, right = 0) {
   const box = (await page.locator(".map").boundingBox())!;
@@ -164,6 +174,23 @@ test("a town has its name on the satellite picture, however close", async ({ pag
       ).length;
     await expect.poll(name, `at zoom ${zoom}`).toBeGreaterThan(60);
   }
+});
+
+test("a mark lies on the name of a town, and not under it", async ({ page }) => {
+  // The page draws the names of the towns when the background does not come. That of
+  // Freetown is to the right of its dot, and at this zoom Susan's Bay is in the word.
+  await page.route(/\.pmtiles$/, (route) => route.abort());
+  await openMap(page, at(place("susans-bay"), 11.8));
+  const letters = async () =>
+    (await fromTheMiddle(page, INK.light.text, { letters: true })).filter(
+      ({ x, y }) => Math.abs(x) < 40 && Math.abs(y) < 7,
+    ).length;
+  await expect.poll(letters).toBeGreaterThan(60);
+  const mark = (await fromTheMiddle(page, INK.light.report)).filter(
+    ({ x, y }) => Math.abs(x) + Math.abs(y) < 5,
+  );
+  // Under the letters and their edge there is next to nothing of it.
+  expect(mark.length).toBeGreaterThan(30);
 });
 
 test("a tap goes closer to a town, and opens the reports of a place", async ({ page }) => {
@@ -334,6 +361,19 @@ test("the card of a town leads to the places inside it", async ({ page }) => {
   expect(query(page)).toEqual({ floods: "waterloo-tombo-park" });
 });
 
+test("the open mark has its hole or none also in the reader's own colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  for (const [id, hole] of [["kroo-bay", false], ["makeni", true]] as const) {
+    await openMap(page, `?floods=${id}`);
+    const [colour, inside] = await page.locator(".pin.flood").evaluate((pin) => {
+      const { backgroundColor, backgroundImage } = getComputedStyle(pin, "::after");
+      return [backgroundColor, backgroundImage];
+    });
+    expect(colour).toBe("rgb(112, 26, 117)");
+    expect(inside !== "none", id).toBe(hole);
+  }
+});
+
 test("something else on the card leaves the marks on the map", async ({ page }) => {
   await openMap(page, "?floods=kroo-bay");
   await page.getByLabel("Go to a district").selectOption("Karene");
@@ -398,6 +438,58 @@ test("a map of water, which leaves towns blank, leads to the reports", async ({ 
   await expect.poll(() => onMarks(page)).toEqual([]);
 });
 
+test("what the marks are is not scrolled away when the legend's button shows them", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "on a desk all of the legend is there");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await readyLayer(page, "water-seen");
+  await openMap(page, "?layer=water-seen");
+  await legend(page).getByText("Not known", { exact: true }).click();
+  // It is at the end, and what the marks are at the beginning.
+  await legend(page).getByRole("button", { name: "Show floods reported in towns" }).click();
+  await expect(legend(page).locator(".legend-marks")).toBeInViewport({ ratio: 1 });
+});
+
+test("switched on with all of the country in view, the marks have the legend beside them", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "there the legend is under the map");
+  await openMap(page);
+  await show(page).check();
+  await expect(async () => {
+    const [map, box] = [await page.locator(".map").boundingBox(), await legend(page).boundingBox()];
+    const found = await spots(page, INK.light.report);
+    expect(found.length).toBeGreaterThan(200);
+    expect(map!.x + Math.min(...found.map(([x]) => x))).toBeGreaterThan(box!.x + box!.width);
+  }).toPass({ timeout: 15_000 });
+});
+
+test("switched on after a search, the marks leave the map where it is", async ({ page }) => {
+  await readyLayer(page, "water-seen");
+  await openMap(page, "?layer=water-seen");
+  const scale = page.locator(".maplibregl-ctrl-scale");
+  await searchBox(page).fill("Makeni");
+  await found(page).first().click();
+  await expect(scale).toHaveText("1 km");
+  await card(page).getByRole("button", { name: "Close" }).click();
+
+  /** All of the flight that there was, and more. */
+  const stays = async () => {
+    await page.waitForTimeout(1500);
+    await expect(scale).toHaveText("1 km");
+    expect(query(page)).toEqual({ layer: "water-seen", floods: "all" });
+  };
+  await show(page).check();
+  await stays();
+  await show(page).uncheck();
+  await legend(page).getByText("Not known", { exact: true }).click();
+  await legend(page).getByRole("button", { name: "Show floods reported in towns" }).click();
+  await stays();
+});
+
 test("in a frame of any width the marks are beside the legend", async ({ page, isMobile }) => {
   test.skip(isMobile, "sizes of its own");
   await readyLayer(page, "water-seen");
@@ -409,7 +501,15 @@ test("in a frame of any width the marks are beside the legend", async ({ page, i
   }
 });
 
-for (const [width, height] of [[360, 560], [360, 640], [390, 844], [740, 360], [1024, 600]]) {
+for (const [width, height] of [
+  [360, 560],
+  [360, 640],
+  [390, 844],
+  // A phone on its side, a laptop with its text twice as large, and a tablet.
+  [740, 360],
+  [640, 400],
+  [1024, 600],
+]) {
   test(`the card leaves the mark in sight, and something of itself: ${width} by ${height}`, async ({
     page,
     isMobile,
@@ -422,6 +522,7 @@ for (const [width, height] of [[360, 560], [360, 640], [390, 844], [740, 360], [
       for (const id of ["kroo-bay", "makeni"]) {
         await openMap(page, `?floods=${id}&layer=water-seen&lang=${lang}`);
         await expect(legend(page)).toBeVisible();
+        if (width === 640) await foldCredit(page);
         await expect.poll(() => hidden(page), `${id}, ${lang}`).toEqual([]);
         const text = await card(page).evaluate((el) => {
           // In a low window the head goes up with the rest.
@@ -470,6 +571,93 @@ test("a link from a desk has the place in sight on a phone", async ({ page, isMo
   expect(query(page).floods).toBe("makeni");
 });
 
+test("the longest names are not cut by the edge of a phone", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "about a small screen");
+  await page.setViewportSize({ width: 360, height: 640 });
+  await readyLayer(page, "water-seen");
+  for (const id of ["brookfields", "rogbere", "hill-side-bye-pass"]) {
+    await openMap(page, `?floods=${id}&layer=water-seen`);
+    await foldCredit(page);
+    await expect.poll(() => hidden(page), id).toEqual([]);
+  }
+});
+
+test("plus and minus keep the place that is open, and the arrows move the map", async ({
+  page,
+  isMobile,
+}) => {
+  // A small phone, and a laptop with its text twice as large.
+  await page.setViewportSize(isMobile ? { width: 360, height: 640 } : { width: 640, height: 400 });
+  await readyLayer(page, "water-seen");
+  await openMap(page, "?floods=kroo-bay&layer=water-seen");
+  await expect.poll(() => hidden(page)).toEqual([]);
+  const canvas = page.locator(".map canvas");
+  const zoom = () => Number(query(page).z);
+  const press = async (key: "+" | "-") => {
+    if (!isMobile) return canvas.press(key);
+    await page.getByRole("button", { name: key === "+" ? "Zoom in" : "Zoom out" }).tap();
+  };
+  let last = 14.5;
+  // About the middle of the map, one is enough to lose it.
+  for (const key of ["+", "+", "-", "-", "-", "-"] as const) {
+    await press(key);
+    last += key === "+" ? 1 : -1;
+    await expect.poll(zoom).toBe(last);
+    await expect(title(page)).toHaveText("Kroo Bay");
+    await expect.poll(() => hidden(page), `zoom ${last}`).toEqual([]);
+  }
+  if (isMobile) return;
+  const { lng } = query(page);
+  await canvas.press("ArrowRight");
+  await expect.poll(() => Number(query(page).lng)).toBeGreaterThan(Number(lng) + 0.005);
+  expect(zoom()).toBe(last);
+});
+
+test("where the reader is can be found with a card open, and the map stays there", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 7.96, longitude: -11.74 });
+  await openMap(page, "?floods=kroo-bay");
+  await page.getByRole("button", { name: "Show where I am" }).click();
+  const fromMe = () =>
+    page.evaluate(() => {
+      const [map, me] = [".map", ".maplibregl-user-location-dot"].map((selector) =>
+        document.querySelector(selector)?.getBoundingClientRect(),
+      );
+      if (!map || !me) return Infinity;
+      const [x, y] = [map.left + map.width / 2, map.top + map.height / 2];
+      return Math.hypot(me.left + me.width / 2 - x, me.top + me.height / 2 - y);
+    });
+  // The flight takes some seconds, and only at its end is this just in the middle.
+  await expect.poll(fromMe).toBeLessThan(1);
+  // The scale is another there, and has another size. For that the map went back.
+  await page.waitForTimeout(3000);
+  expect(await fromMe()).toBeLessThan(1);
+  // It is not in the link, which is still about the place.
+  await expect(title(page)).toHaveText("Kroo Bay");
+  expect(query(page)).toEqual({ floods: "kroo-bay" });
+});
+
+test("another background leaves the map where the reader has put it", async ({ page, isMobile }) => {
+  await pictures(page);
+  await openMap(page, "?floods=kroo-bay");
+  // The mark goes behind the card, and is to stay there.
+  if (isMobile) await drag(page, 0, -200);
+  else await drag(page, -250, 0);
+  // A map that is let go over the card knows of it when the mouse moves again.
+  await page.mouse.move(5, 5);
+  await expect.poll(() => query(page)).toHaveProperty("lng");
+  const { lng, lat } = query(page);
+  expect(await hidden(page)).toContain(".unit-readout");
+  await page.getByRole("button", { name: "Hybrid" }).click();
+  await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
+  await page.waitForTimeout(1500);
+  expect(query(page)).toMatchObject({ lng, lat, bg: "hybrid" });
+  expect(await hidden(page)).toContain(".unit-readout");
+});
+
 /** What lies over the mark of the chosen place, or over its name, or cuts them off. */
 const hidden = (page: Page) =>
   page.evaluate(() => {
@@ -510,7 +698,12 @@ test("in a frame the card is there, its links open beside the article, and it cl
   for (const link of await page.locator(".unit-readout a, .legend a").all()) {
     await expect(link).toHaveAttribute("target", "_blank");
   }
-  await expect(legend(page).getByRole("link", { name: "See the list, with sources" })).toBeVisible();
+  const all = legend(page).getByRole("link", { name: "See the list, with sources" });
+  const size = page.viewportSize()!;
+  for (const [width, height] of [[680, 480], [600, 400], [320, 480], [size.width, size.height]]) {
+    await page.setViewportSize({ width, height });
+    await expect(all, `${width} by ${height}`).toBeInViewport({ ratio: 1 });
+  }
   await expect(page.getByRole("link", { name: "Open the full map" })).toHaveAttribute(
     "href",
     /\?floods=makeni$/,

@@ -12,7 +12,10 @@ import {
   ownMarks,
   townMarks,
   under,
+  withName,
+  zoomAbout,
   type Box,
+  type Point,
 } from "@/lib/flood-marks";
 import type { FloodPlace } from "@/lib/floods";
 import { distanceKm } from "@/lib/geo";
@@ -174,6 +177,11 @@ it("goes closer to all the marks that a tap was on", () => {
   expect(around([one])).toEqual([one.lng, one.lat, one.lng, one.lat]);
 });
 
+/** With a name of a usual length, and with the longest, in one line and in two. */
+const short = withName({ width: 72, height: 24 });
+const long = withName({ width: 240, height: 24 });
+const folded = withName({ width: 160, height: 41 });
+
 describe("where the map puts the mark of a chosen place", () => {
   const desk = { width: 940, height: 740 };
   const card: Box = [12, 12, 290, 500];
@@ -181,7 +189,7 @@ describe("where the map puts the mark of a chosen place", () => {
   const buttons: Box = [888, 0, 940, 180];
 
   it("is the middle when nothing is there", () => {
-    const { x, y } = clearing(desk, []);
+    const { x, y } = clearing(desk, [], short);
     expect(Math.hypot(x - 470, y - 370)).toBeLessThan(8);
   });
 
@@ -189,16 +197,22 @@ describe("where the map puts the mark of a chosen place", () => {
     expect(isClear({ x: 700, y: 300 }, desk, [card, legend, buttons])).toBe(true);
     expect(isClear({ x: 200, y: 300 }, desk, [card, legend, buttons])).toBe(false);
     // Its name reaches further to the sides than it does, and lies over it.
-    expect(isClear({ x: 330, y: 300 }, desk, [card, legend, buttons])).toBe(false);
-    expect(isClear({ x: 700, y: 30 }, desk, [card, legend, buttons])).toBe(false);
+    const all = [card, legend, buttons];
+    expect(isClear({ x: 320, y: 300 }, desk, all)).toBe(true);
+    expect(isClear({ x: 320, y: 300 }, desk, all, short)).toBe(false);
+    expect(isClear({ x: 380, y: 300 }, desk, all, short)).toBe(true);
+    expect(isClear({ x: 380, y: 300 }, desk, all, long)).toBe(false);
+    expect(isClear({ x: 700, y: 30 }, desk, all, short)).toBe(false);
     expect(isClear({ x: 700, y: 735 }, desk, [card, legend, buttons])).toBe(false);
   });
 
   it("is beside the card where there is room, and as near as that allows", () => {
-    const at = clearing(desk, [card, legend, buttons], { x: 200, y: 300 });
-    expect(isClear(at, desk, [card, legend, buttons])).toBe(true);
-    expect(at.x).toBeLessThan(420);
-    expect(Math.abs(at.y - 300)).toBeLessThan(40);
+    for (const [whole, most] of [[short, 380], [long, 460]] as const) {
+      const at = clearing(desk, [card, legend, buttons], whole, { x: 200, y: 300 });
+      expect(isClear(at, desk, [card, legend, buttons], whole)).toBe(true);
+      expect(at.x).toBeLessThan(most);
+      expect(Math.abs(at.y - 300)).toBeLessThan(40);
+    }
   });
 
   // The map on a phone, with a card of 46 per cent of it, the buttons beside that and
@@ -209,17 +223,59 @@ describe("where the map puts the mark of a chosen place", () => {
     [360, 253, [8, 8, 300, 158]],
   ] as [number, number, Box][])("is under the card on a phone: %i by %i", (width, height, over) => {
     const on: Box[] = [over, [width - 52, 0, width, 193]];
-    const at = clearing({ width, height }, on);
-    expect(isClear(at, { width, height }, on)).toBe(true);
-    expect(at.y).toBeGreaterThan(over[3]);
+    for (const whole of [short, folded]) {
+      const at = clearing({ width, height }, on, whole);
+      expect(isClear(at, { width, height }, on, whole)).toBe(true);
+      expect(at.y).toBeGreaterThan(over[3]);
+    }
   });
 
   it("shows the mark when there is no room for its name", () => {
     const size = { width: 360, height: 200 };
     const on: Box[] = [[8, 8, 300, 160], [308, 0, 360, 193]];
-    const { x, y } = clearing(size, on);
-    expect(isClear({ x, y }, size, on)).toBe(false);
+    const { x, y } = clearing(size, on, short);
+    expect(isClear({ x, y }, size, on, short)).toBe(false);
+    expect(isClear({ x, y }, size, on)).toBe(true);
     expect(y - 14).toBeGreaterThanOrEqual(160);
     expect(y + 14).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("about which point the plus and minus buttons zoom", () => {
+  /** Where a point is when everything is so many times as large. */
+  const after = (at: Point, times: number, about: Point) => ({
+    x: about.x + (at.x - about.x) * times,
+    y: about.y + (at.y - about.y) * times,
+  });
+  const desk = { width: 940, height: 740 };
+  const card: Box = [12, 12, 290, 500];
+
+  it("is the middle, as long as the mark stays in sight", () => {
+    for (const at of [{ x: 470, y: 370 }, { x: 600, y: 420 }]) {
+      for (const times of [2, 0.5]) {
+        expect(zoomAbout(times, at, desk, [card], short)).toEqual({ x: 470, y: 370 });
+      }
+    }
+  });
+
+  it("is near the mark when that would go off a phone, or under its card", () => {
+    const phone = { width: 412, height: 471 };
+    const on: Box[] = [[8, 8, 352, 258], [360, 0, 412, 193], [226, 330, 356, 471]];
+    for (const whole of [short, folded]) {
+      let at = clearing(phone, on, whole);
+      // Closer three times, and further away again.
+      for (const times of [2, 2, 2, 0.5, 0.5, 0.5, 0.5]) {
+        at = after(at, times, zoomAbout(times, at, phone, on, whole));
+        expect(isClear(at, phone, on, whole), `${times} times`).toBe(true);
+      }
+    }
+  });
+
+  it("does not shift the map further than that takes", () => {
+    // Close to the card, which about the middle it would be under.
+    const at = { x: 420, y: 370 };
+    const then = after(at, 4, zoomAbout(4, at, desk, [card], short));
+    expect(isClear(then, desk, [card], short)).toBe(true);
+    expect(then.x).toBeLessThan(380);
   });
 });

@@ -61,7 +61,7 @@ const notForBusiness = (id: string | null): Layer | undefined =>
 
 const aim = (p: Place): Camera["to"] => ({ center: [p.lng, p.lat], zoom: ZOOM[p.kind] });
 const aimAtFlood = (p: FloodPlace): Camera["to"] => ({
-  mark: [p.lng, p.lat],
+  mark: p,
   zoom: CLOSE[p.position],
 });
 
@@ -87,6 +87,8 @@ export default function Explorer({
   // that a link names is looked up while they can already use the map, and
   // when it is found it must not take the map back from them.
   const movedOn = useRef(false);
+  // Whether all of the country is on the map, as when the page has just been opened.
+  const afar = useRef(false);
   // Null until the URL has been read, which happens in the browser.
   const [camera, setCamera] = useState<Camera | null>(null);
   const [dark, setDark] = useState(false);
@@ -322,12 +324,13 @@ export default function Explorer({
   );
 
   /** Put the marks on the map, or take them off. A map that still has the whole
-   *  country on it makes room for the legend, which is larger with them. */
+   *  country on it makes room for the legend, which is larger with them. Whoever is
+   *  looking at a town stays there. */
   const showFloods = useCallback(
     (on: boolean) => {
       const { unit, place } = position.current;
       change({ floods: on ? ALL_FLOODS : null });
-      if (on && !positioned && !unit && !place) look({ bounds: COUNTRY });
+      if (on && afar.current && !positioned && !unit && !place) look({ bounds: COUNTRY });
     },
     [change, look, positioned],
   );
@@ -355,6 +358,8 @@ export default function Explorer({
 
   const moved = useCallback(
     (m: MapMove) => {
+      const [west, south, east, north] = COUNTRY;
+      afar.current = m.shows([west, south]) && m.shows([east, north]);
       setView((v) => {
         // Once the place is off the screen the link is no longer about it.
         const left = (p: { lng: number; lat: number } | undefined) =>

@@ -109,11 +109,11 @@ export const asPoints = <M extends Mark>(
 });
 
 /** On the screen, in pixels from the map's upper left corner. */
-interface Point {
+export interface Point {
   x: number;
   y: number;
 }
-interface Size {
+export interface Size {
   width: number;
   height: number;
 }
@@ -139,10 +139,11 @@ export const around = (places: FloodPlace[]): Bounds => [
 /** Left, top, right, bottom, in pixels. */
 export type Box = [number, number, number, number];
 
-/** What the mark of a chosen place takes up around its point, and what it does with
- *  its name, which is over it and may be longer than this. */
+/** What the mark of a chosen place takes up around its point. */
 const MARK: Box = [-14, -14, 14, 14];
-const WITH_NAME: Box = [-62, -44, 62, 14];
+/** And with its name over it, which has this size. */
+export const withName = ({ width, height }: Size): Box =>
+  [-width / 2, -height - 20, width / 2, 14];
 
 /** How far it is between two boxes. Less than nothing when one is on the other. */
 const between = (a: Box, b: Box) =>
@@ -156,16 +157,18 @@ function room({ x, y }: Point, around: Box, { width, height }: Size, on: Box[]):
   return Math.min(edge, ...on.map((other) => between(box, other)));
 }
 
-/** Whether a mark at this point of the map can be seen whole, with its name. */
-export const isClear = (at: Point, size: Size, on: Box[]) => room(at, WITH_NAME, size, on) >= 0;
+/** Whether a mark at this point of the map can be seen whole: what it takes up with its
+ *  name, or if that is not given, the mark alone. */
+export const isClear = (at: Point, size: Size, on: Box[], whole = MARK) =>
+  room(at, whole, size, on) >= 0;
 
 /**
  * Where on the map to put a mark so that nothing that lies on the map is over it:
  * the card, the legend, the buttons. As near to `from` as there is room to all
  * sides. On a small screen there may not be, and then the mark comes before its
- * name, which is on the card too.
+ * name, which is on the card too. `whole` is the two together.
  */
-export function clearing(size: Size, on: Box[], from?: Point): Point {
+export function clearing(size: Size, on: Box[], whole: Box, from?: Point): Point {
   const { x, y } = from ?? { x: size.width / 2, y: size.height / 2 };
   let best = { x, y };
   let worth = [-Infinity, -Infinity, -Infinity];
@@ -174,7 +177,7 @@ export function clearing(size: Size, on: Box[], from?: Point): Point {
       const at = { x: x0, y: y0 };
       const is = [
         Math.min(0, room(at, MARK, size, on)),
-        Math.min(24, room(at, WITH_NAME, size, on)),
+        Math.min(24, room(at, whole, size, on)),
         -Math.hypot(x0 - x, y0 - y),
       ];
       const differs = is.findIndex((v, i) => v !== worth[i]);
@@ -182,4 +185,22 @@ export function clearing(size: Size, on: Box[], from?: Point): Point {
     }
   }
   return best;
+}
+
+/**
+ * The point of the map about which to make everything `times` as large, so that a
+ * mark is still in sight afterwards: the middle, as on any map, or the nearest to it
+ * that does it. A mark that has stepped aside for its card is near the edge of a small
+ * map, and about the middle, one press of the plus button would take it off the map.
+ */
+export function zoomAbout(times: number, at: Point, size: Size, on: Box[], whole: Box): Point {
+  const middle = { x: size.width / 2, y: size.height / 2 };
+  const then = {
+    x: middle.x + (at.x - middle.x) * times,
+    y: middle.y + (at.y - middle.y) * times,
+  };
+  if (times === 1 || isClear(then, size, on, whole)) return middle;
+  const to = clearing(size, on, whole, then);
+  // What stays where it is while the mark goes from the one point to the other.
+  return { x: (to.x - at.x * times) / (1 - times), y: (to.y - at.y * times) / (1 - times) };
 }

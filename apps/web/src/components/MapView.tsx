@@ -40,8 +40,11 @@ import {
   ownMarks,
   townMarks,
   under,
+  withName,
+  zoomAbout,
   type Box,
   type Mark,
+  type Point,
 } from "@/lib/flood-marks";
 import { fullPlace, type FloodPlace } from "@/lib/floods";
 import type { Bounds, Position } from "@/lib/geo";
@@ -63,8 +66,8 @@ export interface Camera {
     | { center: Position; zoom: number }
     /** With `zoom`: no further off than the one, and no closer than the other. */
     | { bounds: Bounds; besideCard?: boolean; zoom?: [least: number, most: number] }
-    /** A mark, clear of the card and of all else that lies on the map. */
-    | { mark: Position; zoom: number };
+    /** The mark of a place, clear of the card and of all else that lies on the map. */
+    | { mark: FloodPlace; zoom: number };
 }
 
 export interface MapMove {
@@ -130,6 +133,7 @@ const ADMIN_SELECTED = "admin-selected";
 const NAMES = "admin-names";
 const TOWNS = "fallback-towns";
 const FLOODS = "floods";
+const FLOODS_ON_TOP = "floods-on-top";
 const FLOOD_NAMES = "flood-names";
 const FLOOD_TOWNS = "flood-towns";
 const DATA = "data-";
@@ -200,32 +204,70 @@ function towards(el: HTMLElement, { x, y }: { x: number; y: number }): maplibreg
   };
 }
 
-/** Moves the map no further than it takes to see a mark whole, clear of all that
- *  lies on the map, and not at all when it is. */
-function bringInSight(m: maplibregl.Map, el: HTMLElement, mark: Position, duration: number): void {
-  const [size, on] = [sizeOf(el), lying(el)];
-  const at = m.project(mark);
-  if (isClear(at, size, on)) return;
-  const to = clearing(size, on, at);
-  // On a small screen it may never be clear, and is where it is best.
-  if (Math.hypot(to.x - at.x, to.y - at.y) < 1) return;
-  m.fitBounds([mark, mark], { padding: towards(el, to), maxZoom: m.getZoom(), duration });
-}
+const pointOf = (p: FloodPlace): Position => [p.lng, p.lat];
 
-/** How far from a mark a tap still means it. A finger covers more than a mouse. */
-const reach = () => (window.matchMedia("(pointer: coarse)").matches ? 22 : 10);
-
-/** Marks a place with its name. */
-function pin(m: maplibregl.Map, name: string, at: Position): maplibregl.Marker {
+/** A mark with a name over it. */
+function pinOf(name: string, ...kinds: string[]): HTMLElement {
   const element = document.createElement("div");
-  element.className = "pin";
+  element.className = ["pin", ...kinds].join(" ");
   const label = document.createElement("span");
   label.textContent = name;
   element.append(label);
   // The card beside the map already says all this in words.
   element.setAttribute("aria-hidden", "true");
-  return new maplibregl.Marker({ element, anchor: "bottom" }).setLngLat(at).addTo(m);
+  return element;
 }
+
+const pin = (m: maplibregl.Map, at: Position, name: string, ...kinds: string[]) =>
+  new maplibregl.Marker({ element: pinOf(name, ...kinds), anchor: "bottom" })
+    .setLngLat(at)
+    .addTo(m);
+
+/** What the mark of a reported place takes up with its name. How wide that is, and in
+ *  how many lines, depends on the style and on what letters the reader has. */
+function whole(el: HTMLElement, p: FloodPlace): Box {
+  const pin = pinOf(fullPlace(p), "flood");
+  el.append(pin);
+  const { offsetWidth: width, offsetHeight: height } = pin.firstElementChild as HTMLElement;
+  pin.remove();
+  return withName({ width, height });
+}
+
+/** Where on the map a mark has to go to be seen whole with its name, clear of all that
+ *  lies on the map, and no further than that takes. Nothing when it is there. */
+function aside(m: maplibregl.Map, el: HTMLElement, p: FloodPlace): Point | undefined {
+  const [at, size, on, all] = [m.project(pointOf(p)), sizeOf(el), lying(el), whole(el, p)];
+  if (isClear(at, size, on, all)) return;
+  const to = clearing(size, on, all, at);
+  // On a small screen it may never be clear, and is where it is best.
+  if (Math.hypot(to.x - at.x, to.y - at.y) >= 1) return to;
+}
+
+function bringInSight(m: maplibregl.Map, el: HTMLElement, p: FloodPlace, duration: number): void {
+  const to = aside(m, el, p);
+  if (!to) return;
+  const mark = pointOf(p);
+  m.fitBounds([mark, mark], { padding: towards(el, to), maxZoom: m.getZoom(), duration });
+}
+
+/** A map whose zoom buttons and keys can be told about which point to zoom. A wheel, a
+ *  double click and two fingers have one of their own. */
+class SteeredMap extends maplibregl.Map {
+  /** The point for making everything so many times as large, or none for the middle. */
+  about?: (times: number) => Point | undefined;
+
+  override easeTo(to: maplibregl.EaseToOptions, data?: { originalEvent?: Event }): this {
+    const now = this.getZoom();
+    const zoom = Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), to.zoom ?? now));
+    // The arrow keys come this way too, with the zoom that there is.
+    const about =
+      data?.originalEvent && !to.around && zoom !== now ? this.about?.(2 ** (zoom - now)) : undefined;
+    return super.easeTo(about ? { ...to, around: this.unproject([about.x, about.y]) } : to, data);
+  }
+}
+
+/** How far from a mark a tap still means it. A finger covers more than a mouse. */
+const reach = () => (window.matchMedia("(pointer: coarse)").matches ? 22 : 10);
 
 /** A button under the zoom buttons that frames the country again. */
 class HomeControl implements maplibregl.IControl {
@@ -275,6 +317,10 @@ export default function MapView(props: Props) {
   const now = useRef({ ...props, manifest });
   now.current = { ...props, manifest };
 
+  /** Open while the map is built again, for other colours or another background: it
+   *  is where the reader had it, also when that is behind something. */
+  const kept = useRef(camera.id > 1 && "center" in camera.to ? flood : null);
+
   const ink = inkOn(dark, background);
   // Lines have to stand out from a picture, and only to divide up a map.
   const lineOpacity = background === "map" ? 0.55 : 0.85;
@@ -300,9 +346,9 @@ export default function MapView(props: Props) {
     });
     maplibregl.addProtocol("pmtiles", reader.load);
 
-    let m: maplibregl.Map;
+    let m: SteeredMap;
     try {
-      m = new maplibregl.Map({
+      m = new SteeredMap({
         container: el,
         style: basemapStyle(m0, isDark, now.current.background),
         ...("center" in first.to
@@ -313,9 +359,9 @@ export default function MapView(props: Props) {
                 fitBoundsOptions: { padding: padding(el, first.to.besideCard) },
               }
             : {
-                bounds: [first.to.mark, first.to.mark] as [Position, Position],
+                bounds: [pointOf(first.to.mark), pointOf(first.to.mark)] as [Position, Position],
                 fitBoundsOptions: {
-                  padding: towards(el, clearing(sizeOf(el), lying(el))),
+                  padding: towards(el, clearing(sizeOf(el), lying(el), whole(el, first.to.mark))),
                   maxZoom: first.to.zoom,
                 },
               }),
@@ -346,7 +392,14 @@ export default function MapView(props: Props) {
 
     // The link has the view of whoever sent it, whose screen may have been larger.
     const { flood: opened } = now.current;
-    if (opened && "center" in first.to) bringInSight(m, el, [opened.lng, opened.lat], 0);
+    if (opened && "center" in first.to && !kept.current) bringInSight(m, el, opened, 0);
+    m.about = (times) => {
+      const open = now.current.flood;
+      if (!open) return;
+      const [at, size, on] = [m.project(pointOf(open)), sizeOf(el), lying(el)];
+      // Not when the reader has moved it behind something: they are looking at the rest.
+      return isClear(at, size, on) ? zoomAbout(times, at, size, on, whole(el, open)) : undefined;
+    };
 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new HomeControl(() => now.current.onHome()), "top-right");
@@ -486,8 +539,8 @@ export default function MapView(props: Props) {
       });
       if (seen) m.flyTo({ ...seen, zoom: Math.max(least, seen.zoom ?? 0), duration: flight() });
     } else {
-      m.fitBounds([to.mark, to.mark], {
-        padding: towards(el, clearing(sizeOf(el), lying(el))),
+      m.fitBounds([pointOf(to.mark), pointOf(to.mark)], {
+        padding: towards(el, clearing(sizeOf(el), lying(el), whole(el, to.mark))),
         maxZoom: to.zoom,
         duration: flight(),
       });
@@ -554,7 +607,7 @@ export default function MapView(props: Props) {
         paint: { "text-color": ink.text, "text-halo-color": ink.halo, "text-halo-width": 1.3 },
       },
       // In the place of the background's own, however late it is that they are missed.
-      m.getLayer(FLOOD_TOWNS) && FLOOD_TOWNS,
+      m.getLayer(FLOODS_ON_TOP) && FLOODS_ON_TOP,
     );
     return () => {
       if (!map.current) return;
@@ -783,6 +836,21 @@ export default function MapView(props: Props) {
     });
     const before = [MAIN_TOWNS, TOWNS].find((id) => m.getLayer(id));
     const town: maplibregl.ExpressionSpecification = ["coalesce", ["get", "town"], ""];
+    const icon = {
+      "icon-image": ["get", "icon"],
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        // A town's is as large as it was a moment before, when it was the only one.
+        ...[10, ["case", ["has", "town"], 0.95, 0.7]],
+        ...[13, 1],
+        ...[15, 1.15],
+      ],
+      "icon-offset": ["get", "off"],
+      // Every one of them is there.
+      "icon-allow-overlap": true,
+    } as unknown as maplibregl.SymbolLayerSpecification["layout"];
     m.addLayer(
       {
         id: FLOOD_NAMES,
@@ -810,19 +878,7 @@ export default function MapView(props: Props) {
         source: FLOODS,
         minzoom: OWN_MARKS,
         layout: {
-          "icon-image": ["get", "icon"],
-          "icon-size": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            // A town's is as large as it was a moment before, when it was the only one.
-            ...[10, ["case", ["has", "town"], 0.95, 0.7]],
-            ...[13, 1],
-            ...[15, 1.15],
-          ] as unknown as maplibregl.ExpressionSpecification,
-          "icon-offset": ["get", "off"],
-          // Every one of them is there, and no other name is written over it.
-          "icon-allow-overlap": true,
+          ...icon,
           // A picture has no names but these.
           "text-field":
             background === "satellite"
@@ -837,6 +893,15 @@ export default function MapView(props: Props) {
       },
       before,
     );
+    // The names of the main towns come before them, or the marks in the middle of
+    // Freetown would drive its name away. And so they are drawn once more, over it.
+    m.addLayer({
+      id: FLOODS_ON_TOP,
+      type: "symbol",
+      source: FLOODS,
+      minzoom: OWN_MARKS,
+      layout: { ...icon, "icon-ignore-placement": true },
+    });
     m.addLayer({
       id: FLOOD_TOWNS,
       type: "symbol",
@@ -862,7 +927,7 @@ export default function MapView(props: Props) {
     if (m.getLayer(NAMES)) m.moveLayer(NAMES, FLOOD_NAMES);
     return () => {
       if (!map.current) return;
-      for (const id of [FLOOD_TOWNS, FLOODS, FLOOD_NAMES]) m.removeLayer(id);
+      for (const id of [FLOOD_TOWNS, FLOODS_ON_TOP, FLOODS, FLOOD_NAMES]) m.removeLayer(id);
       for (const id of [FLOOD_TOWNS, FLOODS]) m.removeSource(id);
     };
   }, [background, marks, ready, ink]);
@@ -873,12 +938,11 @@ export default function MapView(props: Props) {
     const m = map.current;
     if (!m || !ready || !marks) return;
     const other: maplibregl.ExpressionSpecification = ["!=", ["get", "id"], flood?.id ?? ""];
-    for (const id of [FLOODS, FLOOD_TOWNS]) m.setFilter(id, other);
+    for (const id of [FLOODS, FLOODS_ON_TOP, FLOOD_TOWNS]) m.setFilter(id, other);
     m.setFilter(FLOOD_NAMES, ["all", other, [">=", ["zoom"], ["get", "from"]]]);
     if (!flood) return;
-    const marker = pin(m, fullPlace(flood), [flood.lng, flood.lat]);
-    marker.addClassName("flood");
-    if (flood.position !== "place") marker.addClassName("near");
+    const near = flood.position === "place" ? [] : ["near"];
+    const marker = pin(m, pointOf(flood), fullPlace(flood), "flood", ...near);
     return () => {
       marker.remove();
     };
@@ -887,21 +951,21 @@ export default function MapView(props: Props) {
   // --- and keep it in sight -----------------------------------------------------------
   // The card opens over the map, a notice comes, somebody unfolds the credit or turns
   // the phone: whenever what lies on the map is another size, the mark steps aside. Not
-  // when the reader has moved it behind something.
+  // when the reader has moved it behind something, or has gone to where they are.
   useEffect(() => {
     const m = map.current;
     const el = container.current;
     if (!m || !el || !ready || !flood) return;
-    const mark: Position = [flood.lng, flood.lat];
-    let hidden = false;
+    let hidden = kept.current === flood && aside(m, el, flood) !== undefined;
+    kept.current = null;
     /** Something changed while the map was moving. */
     let due = false;
     const look = () => {
       due = m.isMoving();
-      if (!due && !hidden) bringInSight(m, el, mark, flight());
+      if (!due && !hidden) bringInSight(m, el, flood, flight());
     };
-    const moved = (e: maplibregl.MapLibreEvent) => {
-      if (e.originalEvent) hidden = !isClear(m.project(mark), sizeOf(el), lying(el));
+    const moved = (e: maplibregl.MapLibreEvent & { geolocateSource?: boolean }) => {
+      if (e.originalEvent || e.geolocateSource) hidden = aside(m, el, flood) !== undefined;
       if (due) look();
     };
     const sizes = new ResizeObserver(look);
@@ -1016,7 +1080,7 @@ export default function MapView(props: Props) {
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !place) return;
-    const marker = pin(m, place.name, [place.lng, place.lat]);
+    const marker = pin(m, [place.lng, place.lat], place.name);
     return () => {
       marker.remove();
     };

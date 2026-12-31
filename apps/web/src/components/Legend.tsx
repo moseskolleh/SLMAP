@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import Link from "./Link";
 import { years, type FloodPlace } from "@/lib/floods";
 import { getLayer, type Layer } from "@/lib/manifest";
@@ -85,10 +87,16 @@ export default function Legend({
   const manifest = useManifest();
   const layer = layerId ? getLayer(manifest, layerId) : undefined;
   const ready = layer?.status === "ready" ? layer : undefined;
+  // What the marks are is at the top, and the button for them at the end.
+  const body = useRef<HTMLDivElement>(null);
+  const marked = floods !== null;
+  useEffect(() => {
+    if (marked) body.current?.scrollTo(0, 0);
+  }, [marked]);
   if (!ready && !floods) return null;
   return (
     <div className="legend">
-      <div className="legend-body">
+      <div className="legend-body" ref={body}>
         {floods && (
           <FloodMarks floods={floods} lang={lang} onPictures={onPictures} framed={framed} />
         )}

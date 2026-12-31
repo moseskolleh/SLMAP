@@ -406,6 +406,16 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .pin.flood.near::after {
   background: linear-gradient(var(--mark-edge), var(--mark-edge)) center / 5px 5px no-repeat var(--mark);
 }
+/* Where the reader's own colours take the place of all others, it would be empty, with a
+   hole or without. The marks beside it, and those of the legend, keep their colours. */
+.pin.flood::after { forced-color-adjust: none; }
+/* Some of the names are long, and on a small map there is the card as well. */
+@container (max-width: 560px) {
+  .pin.flood span {
+    max-width: 160px; padding: 4px 10px; border-radius: 12px;
+    line-height: 1.3; text-align: center; white-space: normal;
+  }
+}
 
 /* MapLibre's own controls, in this page's colours. Its stylesheet is loaded
    after this one and wins every tie, so each selector here says a little more
@@ -634,6 +644,17 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
    the layer are a scroll away from what the marks mean. */
 @media (max-width: 860px) and (orientation: portrait), (max-width: 560px), (max-height: 500px) {
   .map-wrap:has(.report) .legend { max-height: 92px; }
+}
+/* What the marks mean is not to be cut. It has more lines in a legend that lies on a
+   narrow map, and one more with the link that comes after it in a frame. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 561px) {
+  .map-wrap:has(.report) .legend:has(.legend-floods a) { max-height: 118px; }
+  @container (max-width: 411px) {
+    .map-wrap:has(.report) .legend { max-height: 118px; }
+  }
+}
+@container (max-width: 411px) {
+  .map-wrap:has(.report) .legend:has(.legend-floods a) { max-height: 118px; }
 }
 /* And in a window that is lower still, all of the card scrolls, or its name would
    leave no room for anything under it. */
