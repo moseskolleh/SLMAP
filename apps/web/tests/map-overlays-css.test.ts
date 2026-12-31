@@ -20,12 +20,13 @@ const css = fs
   .readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** The body of every rule whose selector list names `selector` exactly,
- *  media queries included. */
+/** The body of every rule for `selector`, wherever it is said to be: media queries
+ *  are included, and so is the scroller of the one card that has rules of its own. */
 function rules(selector: string): string[] {
   const out: string[] = [];
   for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (selectors.split(",").map((s) => s.trim()).includes(selector)) out.push(body);
+    const some = selectors.split(",").map((s) => s.trim());
+    if (some.some((s) => s === selector || s.endsWith(` ${selector}`))) out.push(body);
   }
   return out;
 }
@@ -38,6 +39,8 @@ const properties = (body: string) =>
 
 const PAIRS: [card: string, scroller: string][] = [
   [".unit-readout", ".unit-body"],
+  // In a low window all of the card scrolls: the head with the body.
+  [".unit-readout", ".report-all"],
   [".search-results", ".search-results ul"],
   [".legend", ".legend-body"],
   [".map .maplibregl-ctrl.maplibregl-ctrl-attrib", ".map .maplibregl-ctrl-bottom-right"],

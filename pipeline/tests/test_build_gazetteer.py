@@ -6,6 +6,7 @@ readers search is those, not the code that made them.
 """
 import io
 import json
+import re
 import zipfile
 from collections import Counter
 
@@ -329,9 +330,11 @@ def test_nothing_from_openstreetmap_is_in_the_other_file(freetown_json):
         assert "OpenStreetMap" not in p["source"]
 
 
-def test_a_position_with_no_source_says_it_is_approximate(freetown_json):
+def test_no_position_in_freetown_is_a_guess(freetown_json):
+    """Culvert's was, and it was 3 km out."""
     for p in rows(freetown_json):
-        assert (p["source"] == "entered by hand") == bool(p.get("approximate")), p["name"]
+        assert re.match(r"COD-AB level 4, SL\d+$|NGA GEOnet |.+ 2025, https://doi\.org/",
+                        p["source"]), p
 
 
 def test_the_freetown_places_are_in_the_peninsula(freetown_json):

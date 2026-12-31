@@ -260,7 +260,8 @@ river, and more than half of the ground with a colour lies outside them.
 ## Known failure modes
 
 - **Floods in towns are not on it**, and water beside houses hardly ever is. A wall and the ground
-  before it throw the beam straight back.
+  before it throw the beam straight back. For towns there is a list of [the floods that reports
+  name](reported-floods.md).
 - **Most of what is gone within twelve days is missing.** The satellite comes by every twelve days,
   and a season counts with water on two evenings. So water that stands for less than 12 days is
   mostly missed, and some that stands for less than 24 days too.

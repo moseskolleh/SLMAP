@@ -48,10 +48,12 @@ opened and read. The table holds the floods that we found, not all that there we
 [FloodList](https://floodlist.com/africa/sierra-leone-floods-august-2022) says 17
 August.
 
-(²) **Our map may have Culvert in the wrong place.** Its position was entered by
+(²) **Our map had Culvert in the wrong place.** Its position was entered by
 hand. A [paper of 2025](https://doi.org/10.4102/jamba.v17i1.1904) puts it about 3 km
 to the north-west, and a [local report](https://sierraloaded.sl/news/culvert-community-residents-demand/)
-puts it near Cline Town, which fits the paper.
+puts it near Cline Town, which fits the paper. The map has had the paper's position since
+25 December 2026. On this page "our point" for Culvert is the old one, and the "other one" is
+the paper's.
 
 (³) The day, 14 August, is known to us only from quotations in search results.
 
@@ -72,8 +74,8 @@ only in [the check of radar](radar-check.md#freetown). The flood is also in the
 [![Map of Kroo Bay: nearly all the ground was never water in a clear picture](flood-check/kroo-bay.png)](flood-check/kroo-bay.png)
 
 *Kroo Bay in the record. Maps of [Susan's Bay](flood-check/susans-bay.png),
-[Culvert](flood-check/culvert.png) and [Lumley](flood-check/lumley.png), both at our
-map's position.*
+[Culvert](flood-check/culvert.png) and [Lumley](flood-check/lumley.png), both where our
+map had them then.*
 
 **The few wet views look like mistakes, not floods.** There are 404 at our four points, and
 77 to 88% of them are from November to January, after the rains. From June to October there
@@ -267,4 +269,5 @@ takes about half an hour, later ones about seven minutes.
 
 **What would settle more:** a list of floods with dates and places from the National
 Disaster Management Agency, and somebody who knows Culvert and Lumley to put them on the
-map.
+map. What news and aid reports say is [a list of its own](methods/reported-floods.md) since 25
+December 2026.

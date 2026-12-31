@@ -136,6 +136,14 @@ describe("the constructs the methods docs actually use", () => {
     const html = renderMarkdown("| A | B |\n|---|---|\n| 1 | 2 |");
     expect(html).toContain("<th>A</th>");
     expect(html).toContain("<td>2</td>");
+    expect(renderMarkdown("| | B |\n|---|---|\n| 1 | 2 |")).toContain("<tr><td></td><th>B</th></tr>");
+  });
+
+  it("gives each table a name of its own, for whoever goes from one to the next", () => {
+    const table = "| A |\n|---|\n| 1 |\n";
+    const html = renderMarkdown(`## Source\n\n${table}\n${table}\n## Other\n\n${table}`);
+    const names = [...html.matchAll(/aria-label="([^"]+)"/g)].map(([, name]) => name);
+    expect(names).toEqual(["Table: Source", "Table 2: Source", "Table: Other"]);
   });
 
   it("renders lists, quotes and fences", () => {

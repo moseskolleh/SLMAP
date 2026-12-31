@@ -39,8 +39,10 @@ describe("the places that come with the page", () => {
     expect(districts.filter((d) => !covered.has(d))).toEqual([]);
   });
 
-  it("mark the one position that has no source", () => {
-    expect(inPage.filter((p) => p.approximate).map((p) => p.id)).toEqual(["culvert"]);
+  it("have Culvert where it is, by Cline Bay", () => {
+    // It was 3 km to the south-east of this until December 2026.
+    const [culvert] = inPage.filter((p) => p.id === "culvert");
+    expect([culvert.lng, culvert.lat]).toEqual([-13.2061, 8.4859]);
   });
 
   it("are inside Sierra Leone's bounding box, every one", () => {

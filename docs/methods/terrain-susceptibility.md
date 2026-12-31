@@ -131,13 +131,15 @@ and others, 2024). Differences of a metre or two on this map mean nothing.
   it, and in Freetown they are often the cause.
 - **It is ground from more than ten years ago.** Along the shore of Freetown
   people have since made land with rubbish and stones. That land is water here, or
-  lower than it is now. New pits, dams and roads are missing too.
+  lower than it is now. The pin of [Culvert](places.md) in the search box, at the head
+  of Cline Bay, stands where this map still has the bay. New pits, dams and roads are
+  missing too.
 - **Small streams and steep banks.** A cell is 30 m wide. A gully of 5 m, or a
   cliff with houses at its foot, is one number for the whole of it. Susan's Bay is
   such a place: the cells there mix the shore with the slope behind it.
 - **The pin is not the place.** The positions of
-  [Susan's Bay, Lumley and Culvert](places.md) in the search box lie on higher
-  ground than the parts of them that flood. Look at the ground around the pin.
+  [Susan's Bay and Lumley](places.md) in the search box lie on higher ground than the
+  parts of them that flood. Look at the ground around the pin.
 - **The coast is measured from the sea at its middle height.** Tides, waves and
   storms come on top.
 - **Trees that were left in.** Where forest was only partly taken off the model, a

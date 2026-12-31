@@ -23,6 +23,10 @@ test("after one visit the map works without a connection", async ({ page, contex
   await expect(card(page).getByRole("heading")).toHaveText("Falaba");
   await expect(page.locator(".notices")).toContainText("You are offline");
 
+  // The reported floods, which are in the page itself.
+  await openMap(page, "?floods=makeni");
+  await expect(card(page)).toContainText("Reported floods, ");
+
   // A village, which the first visit never asked for.
   await searchBox(page).fill("Mabonto");
   await expect(found(page).first()).toContainText("Mabonto");

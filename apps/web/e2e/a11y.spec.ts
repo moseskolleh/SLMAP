@@ -25,6 +25,9 @@ const PAGES = [
   "methods/water-seen/",
   "methods/water-in-rains/",
   "methods/flood-frequency/",
+  "methods/reported-floods/",
+  "methods/vegetation-anomaly/",
+  "floods/",
   "data/",
   "about/",
   "offline/",
@@ -69,6 +72,18 @@ for (const colorScheme of ["light", "dark"] as const) {
       await openMap(page, "embed/?layer=vegetation-anomaly");
       await expect(legend).toBeVisible();
       await check(page, "a layer in a frame");
+    });
+
+    test("the map, with the floods that reports name", async ({ page }) => {
+      await openMap(page, "?floods=all");
+      await expect(page.locator(".legend")).toBeVisible();
+      await check(page, "the marks");
+      await openMap(page, "?floods=makeni&lang=kri&bg=hybrid");
+      await expect(card(page)).toBeVisible();
+      await check(page, "the reports of a town, over the pictures");
+      await openMap(page, "embed/?floods=kroo-bay");
+      await expect(card(page)).toBeVisible();
+      await check(page, "the reports of a place, in a frame");
     });
 
     test("the map, with a chiefdom chosen, in Krio", async ({ page }) => {

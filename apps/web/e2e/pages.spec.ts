@@ -109,6 +109,7 @@ test("a file is saved under a name that says what it is", async ({ page }) => {
   for (const [link, name] of [
     ["Districts, as a table", "sierra-leone-districts.csv"],
     ["Chiefdoms before 2017, as a map", "sierra-leone-chiefdoms-before-2017.geojson"],
+    ["Floods reported in towns", "sierra-leone-reported-town-floods.csv"],
   ]) {
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: link }).click();
@@ -138,5 +139,8 @@ test.describe("without JavaScript", () => {
     await expect(page.getByRole("link", { name: "Kroo Bay" })).toBeVisible();
     await page.getByRole("link", { name: "Data", exact: true }).click();
     await expect(page.getByRole("link", { name: "Districts, as a table" })).toBeVisible();
+    await page.getByRole("link", { name: "Floods", exact: true }).click();
+    await page.getByRole("link", { name: "Makeni", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Makeni", exact: true })).toBeInViewport();
   });
 });

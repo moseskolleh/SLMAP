@@ -2,6 +2,7 @@
  * Every view is addressable:
  *   /?place=kroo-bay&layer=vegetation-anomaly&lang=kri
  *   /?lng=-13.2417&lat=8.4878&z=15&unit=SL0402&bg=satellite
+ *   /?floods=makeni&layer=water-in-rains
  *
  * This is the distribution mechanism, not a nicety. A reporter shares a link to
  * the exact place they're writing about. Shares are also the impact evidence a
@@ -32,6 +33,10 @@ export interface ViewState {
   lat: number;
   zoom: number;
   layer: string | null;
+  /** The places whose floods were reported: the id of the one that is open,
+   *  ALL_FLOODS with none open, or null when they are not shown. They lie over
+   *  whatever layer is on. */
+  floods: string | null;
   place: string | null;
   /** Which boundary level is drawn, or null for none. */
   admin: AdminLevelId | null;
@@ -42,11 +47,15 @@ export interface ViewState {
   lang: Lang;
 }
 
+/** All the reported floods, and none of them open. */
+export const ALL_FLOODS = "all";
+
 export const DEFAULT_VIEW: ViewState = {
   lng: -11.8,
   lat: 8.45,
   zoom: 7.2,
   layer: null,
+  floods: null,
   place: null,
   // District is the level Sierra Leonean reporting is done at, and it is the
   // middle of the three by weight. Chiefdom is roughly twice the bytes,
@@ -61,10 +70,12 @@ export const DEFAULT_VIEW: ViewState = {
 /** The country, as the map frames it when a link says nothing else. */
 export const COUNTRY: Bounds = bundledManifest.basemap.bounds;
 
-/** How far past the border the map can be dragged, in degrees. */
+/** How far past the border the map can be dragged, in degrees. Further over the sea:
+ *  that is where the legend is, and in a small frame the country is beside it. */
 const MARGIN = 1.5;
+const SEA_MARGIN = 3;
 export const PAN_BOUNDS: Bounds = [
-  COUNTRY[0] - MARGIN,
+  COUNTRY[0] - SEA_MARGIN,
   COUNTRY[1] - MARGIN,
   COUNTRY[2] + MARGIN,
   COUNTRY[3] + MARGIN,
@@ -111,6 +122,7 @@ export function parseView(sp: URLSearchParams): ViewState {
     lat,
     zoom,
     layer: sp.get("layer") || null,
+    floods: sp.get("floods") || null,
     place: sp.get("place") || null,
     // "none" is how a share says "I turned the boundaries off" — distinct from
     // the parameter being absent, which means "use the default".
@@ -134,6 +146,7 @@ export function serialiseView(v: ViewState, { position = true } = {}): string {
     sp.set("z", v.zoom.toFixed(1));
   }
   if (v.layer) sp.set("layer", v.layer);
+  if (v.floods) sp.set("floods", v.floods);
   if (v.place) sp.set("place", v.place);
   if (v.admin !== DEFAULT_VIEW.admin) sp.set("adm", v.admin ?? "none");
   if (v.unit) sp.set("unit", v.unit);

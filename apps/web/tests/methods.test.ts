@@ -13,10 +13,14 @@ describe("the methods pages", () => {
     }
   });
 
-  it("come in the order of the map's panel, then what the map is drawn on", () => {
+  it("come in the order of the map's panel, then what lies over and under the layers", () => {
     const layers = bundledManifest.layers.map((l) => l.methods);
     expect(pages.slice(0, layers.length).map((p) => p.slug)).toEqual(layers);
-    expect(pages.slice(layers.length).map((p) => p.slug)).toEqual(["admin-boundaries", "places"]);
+    expect(pages.slice(layers.length).map((p) => p.slug)).toEqual([
+      "admin-boundaries",
+      "places",
+      "reported-floods",
+    ]);
   });
 
   it("say which layers are not built yet, and what each is called on the map", () => {

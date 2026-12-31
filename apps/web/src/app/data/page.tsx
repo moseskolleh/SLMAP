@@ -12,7 +12,7 @@ import { pageMeta, pageUrl, REPO, SITE_URL } from "@/lib/site";
 import { COUNTRY } from "@/lib/url-state";
 
 const DESCRIPTION =
-  "The districts and provinces of Sierra Leone and the names of its towns and villages, as GeoJSON and CSV, with where they come from, their licences and how to cite them.";
+  "The districts and provinces of Sierra Leone, the names of its towns and villages, and the floods reported in towns, as GeoJSON and CSV, with their sources and licences and how to cite them.";
 
 export const metadata = pageMeta({
   title: "Download the data",
@@ -73,20 +73,32 @@ const IN_USE: Source[] = [
   {
     name: "OCHA COD-AB",
     url: "https://data.humdata.org/dataset/cod-ab-sle",
-    use: "The borders, their p-codes, and the neighbourhoods of Freetown. Credit OCHA and the Government of Sierra Leone.",
+    use: "The borders, their p-codes, the neighbourhoods of Freetown, and the position of Malama among the reported floods. Credit OCHA and the Government of Sierra Leone.",
     licence: link(CC_BY_IGO),
   },
   {
     name: "OpenStreetMap",
     url: "https://www.openstreetmap.org/copyright",
-    use: "Towns and villages, and the background map, which is drawn from it by Protomaps. Credit “© OpenStreetMap contributors”.",
+    use: "Towns and villages, where the reported floods are, and the background map, which is drawn from it by Protomaps. Credit “© OpenStreetMap contributors”.",
     licence: <>{link(ODBL)}. What you make from it carries the same licence</>,
+  },
+  {
+    name: "News sites, the disaster agency and aid agencies",
+    url: pageUrl("/floods"),
+    use: "The floods reported in towns: the place, the day and what was flooded, as far as the reports say. Each flood in the list has the links to its reports.",
+    licence: "Each report belongs to those who wrote it",
   },
   {
     name: "GEOnet Names Server",
     url: "https://geonames.nga.mil/geonames/GNSHome/index.html",
     use: "The positions of Freetown, Kroo Bay, Kissy and Wellington. Credit the US National Geospatial-Intelligence Agency.",
     licence: "None needed",
+  },
+  {
+    name: "Sam-Mbomah and others (2025)",
+    url: "https://doi.org/10.4102/jamba.v17i1.1904",
+    use: "The position of Culvert, in Freetown. Cite the study.",
+    licence: "None needed for a position",
   },
   {
     name: "EOxCloudless",
@@ -229,13 +241,13 @@ function structuredData(): string {
   return JSON.stringify({
     "@context": "https://schema.org",
     "@type": "Dataset",
-    name: "Districts, provinces and place names of Sierra Leone",
+    name: "Districts, place names and reported town floods of Sierra Leone",
     description: DESCRIPTION,
     url: pageUrl("/data"),
     isAccessibleForFree: true,
     creator: person,
     license: [CC_BY_IGO.url, ODBL.url],
-    keywords: ["Sierra Leone", "administrative boundaries", "p-code", "districts", "gazetteer"],
+    keywords: ["Sierra Leone", "administrative boundaries", "p-code", "districts", "gazetteer", "floods"],
     spatialCoverage: {
       "@type": "Place",
       name: "Sierra Leone",

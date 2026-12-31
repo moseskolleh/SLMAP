@@ -12,12 +12,19 @@
  * the only chiefdom outlines there are predate 2017, and search should not
  * send someone to a chiefdom that has since been divided. See
  * docs/methods/admin-boundaries.md.
+ *
+ * And the places of the reported floods, where those lists do not have them:
+ * a road, a bridge, a bay with a name of its own. What is found is the reports.
  */
+import type { FloodPlace } from "./floods";
 import { distanceKm } from "./geo";
 import type { Place, PlaceKind } from "./places";
 import { fullName, type Unit } from "./units";
 
-export type Hit = { type: "place"; place: Place } | { type: "unit"; unit: Unit };
+export type Hit =
+  | { type: "place"; place: Place }
+  | { type: "unit"; unit: Unit }
+  | { type: "flood"; flood: FloodPlace };
 
 export interface Results {
   hits: Hit[];
@@ -64,6 +71,8 @@ const PLACE_WEIGHT: Record<PlaceKind, number> = {
   hamlet: 6,
 };
 const UNIT_WEIGHT = { adm2: 2, adm1: 3, adm3: 7 } as const;
+/** And no more for a village that has reports: Tombo goes before Tombo Park. */
+const FLOOD_WEIGHT = PLACE_WEIGHT.neighbourhood;
 
 const unique = (xs: string[]) => [...new Set(xs)];
 
@@ -85,22 +94,23 @@ function tier(e: Entry, q: string, squashed: string, words: string[], named: Set
   // Bo, and listing them before Bo Waterside would hide it.
   const large = e.weight <= PLACE_WEIGHT.neighbourhood;
   const exact = e.squashed.includes(squashed);
-  if (exact && large) return 0;
-  if (large && e.names.some((n) => n.startsWith(`${q} `))) return 1;
+  // Juba is also called Kaningo, and there is a Kaningo beside it.
+  if (exact && large) return e.squashed[0] === squashed ? 0 : 1;
+  if (large && e.names.some((n) => n.startsWith(`${q} `))) return 2;
   // Someone who types "Kono" gets the district, and then the towns in it:
   // no town is called Kono, and Koidu is what they may be after.
-  if (e.weight <= PLACE_WEIGHT.town && e.within.some((code) => named.has(code))) return 2;
-  if (exact) return 3;
+  if (e.weight <= PLACE_WEIGHT.town && e.within.some((code) => named.has(code))) return 3;
+  if (exact) return 4;
   if (e.names.some((n) => n.startsWith(q)) || e.squashed.some((n) => n.startsWith(squashed))) {
-    return 4;
+    return 5;
   }
-  if (e.names.some((n) => n.includes(` ${q}`))) return 5;
-  if (e.squashed.some((n) => n.includes(squashed))) return 6;
+  if (e.names.some((n) => n.includes(` ${q}`))) return 6;
+  if (e.squashed.some((n) => n.includes(squashed))) return 7;
   if (words.length > 1) {
     const own = e.names.flatMap((n) => n.split(" "));
     const starts = (list: string[], w: string) => list.some((x) => x.startsWith(w));
     if (words.some((w) => starts(own, w)) && words.every((w) => starts(own, w) || starts(e.where, w))) {
-      return 7;
+      return 8;
     }
   }
   return null;
@@ -150,8 +160,22 @@ const byRank = (a: [number, Entry], b: [number, Entry]) =>
 export type Search = (query: string, limit?: number) => Results;
 
 /** Builds the index once and returns the function that searches it. */
-export function createSearch(units: Unit[], places: Place[]): Search {
+export function createSearch(
+  units: Unit[],
+  places: Place[],
+  floods: FloodPlace[] = [],
+): Search {
   const byCode = new Map(units.map((u) => [u.pcode, u]));
+  const namesOf = (p: Place) => [p.name, ...(p.also ?? [])];
+  // The reported places that the lists have too, under the same name. Under
+  // another one it is found by that as well: "Culvert", and "Race Course".
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const listed = new Set(
+    floods.flatMap((f) => {
+      const p = byId.get(f.search ?? f.id);
+      return p && namesOf(p).some((n) => normalise(n) === normalise(f.name)) ? [p.id] : [];
+    }),
+  );
   const areasOf = (code: string | null): Unit[] => {
     const u = code ? byCode.get(code) : undefined;
     return u ? [u, ...areasOf(u.parent)] : [];
@@ -171,13 +195,18 @@ export function createSearch(units: Unit[], places: Place[]): Search {
     ...places.map((p) =>
       entry(
         { type: "place", place: p },
-        [p.name, ...(p.also ?? [])],
-        PLACE_WEIGHT[p.kind],
+        namesOf(p),
+        listed.has(p.id) ? Math.min(PLACE_WEIGHT[p.kind], FLOOD_WEIGHT) : PLACE_WEIGHT[p.kind],
         areasOf(p.district),
         // Nobody looks for "Kroo Bay, Western Area Urban".
         p.district.startsWith("SL04") ? "Freetown" : "",
       ),
     ),
+    ...floods
+      .filter((f) => !listed.has(f.search ?? f.id))
+      .map((f) =>
+        entry({ type: "flood", flood: f }, [f.name], FLOOD_WEIGHT, areasOf(f.district), f.town),
+      ),
   ];
 
   return (query, limit = 8) => {

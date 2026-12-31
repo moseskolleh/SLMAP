@@ -40,6 +40,23 @@ describe.each(["light", "dark"] as const)("the %s colours", (theme) => {
     expect(contrast(ink.river, ink.water), "river on water").toBeGreaterThanOrEqual(4.5);
   });
 
+  it("have marks of the reported floods that can be seen on any ground", () => {
+    // Whatever is under it, a picture too, either the mark or the edge around it
+    // stands out by the square root of this. The names beside the marks are
+    // letters of the same colour with the same edge.
+    for (const on of [ink, INK.pictures]) {
+      expect(Math.sqrt(contrast(on.report, on.halo))).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(ink.report, ink.land)).toBeGreaterThanOrEqual(4.5);
+    // And they are not taken for the names of districts, or for what is chosen.
+    const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
+    const inCss = (name: string) =>
+      [...css.matchAll(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "g"))].map((m) => m[1]);
+    // Light, dark, and on the pictures: the legend's marks and the chosen one's.
+    expect(inCss("mark")).toEqual([INK.light.report, INK.dark.report, INK.pictures.report]);
+    expect(inCss("mark-edge")).toEqual([INK.light.halo, INK.dark.halo, INK.pictures.halo]);
+  });
+
   it("have the sea apart from the land", () => {
     // Far less than a letter needs, for an area this size. In the dark there
     // is not much more to be had.

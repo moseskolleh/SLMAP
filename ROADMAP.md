@@ -542,10 +542,10 @@ province/district/chiefdom.
 > and hamlets from OpenStreetMap and 43 Freetown places from COD-AB level 4 and
 > the NGA names server, in two files because the licences differ. Every id an
 > old link may carry still works, and the build refuses to drop one. Several
-> hand-typed positions were wrong, Lungi by 3.9 km. **Known gap:** Culvert is
-> in no source found; it keeps its hand-entered position and is marked
-> approximate on the map. `docs/methods/places.md` has the accuracy measured
-> against the NGA server.
+> hand-typed positions were wrong, Lungi by 3.9 km. Culvert is in neither
+> source. It kept its hand-typed position until 25 December 2026, which was 3 km
+> out, and has the one from a study of 2025 since. `docs/methods/places.md` has the
+> accuracy measured against the NGA server.
 
 `places.ts` documents itself as temporary: 27 hand-typed approximate
 coordinates, *"NOT a data source"*. Build a real gazetteer from OSM plus
@@ -759,6 +759,13 @@ CLI in the workflow (`requirements.txt` notes they are not pip-installable).
 > floods, beyond its list of September 2024, whose chiefdoms the radar does not tell from the
 > others. **Known gap:** the bolilands are under water in every rainy season, and the grass that
 > stands in it hides that from the radar.
+>
+> **For towns the map has what people reported.** No satellite that we checked shows such floods,
+> so the owner chose, on 25 December 2026, to put the floods that news and aid reports name on the
+> map as points. They are in `data/reported-floods.json`, with [a page about how the list was
+> made](docs/methods/reported-floods.md). It is no layer, and nothing may be counted from it: most
+> floods are not in it, and those of Freetown and of the last years are in it far more often.
+> **Not done:** no person has checked the list, and a new flood is added by hand.
 
 The bar set by the methods doc: compare against known August inundation in
 **Kroo Bay, Susan's Bay, Culvert and Lumley**, plus whatever NDMA holds on 2017

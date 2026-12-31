@@ -50,6 +50,9 @@ export const INK = {
     quiet: "#545e6b",
     /** The names of rivers and bays. */
     river: "#2a5266",
+    /** The marks of the reported floods, with `halo` around them. A colour that no
+     *  layer has, and not the red or amber of a warning. --mark in globals.css. */
+    report: "#701a75",
     halo: "#ffffff",
     land: "#f6f5f1",
     water: "#b9ccd6",
@@ -63,6 +66,7 @@ export const INK = {
     text: "#e2e8f0",
     quiet: "#a3afbd",
     river: "#8fb4c9",
+    report: "#f0abfc",
     halo: "#0d1117",
     land: "#222b38",
     water: "#0b131b",
@@ -78,6 +82,7 @@ export const INK = {
     text: "#ffffff",
     quiet: "#e2e8f0",
     river: "#cfe6f2",
+    report: "#f0abfc",
     halo: "#0d1117",
     land: "#222b38",
     water: "#0b131b",
@@ -448,6 +453,14 @@ const DOTS: Record<string, { radius: number; ring: boolean; solid: boolean }> = 
   spot: { radius: 1.8, ring: false, solid: true },
 };
 
+/** And the marks of the reported floods. They are diamonds, because every other
+ *  mark on the map is round: whole where the place itself is known, and with a
+ *  hole where only its road or its town is. */
+export const FLOOD = "flood";
+export const FLOOD_NEAR = "flood-near";
+/** From the middle to a corner: of the edge, of what is in it, and of the hole. */
+const DIAMOND = { edge: 9.5, fill: 6.8, hole: 3.2 };
+
 /**
  * Supplies an icon the style asked for and has no sheet to take it from. Any
  * other becomes an empty image: an unanswered request logs a warning per tile.
@@ -455,32 +468,58 @@ const DOTS: Record<string, { radius: number; ring: boolean; solid: boolean }> = 
 export function addMissingIcon(map: maplibregl.Map, id: string, ink: Ink): void {
   if (map.hasImage(id)) return;
   const dot = DOTS[id];
-  if (!dot) {
+  if (dot) {
+    draw(map, id, 10, (g) => {
+      const circle = (radius: number) => {
+        g.beginPath();
+        g.arc(0, 0, radius, 0, 2 * Math.PI);
+      };
+      if (dot.ring) {
+        g.fillStyle = ink.halo;
+        g.strokeStyle = ink.text;
+        g.lineWidth = 1.5;
+        circle(dot.radius);
+        g.fill();
+        g.stroke();
+      }
+      if (dot.solid) {
+        g.fillStyle = dot.ring ? ink.text : ink.quiet;
+        circle(1.8);
+        g.fill();
+      }
+    });
+  } else if (id === FLOOD || id === FLOOD_NEAR) {
+    draw(map, id, 20, (g) => {
+      const diamond = (r: number, colour: string) => {
+        g.fillStyle = colour;
+        g.beginPath();
+        for (const [x, y] of [[0, -r], [r, 0], [0, r], [-r, 0]]) g.lineTo(x, y);
+        g.fill();
+      };
+      diamond(DIAMOND.edge, ink.halo);
+      diamond(DIAMOND.fill, ink.report);
+      if (id === FLOOD_NEAR) diamond(DIAMOND.hole, ink.halo);
+    });
+  } else {
     map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
-    return;
   }
-  const ratio = 2;
-  const size = 10 * ratio;
+}
+
+/** An icon so many pixels wide, drawn around its middle. */
+function draw(
+  map: maplibregl.Map,
+  id: string,
+  width: number,
+  on: (g: CanvasRenderingContext2D) => void,
+): void {
+  const ratio = 3; // as sharp as a phone's screen
+  const size = width * ratio;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const g = canvas.getContext("2d");
   if (!g) return;
-  const circle = (radius: number) => {
-    g.beginPath();
-    g.arc(size / 2, size / 2, radius * ratio, 0, 2 * Math.PI);
-  };
-  if (dot.ring) {
-    g.fillStyle = ink.halo;
-    g.strokeStyle = ink.text;
-    g.lineWidth = 1.5 * ratio;
-    circle(dot.radius);
-    g.fill();
-    g.stroke();
-  }
-  if (dot.solid) {
-    g.fillStyle = dot.ring ? ink.text : ink.quiet;
-    circle(1.8);
-    g.fill();
-  }
+  g.scale(ratio, ratio);
+  g.translate(width / 2, width / 2);
+  on(g);
   map.addImage(id, g.getImageData(0, 0, size, size), { pixelRatio: ratio });
 }

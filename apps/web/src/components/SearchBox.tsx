@@ -2,11 +2,26 @@
 
 import { useDeferredValue, useId, useMemo, useState } from "react";
 
+import { fullPlace } from "@/lib/floods";
 import { tr, type Lang } from "@/lib/i18n";
 import type { Place } from "@/lib/places";
 import { nearestTown, type Hit, type Search } from "@/lib/search";
 import type { Unit } from "@/lib/units";
 import type { Loading } from "@/lib/use-villages";
+
+const nameOf = (hit: Hit): string =>
+  hit.type === "unit"
+    ? hit.unit.name
+    : hit.type === "flood"
+      ? fullPlace(hit.flood)
+      : hit.place.name;
+
+const keyOf = (hit: Hit): string =>
+  hit.type === "unit"
+    ? hit.unit.pcode
+    : hit.type === "flood"
+      ? `floods-${hit.flood.id}`
+      : hit.place.id;
 
 /**
  * A combobox, in the sense the ARIA practices guide gives it: the text field
@@ -44,7 +59,7 @@ export default function SearchBox({
 
   function pick(hit: Hit) {
     onPick(hit);
-    setQ(hit.type === "unit" ? hit.unit.name : hit.place.name);
+    setQ(nameOf(hit));
     setOpen(false);
   }
 
@@ -53,10 +68,15 @@ export default function SearchBox({
       const parent = hit.unit.level === "adm2" ? ` · ${hit.unit.pcode}` : "";
       return tr(hit.unit.level, lang) + parent;
     }
+    const within = (pcode: string) => {
+      const district = districts.get(pcode);
+      return district ? [tr("inDistrict", lang, { name: district.name })] : [];
+    };
+    if (hit.type === "flood") {
+      return [tr("reportedFloods", lang), ...within(hit.flood.district)].join(" · ");
+    }
     const { place } = hit;
-    const parts = [tr(place.kind, lang)];
-    const district = districts.get(place.district);
-    if (district) parts.push(tr("inDistrict", lang, { name: district.name }));
+    const parts = [tr(place.kind, lang), ...within(place.district)];
     if (place.kind === "village" || place.kind === "hamlet") {
       // There are fifteen Nyandehuns in Moyamba District. This is what tells
       // one from the next.
@@ -139,7 +159,7 @@ export default function SearchBox({
           >
             {hits.map((hit, i) => (
               <li
-                key={hit.type === "unit" ? hit.unit.pcode : hit.place.id}
+                key={keyOf(hit)}
                 id={`${id}-${i}`}
                 role="option"
                 aria-selected={i === active}
@@ -150,9 +170,7 @@ export default function SearchBox({
                 onMouseMove={() => setCursor(i)}
                 onClick={() => pick(hit)}
               >
-                <span className="place-name">
-                  {hit.type === "unit" ? hit.unit.name : hit.place.name}
-                </span>
+                <span className="place-name">{nameOf(hit)}</span>
                 <span className="place-where">{describe(hit)}</span>
               </li>
             ))}

@@ -106,15 +106,17 @@ jobs:
       - name: Test what makes the data layers
         # For the reason given at "Test": what follows publishes numbers. The
         # first file holds every threshold to its methods page, the second is
-        # about which layers may go out, and the third about the counts that only
-        # the site has. When they fail, the job stops and the
-        # site that is up stays up. To go on without new layers would be worse:
-        # the new page would go out beside tiles made with the old number.
+        # about which layers may go out, the third about the counts that only the
+        # site has, and the last about the list of reported floods. When they
+        # fail, the job stops and the site that is up stays up. To go on without
+        # new layers would be worse: the new page would go out beside tiles made
+        # with the old number.
         working-directory: .
         run: |
           pip install -r pipeline/requirements-dev.txt
           python -m pytest pipeline/tests/test_thresholds.py \
-            pipeline/tests/test_site_layers.py pipeline/tests/test_rainy_seasons.py
+            pipeline/tests/test_site_layers.py pipeline/tests/test_rainy_seasons.py \
+            pipeline/tests/test_reported_floods.py
 
       - name: Take the counts of the rainy seasons along
         # What "Under water in the rains" is made from. The site has them and

@@ -6,6 +6,7 @@ import { ISSUES, REPO } from "@/lib/site";
 const NAV = [
   ["/", "Map"],
   ["/districts", "Districts"],
+  ["/floods", "Floods"],
   ["/methods", "Methods"],
   ["/data", "Data"],
   ["/about", "About"],
@@ -17,7 +18,7 @@ export default function TextPage({
   section,
   children,
 }: {
-  /** Which of the five this page is, or is part of. */
+  /** Which of the six this page is, or is part of. */
   section?: (typeof NAV)[number][0];
   children: ReactNode;
 }) {

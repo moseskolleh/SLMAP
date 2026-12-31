@@ -30,6 +30,8 @@ provenance of every layer. In particular:
   - World Settlement Footprint 2019 (DLR) — CC BY 4.0
   - OpenStreetMap                      — ODbL 1.0  (share-alike; keep separate)
   - NGA GEOnet Names Server            — no licensing requirements; credit asked
+  - Sam-Mbomah et al. 2025, doi.org/10.4102/jamba.v17i1.1904
+                                       — one position, a fact; cite the study
 
 OSM-derived layers are ODbL and must be attributed and redistributed under
 ODbL. Do not merge them into the CC BY layers.
@@ -38,6 +40,10 @@ Files in data/ that are NOT under CC BY 4.0, because their sources are not:
   - sle-adm1.geojson, sle-adm2.geojson, sle-adm3.geojson, places-freetown.json
                                        — CC BY-IGO (OCHA COD-AB)
   - places-osm.json                    — ODbL 1.0 (© OpenStreetMap contributors)
+  - reported-floods.json               — ODbL 1.0 (© OpenStreetMap contributors),
+                                         for its positions. One of them is from
+                                         OCHA COD-AB (CC BY-IGO). The reports it
+                                         links to belong to those who wrote them
 
 Nor is the background map, sierra-leone-basemap.pmtiles, which the site serves
 and this repository does not hold: ODbL 1.0 (© OpenStreetMap contributors),

@@ -101,6 +101,11 @@ class Place:
 #: data/places-freetown.json.
 FREETOWN = ("kroo-bay", "susans-bay", "culvert", "lumley")
 
+#: Where our map had Culvert when all this was measured: entered by hand, 3 km from
+#: where it is. Since 25 December 2026 it has the position of the paper below. The
+#: checks keep measuring at both, or their figures could not be had again.
+CULVERT_THEN = (-13.190, 8.463)
+
 #: Our map can have a place where others do not. Its Culvert was entered by
 #: hand, and its Lumley is a point somewhere in the census section of that name.
 #: The answer should not hang on that, so these are measured as well.
@@ -197,6 +202,7 @@ def from_osm() -> dict[str, Place]:
 def places() -> tuple[list[Place], list[Place]]:
     """The four in Freetown, and the ones to compare them with."""
     town = {p["id"]: p for p in rows_of("places-freetown.json")}
+    town["culvert"].update(zip(("lng", "lat"), CULVERT_THEN, strict=True))
     return ([Place(i, town[i]["name"], town[i]["lng"], town[i]["lat"]) for i in FREETOWN],
             [replace(from_osm()[i], why=why) for i, why in ELSEWHERE.items()])
 

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import type { FloodList, FloodPlace } from "./floods";
 import { boundsOf, labelPoint, round4, type AreaGeometry, type Bounds } from "./geo";
 import type { Place, PlaceKind } from "./places";
 import type { Unit } from "./units";
@@ -81,7 +82,6 @@ function toPlace(r: Record<string, unknown>): Place {
     lng: r.lng as number,
     lat: r.lat as number,
     ...(also.length ? { also } : {}),
-    ...(r.approximate ? { approximate: true } : {}),
   };
 }
 
@@ -108,3 +108,43 @@ export const corePlaces = (): CorePlaces => ({
   osm: osmPlaces().filter(isCore),
   freetown: freetownPlaces(),
 });
+
+/** data/reported-floods.json, as it is. The browser gets less of it: see
+ *  `floodList`. */
+export interface FloodFile extends FloodList {
+  title: string;
+  note: string;
+  /** The day the list was last gone through. */
+  checked: string;
+  licence: string;
+  licence_url: string;
+  attribution: string;
+  places: (FloodPlace & {
+    /** What its position is from: the object in OpenStreetMap, with `n` before the
+     *  number of a node and `w` before that of a way. For one place it is the p-code
+     *  of a section in OCHA's boundaries. */
+    ref: string;
+    /** For the reader, where the report or the position needs a word. */
+    note?: string;
+  })[];
+  /** Places that reports name and that have no mark. `why` is there when it is
+   *  not that we did not find the name on a map. */
+  not_on_map: (Pick<FloodPlace, "name" | "town" | "floods"> & { why?: string })[];
+}
+
+export const floodFile = (): FloodFile => readJson<FloodFile>("reported-floods.json");
+
+/** What the map needs of it. ODbL, and a list of its own for that reason. */
+export function floodList(): FloodList {
+  const { sources, places } = floodFile();
+  return {
+    // Only the reports that a mark links to.
+    sources: Object.fromEntries(
+      Object.entries(sources).filter(([id]) =>
+        places.some((p) => p.floods.some((f) => f.sources.includes(id))),
+      ),
+    ),
+    // Without where each position is from, which the download has.
+    places: places.map(({ ref: _ref, note: _note, ...p }) => p),
+  };
+}

@@ -49,6 +49,7 @@ const required = [
   "about/index.html",
   "data/index.html",
   "districts/index.html",
+  "floods/index.html",
   "methods/index.html",
   ...methods,
   ...districts.map((pcode) => `districts/${pcode}/index.html`),
@@ -63,6 +64,7 @@ const required = [
   "downloads/districts.csv",
   "downloads/places-osm.csv",
   "downloads/places-freetown.csv",
+  "downloads/reported-floods.csv",
   // What other machines read.
   "manifest.webmanifest",
   "robots.txt",

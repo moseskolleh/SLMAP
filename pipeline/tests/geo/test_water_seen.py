@@ -212,10 +212,7 @@ def test_the_legend_has_to_end_where_the_layer_does(store, tmp_path, monkeypatch
 
 def places_in_freetown():
     """Every spot that docs/flood-check.md is about: the four, and the other positions."""
-    doc = json.loads((C.DATA / "places-freetown.json").read_text())
-    ours = [dict(zip(doc["columns"], row, strict=False)) for row in doc["places"]]
-    return [(p["id"], p["lng"], p["lat"]) for p in ours if p["id"] in K.FREETOWN] + \
-           [(p.id, p.lng, p.lat) for p in K.SECOND]
+    return [(p.id, p.lng, p.lat) for p in (*K.places()[0], *K.SECOND)]
 
 
 def test_freetown_has_no_value_whatever_the_record_says(store, tmp_path, monkeypatch, capsys):

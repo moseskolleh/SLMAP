@@ -14,10 +14,12 @@ public and the press, versioned and citable for research.
 > vegetation health, month by month. None has been checked on the
 > ground in Sierra Leone, and their methods pages say so. The flood layer is not
 > built: [the first record we tried](docs/flood-check.md) does not show Freetown's
-> floods, and [neither does radar](docs/radar-check.md). Under
-> them is a map of the country down to its houses, the sixteen districts, a
-> search over 8,000 towns and villages, a page for each district, and the files
-> behind them to download. Provinces and districts
+> floods, and [neither does radar](docs/radar-check.md). For the towns there are
+> [the floods that news and aid reports name](docs/methods/reported-floods.md),
+> as points that can be switched on over any layer, each with a link to the
+> report. Under all of it is a map of the country down to its houses, the
+> sixteen districts, a search over 8,000 towns and villages, a page for each
+> district, and the files behind them to download. Provinces and districts
 > are current, so per-district statistics are unblocked; chiefdoms are still
 > pre-2017 and stay blocked. Read [`ROADMAP.md`](ROADMAP.md) before starting
 > work — it lists every known defect and the order to fix them in.
@@ -206,6 +208,7 @@ Verified by running it, not by reading it:
 | Where water has been seen | ✅ how often each spot was water in a clear picture since 2015, at 30 m, from Digital Earth Africa, with the towns left blank — [`docs/methods/water-seen.md`](docs/methods/water-seen.md) |
 | Under water in the rains | ✅ in how many of the last nine rainy seasons, July to November, radar saw each spot under water, at 22 m, from Digital Earth Africa's copy of Sentinel-1, and blank wherever it saw none — [`docs/methods/water-in-rains.md`](docs/methods/water-in-rains.md) |
 | `site_layers.py` | ✅ makes those four in the Pages workflow and puts them on the site, until there is a bucket — [`docs/hosting.md`](docs/hosting.md#the-data-layers) |
+| Floods reported in towns | ✅ some 150 floods at some 80 places since 2005, as points on the map, [a page](https://moseskolleh.github.io/SLMAP/floods/) and a table. An AI model read them out of news and aid reports, and **no person has checked them** — [`docs/methods/reported-floods.md`](docs/methods/reported-floods.md) |
 | `flood/wofs.py` | ⚠ drafted, never executed against Earth Engine; known correctness defects (3.3–3.5) fixed and the offline arithmetic tested. The radar layer is made without it |
 | `exposure/zonal.py` | ⛔ `NotImplementedError` **on purpose** |
 | Boundary **data** in `data/` | ✅ COD-AB provinces and districts · ⛔ chiefdoms pre-2017, blocked — ROADMAP **1.1** |
@@ -233,11 +236,12 @@ Culvert and Lumley.
 
 ## A warning about the Krio
 
-The Krio strings in `apps/web/src/lib/i18n.ts` and `data/manifest.json` are
-**machine-drafted and unreviewed**. They are placeholders. Get a native speaker
-to correct them before this goes in front of anyone — shipping broken Krio to a
-Sierra Leonean audience would undercut the entire premise of the project. They
-are all on one sheet for that: [`docs/krio-review.md`](docs/krio-review.md).
+The Krio strings in `apps/web/src/lib/i18n.ts`, `data/manifest.json` and
+`data/reported-floods.json` are **machine-drafted and unreviewed**. They are
+placeholders. Get a native speaker to correct them before this goes in front of
+anyone — shipping broken Krio to a Sierra Leonean audience would undercut the
+entire premise of the project. They are all on one sheet for that:
+[`docs/krio-review.md`](docs/krio-review.md).
 
 ## Cost
 
