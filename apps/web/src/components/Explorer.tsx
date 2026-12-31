@@ -11,7 +11,7 @@ import FloodPanel from "./FloodPanel";
 import LayerPanel from "./LayerPanel";
 import Legend from "./Legend";
 import Link from "./Link";
-import type { Camera, MapMove, MapTrouble } from "./MapView";
+import type { Camera, MapMove, MapTrouble, OpenMark } from "./MapView";
 import Notices, { type LinkProblem } from "./Notices";
 import Readout from "./Readout";
 import SearchBox from "./SearchBox";
@@ -91,6 +91,12 @@ export default function Explorer({
   const afar = useRef(false);
   // Null until the URL has been read, which happens in the browser.
   const [camera, setCamera] = useState<Camera | null>(null);
+  // Its `id`, for whoever needs it at once, and whether the map has been there since. As
+  // long as it has not, the position in `view` is the one before.
+  const asked = useRef(0);
+  const there = useRef(false);
+  // What the reader has done about the mark that is open. For the next map too.
+  const openMark = useRef<OpenMark | null>(null);
   const [dark, setDark] = useState(false);
   const { resolved, layerRead } = useLiveManifest();
   const [trouble, setTrouble] = useState<MapTrouble>({
@@ -120,7 +126,9 @@ export default function Explorer({
   const flood = (view.floods && floodById.get(view.floods)) || null;
 
   const look = useCallback((to: Camera["to"]) => {
-    setCamera((last) => ({ id: (last?.id ?? 0) + 1, to }));
+    asked.current += 1;
+    there.current = false;
+    setCamera({ id: asked.current, to });
   }, []);
 
   // --- read the URL, once -----------------------------------------------------
@@ -206,22 +214,28 @@ export default function Explorer({
     };
   }, [view.lang]);
 
-  // --- light or dark, as the device is ---------------------------------------------
+  // --- a map in the place of this one ----------------------------------------------
+  // For other colours or another background the map is built again, and has to be told
+  // where it was. When it is on its way, or has not come yet, `camera` still says where to.
   const position = useRef(view);
   position.current = view;
+  const stay = useCallback(() => {
+    const { lng, lat, zoom } = position.current;
+    if (there.current) look({ center: [lng, lat], zoom });
+  }, [look]);
+
+  // --- light or dark, as the device is ---------------------------------------------
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     setDark(query.matches);
     const changed = () => {
-      // The map is built again for the other set of colours, so it has to be
-      // told where it was.
-      const { lng, lat, zoom } = position.current;
-      look({ center: [lng, lat], zoom });
+      // Over pictures it is the same map: see `key` below.
+      if (position.current.background === "map") stay();
       setDark(query.matches);
     };
     query.addEventListener("change", changed);
     return () => query.removeEventListener("change", changed);
-  }, [look]);
+  }, [stay]);
 
   // --- on or off the network ---------------------------------------------------------
   const report = useCallback((t: Partial<MapTrouble>) => setTrouble((was) => ({ ...was, ...t })), []);
@@ -358,6 +372,7 @@ export default function Explorer({
 
   const moved = useCallback(
     (m: MapMove) => {
+      there.current = m.answered === asked.current;
       const [west, south, east, north] = COUNTRY;
       afar.current = m.shows([west, south]) && m.shows([east, north]);
       setView((v) => {
@@ -392,16 +407,14 @@ export default function Explorer({
     [change],
   );
 
-  /** Put something else under the map, which is then built again, and has to
-   *  be told where it was. */
+  /** Put something else under the map. */
   const lay = useCallback(
     (background: Background) => {
-      const { lng, lat, zoom } = position.current;
       if (background === position.current.background) return;
-      look({ center: [lng, lat], zoom });
+      stay();
       change({ background });
     },
-    [change, look],
+    [change, stay],
   );
 
   // The card is far from the panels, for whoever goes through the page from one
@@ -482,6 +495,7 @@ export default function Explorer({
           place={place}
           floods={view.floods ? floods.places : null}
           flood={flood}
+          openMark={openMark}
           units={units}
           towns={towns}
           lang={lang}

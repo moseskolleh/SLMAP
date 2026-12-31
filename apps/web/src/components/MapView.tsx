@@ -10,7 +10,7 @@
  * screen. The state is updated from the map, so a comparison means the map
  * chasing its own tail.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -76,7 +76,19 @@ export interface MapMove {
   zoom: number;
   /** The reader did it, rather than the page. */
   byReader: boolean;
+  /** The `id` of the last request that the map has begun with. */
+  answered: number;
   shows: (p: Position) => boolean;
+}
+
+/** What the reader has done about the mark that is open. It is for a map in the place of
+ *  this one too, with other colours or another background. */
+export interface OpenMark {
+  flood: FloodPlace;
+  /** They have moved it behind something. */
+  hidden: boolean;
+  /** They have gone to where they are, and may have it in sight all the same. */
+  left: boolean;
 }
 
 /** What is not working. Each stays true until it works again. */
@@ -104,6 +116,7 @@ interface Props {
   floods: FloodPlace[] | null;
   /** The one of them that is open. */
   flood: FloodPlace | null;
+  openMark: RefObject<OpenMark | null>;
   units: Unit[];
   /** Drawn in place of the background map when that cannot be loaded. */
   towns: Place[];
@@ -296,11 +309,11 @@ class HomeControl implements maplibregl.IControl {
 }
 
 export default function MapView(props: Props) {
-  const { camera, admin, unit, layer, place, floods, flood, towns } = props;
+  const { camera, admin, unit, layer, place, floods, flood, openMark, towns } = props;
   const { lang, dark, background, attempt } = props;
   const manifest = useManifest();
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map | null>(null);
+  const map = useRef<SteeredMap | null>(null);
   const tiles = useRef<Tiles | null>(null);
   const [ready, setReady] = useState(false);
   /** The background is not coming, so the towns on it are drawn here. */
@@ -317,9 +330,9 @@ export default function MapView(props: Props) {
   const now = useRef({ ...props, manifest });
   now.current = { ...props, manifest };
 
-  /** Open while the map is built again, for other colours or another background: it
-   *  is where the reader had it, also when that is behind something. */
-  const kept = useRef(camera.id > 1 && "center" in camera.to ? flood : null);
+  /** The request that the map was built with, and the last one that it has begun with. */
+  const builtWith = useRef(camera);
+  const answered = useRef(camera.id);
 
   const ink = inkOn(dark, background);
   // Lines have to stand out from a picture, and only to divide up a map.
@@ -391,15 +404,11 @@ export default function MapView(props: Props) {
     }
 
     // The link has the view of whoever sent it, whose screen may have been larger.
+    // But not when they had it so on the map before this one.
     const { flood: opened } = now.current;
-    if (opened && "center" in first.to && !kept.current) bringInSight(m, el, opened, 0);
-    m.about = (times) => {
-      const open = now.current.flood;
-      if (!open) return;
-      const [at, size, on] = [m.project(pointOf(open)), sizeOf(el), lying(el)];
-      // Not when the reader has moved it behind something: they are looking at the rest.
-      return isClear(at, size, on) ? zoomAbout(times, at, size, on, whole(el, open)) : undefined;
-    };
+    const was = now.current.openMark.current;
+    const theirs = was?.flood === opened && (was?.hidden || was?.left);
+    if (opened && "center" in first.to && !theirs) bringInSight(m, el, opened, 0);
 
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new HomeControl(() => now.current.onHome()), "top-right");
@@ -443,6 +452,7 @@ export default function MapView(props: Props) {
         lat: c.lat,
         zoom: m.getZoom(),
         byReader,
+        answered: answered.current,
         shows: (p) => m.getBounds().contains(p),
       });
     };
@@ -520,15 +530,16 @@ export default function MapView(props: Props) {
   }, [lang, ready]);
 
   // --- go where the page asks ------------------------------------------------
-  const answered = useRef(camera.id);
   useEffect(() => {
     const m = map.current;
     const el = container.current;
     if (!m || !el || !ready || camera.id === answered.current) return;
-    answered.current = camera.id;
     const { to } = camera;
+    m.stop();
     // What came with it, a card or a legend, can have changed the height of the map.
     m.resize();
+    // From here on. A movement that ends before was not for this.
+    answered.current = camera.id;
     if ("center" in to) {
       m.flyTo({ center: to.center, zoom: to.zoom, duration: flight() });
     } else if ("bounds" in to) {
@@ -950,22 +961,33 @@ export default function MapView(props: Props) {
 
   // --- and keep it in sight -----------------------------------------------------------
   // The card opens over the map, a notice comes, somebody unfolds the credit or turns
-  // the phone: whenever what lies on the map is another size, the mark steps aside. Not
-  // when the reader has moved it behind something, or has gone to where they are.
+  // the phone: whenever what lies on the map is another size, the mark steps aside. And
+  // the zoom buttons and keys keep it there. Not when the reader has moved it behind
+  // something, or has gone to where they are, until they ask for a place again.
   useEffect(() => {
     const m = map.current;
     const el = container.current;
+    if (!flood) openMark.current = null;
     if (!m || !el || !ready || !flood) return;
-    let hidden = kept.current === flood && aside(m, el, flood) !== undefined;
-    kept.current = null;
+    // On a map in the place of another one it is as it was there.
+    if (builtWith.current !== camera || openMark.current?.flood !== flood) {
+      openMark.current = { flood, hidden: false, left: false };
+    }
+    const mark = openMark.current;
+    m.about = (times) => {
+      const [at, size, on] = [m.project(pointOf(flood)), sizeOf(el), lying(el)];
+      if (mark.left || !isClear(at, size, on)) return;
+      return zoomAbout(times, at, size, on, whole(el, flood));
+    };
     /** Something changed while the map was moving. */
     let due = false;
     const look = () => {
       due = m.isMoving();
-      if (!due && !hidden) bringInSight(m, el, flood, flight());
+      if (!due && !mark.hidden && !mark.left) bringInSight(m, el, flood, flight());
     };
     const moved = (e: maplibregl.MapLibreEvent & { geolocateSource?: boolean }) => {
-      if (e.originalEvent || e.geolocateSource) hidden = aside(m, el, flood) !== undefined;
+      if (e.originalEvent) mark.hidden = aside(m, el, flood) !== undefined;
+      if (e.geolocateSource) mark.left = true;
       if (due) look();
     };
     const sizes = new ResizeObserver(look);
@@ -974,10 +996,11 @@ export default function MapView(props: Props) {
     m.on("moveend", moved);
     return () => {
       sizes.disconnect();
+      m.about = undefined;
       m.off("resize", look);
       m.off("moveend", moved);
     };
-  }, [flood, ready]);
+  }, [camera, flood, openMark, ready]);
 
   // --- what the pointer is on, and what a tap means ----------------------------------
   // One rule for both, so that what is lit up is what a click would open: a mark, or

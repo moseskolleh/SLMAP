@@ -613,15 +613,17 @@ test("plus and minus keep the place that is open, and the arrows move the map", 
   expect(zoom()).toBe(last);
 });
 
-test("where the reader is can be found with a card open, and the map stays there", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ latitude: 7.96, longitude: -11.74 });
-  await openMap(page, "?floods=kroo-bay");
+/** Presses plus, and waits until the map is there. */
+async function closer(page: Page, zoom: number) {
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => Number(query(page).z)).toBe(zoom);
+}
+
+/** Presses "Show where I am", and gives how far the dot is from the middle of the map. The
+ *  flight can take some seconds, and only at its end is the dot just there. */
+async function findMe(page: Page) {
   await page.getByRole("button", { name: "Show where I am" }).click();
-  const fromMe = () =>
+  const away = () =>
     page.evaluate(() => {
       const [map, me] = [".map", ".maplibregl-user-location-dot"].map((selector) =>
         document.querySelector(selector)?.getBoundingClientRect(),
@@ -630,14 +632,153 @@ test("where the reader is can be found with a card open, and the map stays there
       const [x, y] = [map.left + map.width / 2, map.top + map.height / 2];
       return Math.hypot(me.left + me.width / 2 - x, me.top + me.height / 2 - y);
     });
-  // The flight takes some seconds, and only at its end is this just in the middle.
-  await expect.poll(fromMe).toBeLessThan(1);
+  await expect.poll(away).toBeLessThan(1);
+  return away;
+}
+
+/** Looks for a place in the search box, and goes there. */
+async function goTo(page: Page, name: string) {
+  await searchBox(page).fill(name);
+  await expect(found(page).first()).toContainText(name);
+  await page.keyboard.press("Enter");
+}
+
+const lay = (page: Page, background: string) =>
+  page.getByRole("button", { name: background, exact: true }).click();
+
+test("where the reader is can be found with a card open, and the map stays there", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 7.96, longitude: -11.74 });
+  await openMap(page, "?floods=kroo-bay");
+  const away = await findMe(page);
   // The scale is another there, and has another size. For that the map went back.
   await page.waitForTimeout(3000);
-  expect(await fromMe()).toBeLessThan(1);
+  expect(await away()).toBeLessThan(1);
   // It is not in the link, which is still about the place.
   await expect(title(page)).toHaveText("Kroo Bay");
   expect(query(page)).toEqual({ floods: "kroo-bay" });
+  // Back at the place, plus keeps that, as before.
+  await goTo(page, "Kroo Bay");
+  await expect.poll(() => hidden(page)).toEqual([]);
+  for (const zoom of [15.5, 16.5, 17]) {
+    await closer(page, zoom);
+    await expect.poll(() => hidden(page)).toEqual([]);
+  }
+});
+
+test("plus is about the reader who has asked where they are, and not about the place", async ({
+  page,
+  context,
+}) => {
+  await pictures(page);
+  // One kilometre from the place, which is on the map with them.
+  const me = { latitude: 8.489, longitude: -13.231 };
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation(me);
+  await openMap(page, "?floods=kroo-bay");
+  const away = await findMe(page);
+  await expect(page.locator(".pin.flood")).toBeInViewport();
+  for (const zoom of [14, 15]) {
+    await closer(page, zoom);
+    expect(await away()).toBeLessThan(1);
+  }
+  // It is so over pictures too, on which they may want to see their street.
+  await goTo(page, "Kroo Bay");
+  await expect.poll(() => hidden(page)).toEqual([]);
+  await findMe(page);
+  await lay(page, "Satellite");
+  await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
+  await expect(title(page)).toHaveText("Kroo Bay");
+  await closer(page, 14);
+  expect(Number(query(page).lng)).toBeCloseTo(me.longitude, 3);
+  expect(Number(query(page).lat)).toBeCloseTo(me.latitude, 3);
+});
+
+test("another background still goes to the place that the map was going to", async ({ page }) => {
+  await pictures(page);
+  /** At the mark that is open, and as close to it as ever. */
+  const there = async () => {
+    await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
+    await expect.poll(() => hidden(page)).toEqual([]);
+    await expect(page.locator(".maplibregl-ctrl-scale")).toHaveText(/^\d+\sm$/);
+  };
+  /** At a place of any other kind, which is in the middle. */
+  const about = async (name: string) => {
+    await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
+    await expect(page.locator(".pin")).toHaveText(name);
+    const away = () =>
+      page.evaluate(() => {
+        const [map, pin] = [".map", ".pin"].map((selector) =>
+          document.querySelector(selector)?.getBoundingClientRect(),
+        );
+        return map && pin ? Math.abs(pin.left + pin.width / 2 - map.left - map.width / 2) : NaN;
+      });
+    await expect.poll(away).toBeLessThan(2);
+  };
+  // The page can be used before the map has come, which takes a slow phone some seconds.
+  // The second link has the view of somebody with a larger screen.
+  for (const view of ["", "&lng=-13.215&lat=8.489&z=14"]) {
+    let come = () => {};
+    const held = new Promise<void>((resolve) => (come = resolve));
+    await page.route(/\/_next\/static\/chunks\/.*\.js$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes("maplibregl-canvas")) await held;
+      return route.fulfill({ response, body });
+    });
+    await page.goto(`./?floods=kroo-bay${view}`);
+    await lay(page, "Satellite");
+    await expect.poll(() => query(page)).toHaveProperty("bg", "satellite");
+    come();
+    await there();
+  }
+  // While the map is on its way, and twice while it is.
+  await list(page).selectOption("makeni");
+  await lay(page, "Hybrid");
+  await lay(page, "Map");
+  await there();
+  await expect(title(page)).toHaveText("Makeni");
+  // The evening does the same to it as the reader.
+  await list(page).selectOption("kroo-bay");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await there();
+  await goTo(page, "Kenema");
+  await page.emulateMedia({ colorScheme: "light" });
+  await about("Kenema");
+  await goTo(page, "Moyamba");
+  await lay(page, "Satellite");
+  await about("Moyamba");
+});
+
+test("another background has the place clear of the credit and the notice that it comes with", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "on a desk they are not in its way");
+  await page.setViewportSize({ width: 360, height: 640 });
+  const service = await pictures(page);
+  await openMap(page, "?floods=makeni");
+  for (const [background, came] of [
+    // Open for the first seconds, and then it folds.
+    ["Satellite", ".maplibregl-ctrl-attrib.maplibregl-compact-show"],
+    // And this stays.
+    ["Hybrid", ".notices p"],
+  ]) {
+    await foldCredit(page);
+    await goTo(page, "Kroo Bay");
+    await expect.poll(() => hidden(page)).toEqual([]);
+    service.broken = background === "Hybrid";
+    await lay(page, background);
+    await expect(async () => {
+      expect(await hidden(page)).toEqual([]);
+      expect(await page.locator(came).count()).toBeGreaterThan(0);
+    }).toPass({ timeout: 15_000 });
+    await lay(page, "Map");
+    await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
+  }
 });
 
 test("another background leaves the map where the reader has put it", async ({ page, isMobile }) => {
@@ -651,7 +792,7 @@ test("another background leaves the map where the reader has put it", async ({ p
   await expect.poll(() => query(page)).toHaveProperty("lng");
   const { lng, lat } = query(page);
   expect(await hidden(page)).toContain(".unit-readout");
-  await page.getByRole("button", { name: "Hybrid" }).click();
+  await lay(page, "Hybrid");
   await expect(page.locator(".map")).toHaveAttribute("data-drawn", "adm2");
   await page.waitForTimeout(1500);
   expect(query(page)).toMatchObject({ lng, lat, bg: "hybrid" });
