@@ -739,6 +739,7 @@
       "lng": -13.2197,
       "lat": 8.4834,
       "position": "place",
+      "note": "The report says that it was flooded all through these two weeks.",
       "ref": "w512798095",
       "floods": [
         { "from": "2026-05-29", "to": "2026-06-12", "flooded": ["streets"], "sources": ["sl-2026-06-12"] }
@@ -1057,10 +1058,10 @@
       "lng": -13.0695,
       "lat": 8.3305,
       "position": "place",
-      "note": "The report of 17 August 2022 does not say that it is in Waterloo. That of 17 July 2024 does.",
+      "note": "The report of August 2022 speaks of the Tombo community and does not name Waterloo. That of July 2024 says Tombo Park, Waterloo, but has a trader's words from the one of 2022.",
       "ref": "n3379671846",
       "floods": [
-        { "day": "2024-07-17", "sources": ["sl-2024-07-19", "sl-2024-07-17"] },
+        { "day": "2024-07-17", "flooded": ["market", "shops"], "sources": ["sl-2024-07-19", "sl-2024-07-17"] },
         { "reported": "2022-08-17", "flooded": ["market", "shops"], "sources": ["sl-2022-08-17-tombo"] }
       ]
     },

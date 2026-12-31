@@ -538,8 +538,9 @@ button.layer.active .layer-blurb { color: var(--accent-fg); }
 .report .unit-body { padding-top: 9px; }
 .report .unit-body > a, .report .unit-body > .link { display: block; }
 .mark-note { margin: 0 0 9px; color: var(--muted); }
-.floods + .mark-note { margin-top: 11px; }
-
+.floods ~ .mark-note, .parts { margin-top: 11px; }
+.parts { margin-bottom: 0; }
+.parts span { white-space: nowrap; }
 
 /* ---------- small screens (ROADMAP 2.6) ---------- */
 /* The reader this is built for has a phone. A fixed 340px sidebar beside a map

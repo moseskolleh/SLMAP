@@ -93,9 +93,13 @@ describe("the places of the reported floods", () => {
   const early = createSearch(units, places.filter(isCore), floods);
 
   it.each(floods.map((f) => [f.name, f] as const))("%s is found by its name", (name, f) => {
+    // First, but for another place of that name: two towns may each have a Lorry Park.
+    const named = (h: Hit) => h.type !== "unit" && (h.type === "flood" ? h.flood : h.place).name;
     for (const find of [search, early]) {
-      const [hit] = find(name).hits;
-      expect([`floods=${f.id}`, f.id, f.search]).toContain(label(hit));
+      const { hits } = find(name);
+      const at = hits.findIndex((h) => [`floods=${f.id}`, f.id, f.search].includes(label(h)));
+      expect(at, hits.map(label).join()).toBeGreaterThanOrEqual(0);
+      for (const before of hits.slice(0, at)) expect(named(before)).toBe(name);
     }
   });
 

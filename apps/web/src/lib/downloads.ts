@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { csv } from "./csv";
 import { districts, thousands } from "./districts";
-import type { Flood } from "./floods";
+import type { Flood, Report } from "./floods";
 import { bundledManifest, levelBlocker } from "./manifest";
 import {
   DATA_DIR,
@@ -132,13 +132,15 @@ const osmId = (ref: string) => `${ref[0] === "n" ? "node" : "way"}/${ref.slice(1
 
 /** The first and the last day on which a flood can have been. A report that
  *  does not say when leaves the first one open: it may have been any day before. */
-function span(f: Flood): [kind: string, from: string, to: string] {
+function span(f: Flood, reports: Report[]): [kind: string, from: string, to: string] {
   if (f.day) return ["day", f.day, f.day];
   if (f.reported) return ["reported", "", f.reported];
   if (f.month) {
     const [y, m] = f.month.split("-").map(Number);
-    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    return ["month", `${f.month}-01`, `${f.month}-${last}`];
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    // Or the day of a report that did not wait for the end of the month.
+    const [to] = [last, ...reports.map((r) => r.date)].sort();
+    return ["month", `${f.month}-01`, to];
   }
   return ["between", f.from!, f.to!];
 }
@@ -181,7 +183,7 @@ function floodsCsv(): string {
           p.position,
           p.note ?? "",
           ref && !ocha ? osmId(ref) : "",
-          ...span(f),
+          ...span(f, reports),
           (f.flooded ?? []).join("; "),
           f.where ?? "",
           reports.map((r) => r.by).join("; "),

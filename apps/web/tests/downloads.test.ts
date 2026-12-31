@@ -100,7 +100,11 @@ describe("the tables", () => {
     // A place on no map is in the table too, with nothing where a position is.
     const lost = table.filter((r) => r.position === "none");
     expect(new Set(lost.map((r) => r.place))).toEqual(new Set(file.not_on_map.map((p) => p.name)));
-    for (const r of lost) expect([r.id, r.lat, r.lng, r.osm_id, r.source]).toEqual(["", "", "", "", ""]);
+    for (const r of lost) {
+      expect([r.id, r.lat, r.lng, r.osm_id, r.source]).toEqual(["", "", "", "", ""]);
+      const { why } = file.not_on_map.find((p) => p.name === r.place)!;
+      expect(r.position_note).toBe(why ?? "Not found on a map.");
+    }
   });
 
   it("says of each reported flood what the list says", () => {
@@ -118,6 +122,7 @@ describe("the tables", () => {
         lng: String(p.lng),
         position: p.position,
         position_note: p.note ?? "",
+        earliest_day: f.day ?? f.from ?? (f.month ? `${f.month}-01` : ""),
         latest_day: f.day ?? f.reported ?? f.to ?? expect.stringContaining(f.month!),
         flooded: (f.flooded ?? []).join("; "),
         parts_named: f.where ?? "",
@@ -137,11 +142,13 @@ describe("the tables", () => {
       // The day of a report is not the day of the flood, which may be any before it.
       if (r.date_kind === "reported") expect(from, r.place).toBe("");
       else if (r.date_kind === "day") expect(from, r.place).toBe(to);
-      else expect(from < to, r.place).toBe(true);
-      if (r.date_kind === "month") {
+      else if (r.date_kind === "between") expect(from < to, r.place).toBe(true);
+      else {
         expect([from.slice(0, 7), from.slice(8)]).toEqual([to.slice(0, 7), "01"]);
-        // And to its last day, be it the 30th or the 31st.
-        expect(new Date(Date.parse(to) + 864e5).getUTCDate(), to).toBe(1);
+        // And to its last day, be it the 30th or the 31st, or to the day of the first report.
+        const over = new Date(Date.parse(to) + 864e5).getUTCDate() === 1;
+        const [first] = r.report_dates.split("; ").sort();
+        expect(over ? to <= first : to === first, `${r.place} ${to} ${first}`).toBe(true);
       }
     }
   });

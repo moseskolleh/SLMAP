@@ -6,7 +6,7 @@ import TextPage from "@/components/TextPage";
 import { withBase } from "@/lib/base-path";
 import { districts } from "@/lib/districts";
 import { downloads } from "@/lib/downloads";
-import { byArea, fullPlace, years, type Position } from "@/lib/floods";
+import { byArea, fullPlace, markNote, years } from "@/lib/floods";
 import { dayName, tr } from "@/lib/i18n";
 import { floodFile } from "@/lib/server-data";
 import { ISSUES, pageMeta } from "@/lib/site";
@@ -24,12 +24,6 @@ export const metadata = pageMeta({
     "Place by place, from news and aid reports: when it was, what was flooded where the report says so, and a link to the report. Many floods are missing. This is not a warning.",
   path: "/floods",
 });
-
-const WHERE: Record<Position, string | null> = {
-  place: null,
-  road: tr("floodAlong", "en"),
-  town: tr("floodInTown", "en"),
-};
 
 /** From the first flood on the map to the last. */
 function allYears(): string {
@@ -62,7 +56,7 @@ export default function ReportedFloods() {
       <Link href={mapLink({ floods: p.id })} aria-label={`${fullPlace(p)} on the map`}>
         On the map
       </Link>
-      . {WHERE[p.position]} {p.note}
+      . {markNote(p, "en")} {p.note}
     </p>
   );
 

@@ -34,7 +34,8 @@ const at = ({ lng, lat }: { lng: number; lat: number }, zoom: number) =>
   `?lng=${lng}&lat=${lat}&z=${zoom}&floods=all`;
 /** The mark of a town, for as long as it has one. */
 const townAt = (town: string) => {
-  const towns = corePlaces().osm.filter((p) => p.kind === "city" || p.kind === "town");
+  const { freetown, osm } = corePlaces();
+  const towns = [...freetown, ...osm].filter((p) => p.kind === "city" || p.kind === "town");
   const [lng, lat] = townMarks(places, towns).find((m) => m.town === town)!.at;
   return { lng, lat };
 };
@@ -319,6 +320,18 @@ test("the card says what its mark does not show", async ({ page }) => {
     await expect(card(page)).toContainText("There may have been more.");
     await expect(page.locator(hole ? ".pin.flood.near" : ".pin.flood:not(.near)")).toHaveCount(1);
   }
+});
+
+test("the card of a town leads to the places inside it", async ({ page }) => {
+  await openMap(page, "?floods=waterloo");
+  const parts = card(page).getByText("Also in the list, in Waterloo:");
+  await expect(parts).toHaveText("Also in the list, in Waterloo: Tombo Park, Old Road market");
+  await parts.getByRole("button", { name: "Tombo Park" }).click();
+  await expect(title(page)).toHaveText("Tombo Park, Waterloo");
+  // The button has gone with the card that it was on.
+  await expect(title(page)).toBeFocused();
+  await expect(card(page)).not.toContainText("Also in the list");
+  expect(query(page)).toEqual({ floods: "waterloo-tombo-park" });
 });
 
 test("something else on the card leaves the marks on the map", async ({ page }) => {

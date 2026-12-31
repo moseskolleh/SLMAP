@@ -78,7 +78,9 @@ def test_the_file_says_what_it_is(floods):
     assert "may flood too" in floods["note"] and "warning" in floods["note"]
     # Whoever has the file or the table has nothing else to go by.
     assert "No person has checked it yet" in floods["note"]
-    assert dt.date.fromisoformat(floods["checked"])
+    # The day on which the whole list was last compared with its reports. A flood that is
+    # added later does not change it.
+    assert dt.date.fromisoformat(floods["checked"]) <= dt.date.today()
 
 
 def test_it_has_no_key_that_nobody_reads(floods, entries):
@@ -118,32 +120,49 @@ def test_a_place_that_the_search_box_knows_too_is_the_same_place(floods, searche
     for p in floods["places"]:
         same = searched.get(p.get("search", p["id"]))
         # What OpenStreetMap has as one place is one here, whatever it is called.
-        assert same or p["ref"] not in objects, p["id"]
+        assert same or p["ref"] not in objects, (
+            f'{p["id"]}: the search box has this place. Add "search": "{p["ref"]}", or the id it '
+            "has there"
+        )
         if "search" in p:
-            assert same, p["id"]
-            assert p["id"] not in searched, p["id"]
+            assert same, f'{p["id"]}: the search box has no {p["search"]}'
+            assert p["id"] not in searched, f'{p["id"]}: this id is the search box\'s already'
         if same:
             km = distance_km((p["lng"], p["lat"]), (same["lng"], same["lat"]))
-            # Kailahun's mark is at its market, 1.9 km from the name on the map.
-            assert km < 2, f"{p['id']} is {km:.1f} km from where the search box has it"
+            # One object has one position. From OCHA's list it is the middle of a section,
+            # and Kailahun's mark is at its market, 1.9 km from the name on the map.
+            far = 0.05 if same.get("osm") == p["ref"] else 2
+            assert km < far, f"{p['id']} is {km:.1f} km from where the search box has it"
             assert same["district"] == p["district"], p["id"]
 
 
+def test_a_place_in_a_town_names_one_that_there_is(floods, searched):
+    towns = {p["name"] for p in searched.values()}
+    for p in floods["places"] + floods["not_on_map"]:
+        assert p.get("town", "Freetown") in towns, (p["name"], p["town"])
+        # The district of the city itself. Its suburbs are in the next one.
+        if p.get("district") == "SL0402":
+            assert p.get("town") == "Freetown", p["name"]
+
+
 def test_every_flood_has_one_date_that_can_be(floods, entries):
-    checked = dt.date.fromisoformat(floods["checked"])
     for name, f in entries:
         assert set(f) & {"day", "reported", "month", "from", "to"} in WHEN, (name, f)
         first, last = first_and_last(f)
-        assert last <= checked, (name, f)
+        reports = [dt.date.fromisoformat(floods["sources"][s]["date"]) for s in f["sources"]]
+        assert max(reports) <= dt.date.today(), (name, f, "has a report that is still to come")
+        # Of a month that is not over there may be a report already.
+        assert min(reports) >= (first or last), (name, f, "is reported before it was")
+        assert "month" in f or last <= max(reports), (name, f, "ends after its last report")
         if "from" in f:
             assert first < last, (name, f)
-        # Nobody reports a flood before it happens.
-        reports = [dt.date.fromisoformat(floods["sources"][s]["date"]) for s in f["sources"]]
-        assert min(reports) >= (first or last), (name, f)
-        if not LOOKING_BACK & set(f["sources"]):
-            assert (min(reports) - last).days <= 60, (name, f)
+        late = (min(reports) - last).days
+        assert late <= 60 or LOOKING_BACK & set(f["sources"]), (
+            f"{name}, {f}: the first report is {late} days later. Is the year right? One that "
+            "looks back, such as a study, goes into LOOKING_BACK"
+        )
         if "reported" in f:
-            assert last in reports, (name, f)
+            assert last in reports, (name, f, "`reported` is the day of the report")
 
 
 def test_the_newest_flood_of_a_place_comes_first_and_none_comes_twice(floods):
@@ -167,7 +186,10 @@ def test_what_was_flooded_is_in_the_words_the_site_has(entries):
 def test_a_part_of_a_place_that_is_more_than_a_name_is_in_krio_too(entries):
     small = re.compile(r"\b(a|the|of|from|off|along|around|before|by|near|at|in|under)\b")
     for name, f in entries:
-        assert ("where_kri" in f) == bool(small.search(f.get("where", ""))), (name, f)
+        assert ("where_kri" in f) == bool(small.search(f.get("where", ""))), (
+            f"{name}, {f}: `where` needs `where_kri` when there is more in it than names, and only "
+            "then"
+        )
 
 
 def test_every_report_is_named_and_linked_and_used(floods, entries):
@@ -193,6 +215,7 @@ def test_nothing_in_the_file_is_about_people(floods):
 
 
 def test_the_methods_page_says_what_the_file_holds(floods, entries, root):
+    """If this fails after an entry was added, the page needs the new figure."""
     page = " ".join(
         (root / "docs/methods/reported-floods.md").read_text(encoding="utf-8").split()
     )
@@ -208,22 +231,60 @@ def test_the_methods_page_says_what_the_file_holds(floods, entries, root):
         assert re.search(rf"{POSITIONS[position]}[^|]*\|[^|]*\| {n} \|", page), (position, n)
     for p in floods["not_on_map"]:
         assert f"**{p['name']}**" in page, p["name"]
+        # Its floods are in the brackets behind it.
+        in_brackets = page.split(f"**{p['name']}**")[1].split("(", 1)[1].split(")")[0]
+        for f in p["floods"]:
+            assert in_short(f) in in_brackets, (p["name"], in_short(f), in_brackets)
     day = dt.date.fromisoformat(floods["checked"])
     assert f"{day.day} {day:%B %Y}" in page
 
     def in_words(some):
         return f"{', '.join(some[:-1])} and {some[-1]}"
 
-    # What it says that the list has nothing of.
     years = {d.year for _, f in entries for d in first_and_last(f) if d}
+    early = sum(first_and_last(f)[1].year < 2014 for _, f in entries)
+    by_one = sum(len({floods["sources"][s]["by"] for s in f["sources"]}) == 1 for _, f in entries)
+    in_freetown = sum(p.get("town") == "Freetown" for p in floods["places"])
+    most = max(floods["places"], key=lambda p: len(p["floods"]))
+    # A share is rounded to the parts that it is given in: the five of "five in six".
+    says = {
+        f"| Years | {min(years)} to {max(years)}.": True,
+        f"Before 2014 there are {NUMBERS[early]} floods": True,
+        "For five floods in six we have one publisher only": round(6 * by_one / len(entries)) == 5,
+        "Three in five of the reports are by one news site": (
+            round(5 * reports["Sierraloaded"] / reports.total()) == 3
+        ),
+        "Freetown has three quarters of the places": (
+            round(4 * in_freetown / len(floods["places"])) == 3
+        ),
+        "Kroo Bay has the most": most["name"] == "Kroo Bay",
+    }
+    for sentence, so in says.items():
+        assert sentence in page and so, sentence
+
+    # What it says that the list has nothing of.
     empty = [str(y) for y in range(min(years), max(years)) if y not in years]
     assert f"{in_words(empty)} have no entry" in page
     units = json.loads((root / "data" / "sle-adm2.geojson").read_text(encoding="utf-8"))
     there = {p["district"] for p in floods["places"]}
     names = [u["properties"] for u in units["features"]]
     none = sorted(u["name"] for u in names if u["pcode"] not in there)
-    assert f"have no place in the list:** {in_words(none)}." in page
+    many = NUMBERS[len(none)].capitalize()
+    assert f"**{many} districts have no place in the list:** {in_words(none)}." in page
 
+
+def in_short(f):
+    """When a flood was, as that page has it: "15–16 September 2015"."""
+    first, last = first_and_last(f)
+    if "month" in f:
+        return f"{last:%B %Y}"
+    return f"{first.day}–{last.day} {last:%B %Y}" if "from" in f else f"{last.day} {last:%B %Y}"
+
+
+NUMBERS = [
+    "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve",
+]
 
 POSITIONS = {
     "place": r"\*\*The place\*\*",

@@ -169,9 +169,11 @@ export const t = {
   reportedBy: { en: "Reported by", kri: "Na dɛn ripɔt am:" },
   // Not "we found no other reports". Some were left out, and the methods page says why.
   otherFloods: {
-    en: "The list has no other floods for this place. There may have been more.",
-    kri: "Di list nɔ gɛt ɔda flod fɔ dis ples. Ɔda flod dɛn bin ebul fɔ de.",
+    en: "The list has no other floods under this name. There may have been more.",
+    kri: "Di list nɔ gɛt ɔda flod wit dis nem. Ɔda flod dɛn bin ebul fɔ de.",
   },
+  /** Before the names of places, on the card of the town that they are in. */
+  floodParts: { en: "Also in the list, in {name}:", kri: "Na di list bak, na {name}:" },
   /** Only where there are several. */
   longerList: {
     en: "A longer list does not mean that a place floods more often. Some places are in the news more.",

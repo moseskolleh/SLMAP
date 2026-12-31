@@ -13,34 +13,44 @@ import { useId, type RefObject } from "react";
 
 import Floods from "./Floods";
 import Link from "./Link";
-import { fullPlace, years, type FloodList, type FloodPlace } from "@/lib/floods";
+import {
+  fullPlace,
+  markNote,
+  partsOf,
+  years,
+  type FloodList,
+  type FloodPlace,
+} from "@/lib/floods";
 import { tr, type Lang } from "@/lib/i18n";
 import type { Unit } from "@/lib/units";
 
 export default function FloodCard({
   place,
-  sources,
+  list: { places, sources },
   district,
   lang,
   newTab,
   heading,
+  onPlace,
   onDistrict,
   onClose,
 }: {
   place: FloodPlace;
-  sources: FloodList["sources"];
+  list: FloodList;
   /** The district it is in. */
   district: Unit | undefined;
   lang: Lang;
   /** Where links go, when not here. */
   newTab?: "_blank";
   heading: RefObject<HTMLHeadingElement | null>;
+  onPlace: (place: FloodPlace) => void;
   onDistrict: (pcode: string) => void;
   onClose: () => void;
 }) {
   const id = useId();
   const name = fullPlace(place);
-  const known = place.position === "place";
+  const notThere = markNote(place, lang);
+  const parts = partsOf(place, places);
   return (
     <div className="readout-region">
       <section className="unit-readout report" aria-labelledby={id}>
@@ -63,16 +73,27 @@ export default function FloodCard({
           </header>
           <div className="unit-body">
             {/* Before the list, where the mark is not on the place itself. */}
-            {!known && (
-              <p className="mark-note">
-                {tr(place.position === "road" ? "floodAlong" : "floodInTown", lang)}
+            {notThere && <p className="mark-note">{notThere}</p>}
+            <Floods floods={place.floods} sources={sources} lang={lang} newTab={newTab} />
+            {parts.length > 0 && (
+              <p className="parts">
+                {tr("floodParts", lang, { name })}
+                {parts.flatMap((part, i) => [
+                  " ",
+                  // With the comma after it, which would otherwise begin a line.
+                  <span key={part.place.id}>
+                    <button type="button" className="link" onClick={() => onPlace(part.place)}>
+                      {part.name}
+                    </button>
+                    {i < parts.length - 1 && ","}
+                  </span>,
+                ])}
               </p>
             )}
-            <Floods floods={place.floods} sources={sources} lang={lang} newTab={newTab} />
             <p className="mark-note">
               {tr("otherFloods", lang)}
               {place.floods.length > 1 && ` ${tr("longerList", lang)}`}
-              {known && ` ${tr("floodThere", lang)}`}
+              {!notThere && ` ${tr("floodThere", lang)}`}
             </p>
             <Link href={`/floods#${place.id}`} target={newTab}>
               {tr("floodInList", lang, { name })} →

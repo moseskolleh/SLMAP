@@ -422,6 +422,10 @@ export default function Explorer({
     flushSync(() => goToUnit(pcode));
     focusOn(heading.current);
   };
+  const toFlood = (p: FloodPlace) => {
+    flushSync(() => goToFlood(p));
+    focusOn(heading.current);
+  };
   const floodsFromLegend = () => {
     showFloods(true);
     focusOn(floodSwitch.current);
@@ -503,11 +507,12 @@ export default function Explorer({
           <FloodCard
             key={flood.id}
             place={flood}
-            sources={floods.sources}
+            list={floods}
             district={unitByCode.get(flood.district)}
             lang={lang}
             newTab={newTab}
             heading={heading}
+            onPlace={toFlood}
             onDistrict={toDistrict}
             onClose={closeFlood}
           />

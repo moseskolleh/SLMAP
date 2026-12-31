@@ -62,7 +62,9 @@ describe("a mark for each town, seen from afar", () => {
   it("is there for each town with a place in the list, by its name", () => {
     const names = marks.map((m) => m.town);
     expect(new Set(names).size).toBe(names.length);
-    for (const p of places) if (p.town) expect(names, p.id).toContain(p.town);
+    for (const name of ["Freetown", "Waterloo", "Tombo", "Bo", "Makeni", "Kailahun"]) {
+      expect(names).toContain(name);
+    }
     // It has two names in the list, and room for one on the map.
     expect(names).toContain("Rogbere Junction");
   });
@@ -87,7 +89,8 @@ describe("a mark for each town, seen from afar", () => {
   it("has the suburbs of Freetown in Freetown's, and Tombo by itself", () => {
     const inFreetown = ids(mark("Freetown").places);
     for (const id of ["kroo-bay", "goderich", "regent", "hamilton"]) expect(inFreetown).toContain(id);
-    expect(ids(mark("Tombo").places)).toEqual(["tombo"]);
+    expect(inFreetown).not.toContain("tombo");
+    expect(ids(mark("Tombo").places)).toContain("tombo");
   });
 
   it("is over the town's name, and under Freetown's, over which is the sea", () => {
@@ -95,9 +98,26 @@ describe("a mark for each town, seen from afar", () => {
     for (const m of marks) if (m.town !== "Freetown") expect(m.down, m.town).toBeLessThan(0);
   });
 
+  it("is the larger town's when two of them are close together", () => {
+    const at = (town: string) => {
+      const { lng, lat } = towns.find((t) => t.name === town)!;
+      return { town, lng, lat };
+    };
+    const market = { id: "m", name: "A market", ...at("Hastings") } as FloodPlace;
+    const [only, ...others] = townMarks(
+      [market, { id: "w", name: "A bridge", ...at("Waterloo") } as FloodPlace],
+      towns,
+    );
+    expect(others).toEqual([]);
+    expect(only.town).toBe("Waterloo");
+    expect(ids(only.places)).toEqual(["m", "w"]);
+    // And its own when the other has none.
+    expect(townMarks([market], towns)[0].town).toBe("Hastings");
+  });
+
   it("is the town's when the first place in the list is not", () => {
     const at = { lng: -11.7383, lat: 7.9552 };
-    const bo = { name: "Bo", ...at } as Place;
+    const bo = { name: "Bo", kind: "city", ...at } as Place;
     const near = { id: "a", name: "A junction", lng: at.lng, lat: at.lat + 0.02 } as FloodPlace;
     const inside = { id: "b", name: "A market", town: "Bo", ...at, lat: at.lat + 0.01 } as FloodPlace;
     const [only, ...others] = townMarks([near, inside], [bo]);

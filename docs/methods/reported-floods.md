@@ -68,8 +68,9 @@ wrote down what they say, by these rules.
    count when a report names only a landslide, mud, a fallen wall or a danger, or a place where
    help was given out.
 2. **One entry is one flood at one place.** Several reports of it are one entry with several
-   links. Each of them names the place, though some spell it in another way. Only at Tombo Park,
-   for July 2024, the second report names the town and not the place.
+   links. At least one of them names the place, though some spell it in another way. A few of the
+   others only describe it, as "the city's port area" for Cline Town, or "Freetown's main hospital"
+   for Connaught Hospital, or name only the town that it is in, as for Tombo Park in July 2024.
 3. **The day** is the day of the flood, where the report says it or it follows from "yesterday" or
    "last Sunday". Where it does not, the entry says so: it has the day of the report, a month, or
    the days between which it was. The government's statement of 16 September 2015, which names most
@@ -80,11 +81,6 @@ wrote down what they say, by these rules.
 5. **The place** is the smallest one that the report names and that we could find on a map.
 6. **Nothing about people.** The list itself has no names, no house numbers and no numbers of dead.
    The reports have them, and some have them in their web address too.
-
-**To add a flood**, write it into the file by these rules, with the link to its report. The tests
-in `pipeline/tests/test_reported_floods.py` find a day that cannot be, a place in the wrong
-district or a figure on this page that no longer fits. Whether the entry says what the report
-says, only a reader can tell.
 
 **Towns only.** The list has places in ground that the two maps of water leave blank, as Freetown,
 another town or a large village. For villages and river plains those maps are the better record.
@@ -105,7 +101,7 @@ flood at each place.
 | Column | What is in it |
 |---|---|
 | `position` | `place`, `road` or `town`, as above. `none`: it is not on the map, and `position_note` says why |
-| `date_kind` | `day`: the report gives the day. `month`: only the month. `between`: it was on one of these days. `reported`: the report does not say when, and `latest_day` is its own day |
+| `date_kind` | `day`: the report gives the day. `month`: only the month. `between`: it was on one or more of these days. `reported`: the report does not say when, and `latest_day` is its own day |
 | `earliest_day`, `latest_day` | The first and the last day on which the flood can have been. They do not say how long it lasted |
 | `flooded` | What the report says was under water. `river`: a river came over its banks. `cut-off`: people were cut off by the water. Empty: the report does not say |
 | `parts_named` | The streets or quarters of the place that the report names |
@@ -147,10 +143,20 @@ us](https://github.com/moseskolleh/slmap/issues/new?template=mistake.yml).
   as Gbaima in Bo District in June 2019.
 - **A later report with no day, when the flood may be in the list already.** One of 28 September
   2022 is about floods in Somalia Town and Tengbeh Town. Tengbeh Town has the flood of 28 August.
-- **What a report has copied from an older one.** The one of 17 July 2024 about Tombo Park in
-  Waterloo has whole sentences about its market from August 2022. We took the place and the day
-  from it, and no more.
 - **One report that we could not open**, of a flood in Kenema on 16 October 2023.
+
+### Adding a flood
+
+Copy an entry of the file that is like yours, and change it by the rules above. What each key
+means is in `apps/web/src/lib/floods.ts`. The report goes under `sources`, and the flood under its
+place, the newest first. Leave `checked` as it is: that is the day on which the whole list was last
+compared with its reports.
+
+Then correct the figures on this page. In `apps/web`, run `npm run krio-sheet` if the entry has
+words in Krio, and `npm test`. Those tests and the ones in
+`pipeline/tests/test_reported_floods.py` find a day that cannot be, a place in the wrong district,
+a word that the site does not have and nearly every figure here that no longer fits. Whether the
+entry says what the report says, only a reader can tell.
 
 ## Validation
 
@@ -168,7 +174,9 @@ us](https://github.com/moseskolleh/slmap/issues/new?template=mistake.yml).
   with their reports, and a second one went through what it had found. Every day was right, and
   every place is named in at least one of its reports. But a health centre stood in the list as a
   hospital, a flood at Tombo Park stood at Waterloo, and the United Nations' report was given for
-  14 floods of September 2015 whose places it does not name. All of that is corrected.
+  14 floods of September 2015 whose places it does not name. All of that is corrected. The 30
+  entries that this changed were compared once more, and at three of them something was corrected
+  again.
 - **The positions** were compared with OpenStreetMap one by one. Of 75 places 20 were changed: a
   mark that stood on the wrong end of a road, one beside the place that the report means, or one
   that claimed to be a place and is a road.
@@ -199,10 +207,14 @@ live there.
 - **A report can be wrong.** We checked what the reports say, and not whether it was so. The least
   sure are Regent on 2 August 2019, which rests on four households in a table, Norenda in Bumbuna,
   and Portor on 23 July 2024, which the report calls hard hit by that day's rain.
+- **A report can repeat an older one.** The one of 17 July 2024 about Tombo Park in Waterloo has a
+  trader's words from August 2022. What it says of the market and the shops may be from then too.
 - **Four positions are likely and not certain:** Dodo, which OpenStreetMap has as Upper Dodoo,
   Somalia Town, which it has as Sumalia Town, Lower Parsonage Street in Kissy, which the report
   calls Lower Personage, and Lower Kuntolor, which it does not have. That mark is on the road that
   it calls Kuntolor Main Junction.
+- **One flood may have been in another town.** The report on Tombo Park of August 2022 speaks of
+  "the Tombo Community", and Tombo is a town of its own.
 - **Neighbourhoods have no exact borders.** A mark in Wellington says nothing about a street at the
   other end of it.
 

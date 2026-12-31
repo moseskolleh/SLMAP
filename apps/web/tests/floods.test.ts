@@ -8,6 +8,8 @@ import {
   byArea,
   FLOODED,
   fullPlace,
+  markNote,
+  partsOf,
   reports,
   what,
   when,
@@ -34,6 +36,12 @@ describe("the date of a reported flood", () => {
       "15 or 16 September 2015",
       "15 ɔ 16 Sɛptɛmba 2015",
     ],
+    // Three days, and not the first or the last of them.
+    [
+      { from: "2019-06-01", to: "2019-06-03" },
+      "Between 1 and 3 June 2019",
+      "Bitwin 1 ɛn 3 Jun 2019",
+    ],
     [
       { from: "2023-08-06", to: "2023-08-12" },
       "Between 6 and 12 August 2023",
@@ -57,6 +65,7 @@ describe("the date of a reported flood", () => {
   it("gives the first and the last year of some floods", () => {
     expect(years([flood({ day: "2025-07-31" }), flood({ month: "2007-08" })])).toBe("2007–2025");
     expect(years([flood({ from: "2015-09-15", to: "2015-09-16" })])).toBe("2015");
+    expect(years([flood({ from: "2025-12-31", to: "2026-01-01" })])).toBe("2025–2026");
   });
 });
 
@@ -86,6 +95,12 @@ describe("what was flooded", () => {
     const said = [...places, ...not_on_map].flatMap((p) => p.floods.flatMap((f) => f.flooded ?? []));
     for (const word of said) expect(Object.keys(FLOODED)).toContain(word);
   });
+});
+
+it("says of a mark that is not on the place itself what it stands for", () => {
+  expect(markNote({ position: "place" }, "en")).toBe(null);
+  expect(markNote({ position: "road" }, "en")).toContain("along it");
+  expect(markNote({ position: "town" }, "en")).toContain("the whole town");
 });
 
 describe("who reported it", () => {
@@ -138,6 +153,24 @@ describe("the list the map gets", () => {
     expect(named("kroo-bay")).toBe("Kroo Bay");
     expect(named("bo-shellmingo")).toBe("Shellmingo, Bo");
     expect(named("kailahun")).toBe("Kailahun");
+  });
+
+  // Its card says that the list has no other floods under this name, and it has some
+  // in places that are in it.
+  it("knows which of its places are in another one", () => {
+    const parts = (id: string) =>
+      partsOf(list.places.find((p) => p.id === id)!, list.places).map((p) => p.name);
+    expect(parts("waterloo")).toContain("Tombo Park");
+    expect(parts("kissy")).toContain("Blackhall");
+    expect(parts("tombo")).not.toContain("Tombo Park");
+    for (const p of list.places) {
+      for (const { name, place } of partsOf(p, list.places)) {
+        expect(`${name}, ${fullPlace(p)}`).toBe(fullPlace(place));
+      }
+      // Each place in a town is on the card of the town, where the town has one.
+      const town = list.places.find((t) => fullPlace(t) === p.town);
+      if (town) expect(partsOf(town, list.places).map((x) => x.place)).toContain(p);
+    }
   });
 
   it("has an id for each that a link and a page can use", () => {

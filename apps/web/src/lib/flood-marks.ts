@@ -9,7 +9,7 @@
  */
 import type { FloodPlace } from "./floods";
 import { distanceKm, type Bounds, type Position } from "./geo";
-import type { Place } from "./places";
+import type { Place, PlaceKind } from "./places";
 
 /** A mark, and the places that it stands for. */
 export interface Mark {
@@ -55,6 +55,8 @@ const FREETOWN: Position = [-13.2681, 8.4792];
 
 /** What is this close to a town goes with it. */
 const ONE_TOWN_KM = 12;
+/** The larger one of two towns has the mark, and a village only where there is none. */
+const SIZE: Partial<Record<PlaceKind, number>> = { city: 0, town: 1 };
 /** And further than this from its name, a mark is somewhere else in the town. */
 const ON_THE_NAME_KM = 1;
 
@@ -76,11 +78,14 @@ export function ownMarks(places: FloodPlace[], towns: Place[]): Mark[] {
  */
 export function townMarks(places: FloodPlace[], towns: Place[]): TownMark[] {
   const marks: TownMark[] = [];
-  // Those in a town first, so that the mark is the town's and not a suburb's.
-  for (const p of [...places].sort((a, b) => Number(!a.town) - Number(!b.town))) {
+  const inTowns = places.map((p) => {
     // "Rogbere Junction (Gbereh Junction)" is one place with two names.
     const [town] = (p.town ?? p.name).split(" (");
-    const { lng, lat } = towns.find((t) => t.name === town) ?? p;
+    const known = towns.find((t) => t.name === town);
+    return { p, town, known, size: (known && SIZE[known.kind]) ?? 2 };
+  });
+  for (const { p, town, known } of inTowns.sort((a, b) => a.size - b.size)) {
+    const { lng, lat } = known ?? p;
     const at: Position = town === "Freetown" ? FREETOWN : [lng, lat];
     const near = marks.find((m) => distanceKm(m.at, at) < ONE_TOWN_KM);
     if (near) near.places.push(p);

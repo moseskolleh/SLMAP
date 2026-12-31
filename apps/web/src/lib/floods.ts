@@ -89,6 +89,21 @@ export interface FloodList {
 export const fullPlace = ({ name, town }: Pick<FloodPlace, "name" | "town">): string =>
   town && town !== "Freetown" ? `${name}, ${town}` : name;
 
+/** What a mark stands for that is not on the place itself. */
+export function markNote({ position }: Pick<FloodPlace, "position">, lang: Lang): string | null {
+  if (position === "road") return tr("floodAlong", lang);
+  return position === "town" ? tr("floodInTown", lang) : null;
+}
+
+/** The places of the list that are in this one, each by the name that it has there:
+ *  "Tombo Park, Waterloo" in Waterloo is "Tombo Park". */
+export function partsOf(place: FloodPlace, all: FloodPlace[]): { name: string; place: FloodPlace }[] {
+  const end = `, ${fullPlace(place)}`;
+  return all
+    .filter((p) => fullPlace(p).endsWith(end))
+    .map((p) => ({ name: fullPlace(p).slice(0, -end.length), place: p }));
+}
+
 /** When it was, as far as the report says. */
 export function when(f: Flood, lang: Lang): string {
   if (f.day) return dayName(f.day, lang);
@@ -133,7 +148,10 @@ export function reports(f: Flood, all: FloodList["sources"]): (Report & { name: 
 
 /** From the first year of some floods to the last: "2005–2026", or "2015". */
 export function years(floods: Flood[]): string {
-  const all = floods.map((f) => (f.day ?? f.reported ?? f.month ?? f.to!).slice(0, 4)).sort();
+  const all = floods
+    .flatMap((f) => [f.day, f.reported, f.month, f.from, f.to])
+    .flatMap((d) => d?.slice(0, 4) ?? [])
+    .sort();
   return [...new Set([all[0], all[all.length - 1]])].join("–");
 }
 
